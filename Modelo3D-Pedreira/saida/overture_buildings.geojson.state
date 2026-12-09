@@ -1,0 +1,14 @@
+{
+  "last_release": "2026-10-21.0",
+  "last_run": "2026-10-26T19:37:30.914164+00:00",
+  "theme": "buildings",
+  "type": "building",
+  "bbox": {
+    "xmin": -43.201,
+    "ymin": -19.601,
+    "xmax": -43.187,
+    "ymax": -19.587
+  },
+  "backend": "geojson",
+  "output": "C:\\Users\\Henrique\\Documents\\Otimizar\\Modelo3D-Pedreira\\saida\\overture_buildings.geojson"
+}

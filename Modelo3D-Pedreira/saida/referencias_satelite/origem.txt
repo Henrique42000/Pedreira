@@ -1,0 +1,5 @@
+Fonte: Esri World Imagery (Vantor / Vivid, imagem 12/11/2023).
+Resolu??o de origem indicada na camada de cita??es: 0,31 m/pixel; precis?o posicional indicada: 5 m.
+Mosaico servido at? o n?vel 18 (resolu??o do tile: 0,597 m/pixel em Web Mercator; cerca de 0,56 m/pixel no terreno local).
+Atribui??o: Sources: Esri, Vantor, Earthstar Geographics, and the GIS User Community.
+Extens?o: lat -19.60073060 a -19.58806940, lon -43.20047471 a -43.18712529.

@@ -1,0 +1,747 @@
+{
+  "date": "2026-10-27",
+  "scope": "saida/referencias_satelite",
+  "removed_files": [
+    {
+      "path": "saida/referencias_satelite/pedreira_imagem_composta_2020_2023.png",
+      "bytes": 44724502,
+      "sha256": "f373fb2ede67143e0d37fec7a3f676e67838b2f51a5e8f96f140f26ac4a2e6b5",
+      "reason": "pixel-id?ntico a saida/satelite.png; o duplicado n?o ? necess?rio e o manifesto foi apontado para a c?pia usada pelo GLB"
+    },
+    {
+      "path": "saida/referencias_satelite/modelos/hotosm_ortofoto2020_probabilidades.npz",
+      "bytes": 111975645,
+      "sha256": "cbe0fabdb95eb6191af7691123531e8788cd88a67eabdf7263e4d870417ea63b",
+      "reason": "matriz intermedi?ria de infer?ncia; nenhum p?s-processador a consome; m?scara, compara??o e manifesto continuam preservados"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99624.jpg",
+      "bytes": 16098,
+      "sha256": "4f9416dca9bb90e16fabd3bbd86adc7e779c649a18f53273c3bade8ae39e8094",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99623.jpg",
+      "bytes": 14986,
+      "sha256": "ac7d963082272d3d2c3d77bc002df8c647e9865b4888e2d493c20d2af07f79cf",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99622.jpg",
+      "bytes": 14642,
+      "sha256": "bc4842fcf94eabea7295dcaacdd424514a23fe7d6b2f930f60297dadb11d3b95",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99621.jpg",
+      "bytes": 13635,
+      "sha256": "40bc55db0b8faaefe12ed0ad512edf17b6fd6f2fee188e066d514cd49e5d8ef6",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99620.jpg",
+      "bytes": 9629,
+      "sha256": "d53e38fd21b1faf8a7d6b068313681de9e1e192dda67c314158ac0baac35865f",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99619.jpg",
+      "bytes": 7657,
+      "sha256": "e93df666e6c0de74d88e1f379fcd35ecc6476fc38e03d74000d2ab3b0b7b8f57",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99618.jpg",
+      "bytes": 9164,
+      "sha256": "ba43f78f6282f71390556132e96214b6f329ec3af91bb469e671ef212e191054",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99617.jpg",
+      "bytes": 11498,
+      "sha256": "bd9c2ed7c152eab73107d93c7fecf5a540e8d00fcebff3f38f3c0a7efb052c88",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99616.jpg",
+      "bytes": 14692,
+      "sha256": "f24e795f6b77bf243f3ac1eeb2c9cf7f22e90f5571a49839e58b088ce29ceb8c",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99615.jpg",
+      "bytes": 14201,
+      "sha256": "81ffef3159a40aace004bfb646ac829c2192345f131c23649e773c092dcc3a48",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145631_99614.jpg",
+      "bytes": 13559,
+      "sha256": "33216068005469d296456303f1f79571dde9a4f7c07abbaab34393915b9deb93",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99624.jpg",
+      "bytes": 14374,
+      "sha256": "3eb469248c85d822d6630184398b2261e732ddba7afd40034496275b91b8153d",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99623.jpg",
+      "bytes": 12890,
+      "sha256": "249428e8085946429b24a99d6a06710b48754eefc8625f50704394c0bb7a1b59",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99622.jpg",
+      "bytes": 12541,
+      "sha256": "e149b757d6f790edf47ba1b3f19f772f4b8188c872adb5a05f9186ce08cc4570",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99621.jpg",
+      "bytes": 15207,
+      "sha256": "b46334a578f74a418014f5f50b47df77a5c09db19fbba52dc98bd44e003f1f2d",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99620.jpg",
+      "bytes": 14921,
+      "sha256": "26e2023b37caf20f83b17d398e807f4f7f07b7243c8ded2ffe56d66761837375",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99619.jpg",
+      "bytes": 10542,
+      "sha256": "969c21f966dde9f9e2e4465cf8609fb87250ca1b8d9c1432e99810197457b11b",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99618.jpg",
+      "bytes": 11636,
+      "sha256": "e80e5aaf029b6a796ca9b459e6f2265c0fe240c2fe4b81ed112250bd84826aa5",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99617.jpg",
+      "bytes": 14838,
+      "sha256": "c5a2411a46cec9308d58ff171deaa76c894844d09ded468c29de45a991965ebf",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99616.jpg",
+      "bytes": 12795,
+      "sha256": "10b48ff7e3bde2dd946e18ba089fa654594a73ce9b94fcc059397a9e67ac4226",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99615.jpg",
+      "bytes": 9936,
+      "sha256": "02197473bcec7b21a2aa1d3d63469f3e429b7308797a862942cdb5914a4f107f",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145630_99614.jpg",
+      "bytes": 12226,
+      "sha256": "9a9e5fe51a1a4e2d2d030aff0d8b3ce3297a708bb0889c977a05a1d063b47858",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99624.jpg",
+      "bytes": 13642,
+      "sha256": "c082ec21ce5c63c5acc84be7dfc10f3bc0c0d8e651e27d8027a6a7fc7f5138f6",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99623.jpg",
+      "bytes": 13409,
+      "sha256": "51a06af3cc5a15f8d7c87d5301024f722293ecb46a53f823efe6f30f16cada1e",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99622.jpg",
+      "bytes": 12311,
+      "sha256": "447894a4ee3b3913361892ab8d1aa2889cc9b5216aeabf5f7e9d4dba233f7706",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99621.jpg",
+      "bytes": 14480,
+      "sha256": "a023f8aa2fc4f5f892ee6751b224898fd1226938fc158cf68f924cf9bd2a29bd",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99620.jpg",
+      "bytes": 18977,
+      "sha256": "9480ea875faf1abfa15bf0056a1a5d7808c4920b717942a73a37f57ca92ff529",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99619.jpg",
+      "bytes": 18534,
+      "sha256": "bef0ca5ccbeca17263b947d280e4e7cc07c8b7f667f90787160fb62310d3d331",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99618.jpg",
+      "bytes": 17538,
+      "sha256": "14125c341db87fb43845f6408bb9ee58d691a00a9f2396b41256d98144c7b783",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99617.jpg",
+      "bytes": 21058,
+      "sha256": "fb16afe2dc94ae59e0231aa1aa268643aee40def9208ce754e9c7d9b4e409441",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99616.jpg",
+      "bytes": 17555,
+      "sha256": "f90eb0b66233acac79320a1ea0b2a12302aa70445d1b4edcf52185f237067ae0",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99615.jpg",
+      "bytes": 16017,
+      "sha256": "23bb6f80e58ed5b537602c255dc29ae75969b0dfab835f3f6ef42c64f5a27ccf",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145629_99614.jpg",
+      "bytes": 14022,
+      "sha256": "d03d28b251a46a1a9d5673c70a0b500f7b608b3422c18fd0605b42897d92e1c6",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99624.jpg",
+      "bytes": 12917,
+      "sha256": "c8c5505c0cc66833f7b02553a2ffb4e1320068e70217480bd8bfbf1330b5908e",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99623.jpg",
+      "bytes": 11461,
+      "sha256": "f44f08d6bc1d591079f46623a8a07a80b71c19c361625523eee9d4c8cec199ef",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99622.jpg",
+      "bytes": 15429,
+      "sha256": "5075a5a29318bad04dd1d7d7bdff4bc5f6b343c72c750cdca41796d5ef9b4bf8",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99621.jpg",
+      "bytes": 14790,
+      "sha256": "d303dcf0c2e9cf6b1032d14a624a35dcc8e32759c1c5eb90ddb22ef0e2f5aaea",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99620.jpg",
+      "bytes": 19667,
+      "sha256": "faebfc741a9035a90776f321d2c296ae2829d62904e61c312a5f7b0ea3b91c57",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99619.jpg",
+      "bytes": 20932,
+      "sha256": "d01e92708c1aa815e1d285b3579c220606ad59ec25a604524274329145368016",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99618.jpg",
+      "bytes": 18156,
+      "sha256": "3ae67a3d5d32b15236c6748a346ad3c88bf5f90fe1d78d698195e53798b565e9",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99617.jpg",
+      "bytes": 20832,
+      "sha256": "1f72ac17585a4659272e2395d09893e36c987b5a63f723738207fe311b3fa3fd",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99616.jpg",
+      "bytes": 21766,
+      "sha256": "8e019cd762bebfa868808bd4a3a2e27551614cf7ca90e97e88fa857ca04d9367",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99615.jpg",
+      "bytes": 16613,
+      "sha256": "05f057994e7ac9d41cb2c277e3af90a06aa7306ce13394a63655e6d7a3d7d896",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145628_99614.jpg",
+      "bytes": 15036,
+      "sha256": "20595da52a769af0276be5b1a7b3cc3344b22d8e86c2d82d5bced18f22d0f9b1",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99624.jpg",
+      "bytes": 12801,
+      "sha256": "6a3c3ff1eb09dab6074fae90bfa08cb2fe96871f3bba5a8a9685cea8f6e4c700",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99623.jpg",
+      "bytes": 12389,
+      "sha256": "4ea8dc0889c4958b73f75bfed588180265dd9462ef26c2b1dfc272195730b755",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99622.jpg",
+      "bytes": 13965,
+      "sha256": "4e47ea02f7b4ee914847986c8841830f0c10015f5fdddc37373c6b5a2733d18c",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99621.jpg",
+      "bytes": 14814,
+      "sha256": "f01b59398535acc8a85d8b3bb8d7c7f4467457c1bb95a9e3540b3560b84a1bef",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99620.jpg",
+      "bytes": 20105,
+      "sha256": "46afaddd15e60093563100a6ee9792abb7a93827dcd0807a9d99916d47fc0610",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99619.jpg",
+      "bytes": 19316,
+      "sha256": "442b637380ac24f51750949f917d27fad1bebbdf301274f47f40d2d431e9fa95",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99618.jpg",
+      "bytes": 18486,
+      "sha256": "3ffb5780881c66bf2181472a848fa0e5bebbc181479e6c5ea938d9915d1aaf0e",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99617.jpg",
+      "bytes": 19246,
+      "sha256": "c34fa203499c11f95595d69000042363d56611290968a2429338e5a961642e18",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99616.jpg",
+      "bytes": 21045,
+      "sha256": "34576b1aac3395dbaf328def360232730c05458f665c65af76bd72cbaae59717",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99615.jpg",
+      "bytes": 18151,
+      "sha256": "234f818c88d15b27d0d9ceb446ab206ea15300e692605419fd5a953357fe7765",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145627_99614.jpg",
+      "bytes": 16176,
+      "sha256": "0892f1c1b70b325c4d460bfb1eabeb590ab94b344becb26fb45d4e0c1ddf3d3f",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99624.jpg",
+      "bytes": 13783,
+      "sha256": "6d191a61e887cf29cd37da2b9240a34c3916bae8471b16b236b1e2fa187c60c8",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99623.jpg",
+      "bytes": 13593,
+      "sha256": "1b6b56faeebb97c1e2f4c629598ca265431e527e3dcda8ca9aa8da603df7964e",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99622.jpg",
+      "bytes": 16122,
+      "sha256": "3c6ee2fbca5d40cd4f231a26498516a4961279da2bb3b8f82beb6859db155075",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99621.jpg",
+      "bytes": 13412,
+      "sha256": "591c41a450b71f5d67dd1e80c0e0fddd2208889c46f287ab59c75c1193a375a7",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99620.jpg",
+      "bytes": 20341,
+      "sha256": "49a4661b266558688ace87c6e051a3a4231d8015e86e0146c1d678ccbffd544e",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99619.jpg",
+      "bytes": 21257,
+      "sha256": "a4e44d21828036b19dc86d76fd170d129fceb9d14dceefee1fe59989b15a1e78",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99618.jpg",
+      "bytes": 21042,
+      "sha256": "98e757c0ef54c1fa01e7fa57daeb68d41256e13342f971128ac7f144074e26a4",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99617.jpg",
+      "bytes": 20458,
+      "sha256": "55809cdae77aad1f1438d2589a12f458c834dc77cc91d1e66e299547023bafd7",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99616.jpg",
+      "bytes": 22237,
+      "sha256": "1f0992c15094f590592b305eaba73f792aceb10efa35c7ffcf609c9d6d245ac0",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99615.jpg",
+      "bytes": 16902,
+      "sha256": "7538298fc97b57308529742d8571fad53bc7c458e8b062af54cf5d6600701fc7",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145626_99614.jpg",
+      "bytes": 12513,
+      "sha256": "589ad5b349cc1971d2a42fa22bc08d5a3da2b2eb8fed6a483f9eeae10adb1246",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99624.jpg",
+      "bytes": 13327,
+      "sha256": "1782d8c0a43503e90fb42e03f90dbc90509ccb4105cec71cd123362d23118367",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99623.jpg",
+      "bytes": 14768,
+      "sha256": "3fea404f4045979d8002af2b0fcc7d29aa4c06f2b4e4ba2e891ef0e50bea56a5",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99622.jpg",
+      "bytes": 14666,
+      "sha256": "23943ef06dfc2c469c94d210cde3cb02ca166c1814b214e37207412ca35e40cf",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99621.jpg",
+      "bytes": 14600,
+      "sha256": "0085b2545a1fc363bd5d857385983f56328e890913cb11ad1f2dcbe311e01e2b",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99620.jpg",
+      "bytes": 18000,
+      "sha256": "0e60ae2bbc0d25b6158bbcf77f6190e695cd147f7e68132394fb92a335304034",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99619.jpg",
+      "bytes": 21037,
+      "sha256": "d9cfb33fbbe7bfb713a8274b4fe2d185f00a923f776b611c3aec85fa52ee5605",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99618.jpg",
+      "bytes": 20635,
+      "sha256": "77ba476c700989bff24e2247c033aad03fedffcf8defb286f23608d4d8b67c06",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99617.jpg",
+      "bytes": 22324,
+      "sha256": "d0c6c93b1af95ff47676aed31434ea6a0f2d2dd961f5d28449b8cd273fe4cdbd",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99616.jpg",
+      "bytes": 21818,
+      "sha256": "b6bc90afbadbfcdeb696413648916b9a06e7bcdbeddfea5752edeab549abd904",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99615.jpg",
+      "bytes": 12790,
+      "sha256": "9cf5e9f82a0ea2da0f428531563cbb8cdc7fadbef4cf97890ba887a04fbdce6a",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145625_99614.jpg",
+      "bytes": 12192,
+      "sha256": "c53fcd965375a6184b953f6bb48845dc6cb97e50fc9de41df6b91b7df71040d1",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99624.jpg",
+      "bytes": 12879,
+      "sha256": "da71cea9c3860b7f747a66104688dea12eb38e1004993f79109044c03de451c7",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99623.jpg",
+      "bytes": 14244,
+      "sha256": "2e7e5b2f171841291ae6b72ce60c2f70dfdc4193e9341f4d325a1be6fa09ca2d",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99622.jpg",
+      "bytes": 14621,
+      "sha256": "6ee8fa96263b5675509e39afebf75f00deae984354ec19112f87debefd15b041",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99621.jpg",
+      "bytes": 14600,
+      "sha256": "fb85244f44d99a2ecdb3a2e775c5749bd70e8e4a2ccdba137334d9c22a4601f6",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99620.jpg",
+      "bytes": 15546,
+      "sha256": "d18c9068b865a660e38ca26b0b251a6292a5737e5269b9b21f3ed5542ba245d3",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99619.jpg",
+      "bytes": 19857,
+      "sha256": "f79416fc89c76d9f435c299b0540902e80066e2c306da4ee15d4e2e5c087da95",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99618.jpg",
+      "bytes": 17921,
+      "sha256": "f45867be56a6761114e97a18c9e7da3b60f84c4fadb1d125034623ce7dd4e3a9",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99617.jpg",
+      "bytes": 18641,
+      "sha256": "f0cfb2877782dc10b126bc5cee8f799ade94ec8469b5bcff3a26934427ee57c2",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99616.jpg",
+      "bytes": 16854,
+      "sha256": "8c55d5a90f32d303e05a91dc0e0a014b2e292ccf352687db2c5f572c079f0483",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99615.jpg",
+      "bytes": 14951,
+      "sha256": "b91f529cc0790ed680858a775386f953060c60c265a5946aa9968f061129eab7",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145624_99614.jpg",
+      "bytes": 12998,
+      "sha256": "a37dfc28ffdf3e0d1213ef09878d836e865bd72cd6a54644004472b778233088",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99624.jpg",
+      "bytes": 12193,
+      "sha256": "e8b75397b5d8808161c33c0479fe59feaf97aacd6b97c9fa1a6e4f5212a96e97",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99623.jpg",
+      "bytes": 14956,
+      "sha256": "852fa58f1e761a3f9cf21b214359de340e1ac6e4b14e77b672e4f638d59b4687",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99622.jpg",
+      "bytes": 14913,
+      "sha256": "87e45a4a13872d38b0f2b1033f9aa3d8605806e3d5a183ef45fa84475deaa641",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99621.jpg",
+      "bytes": 13811,
+      "sha256": "9c4d13a3abe2d8168035876e2cf1630bf111b2a919851e291d1c635913b41316",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99620.jpg",
+      "bytes": 14457,
+      "sha256": "8e5f4882b27332ff29641ae338040da893ea3cd4d50eb3144a06c0f0db6066f8",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99619.jpg",
+      "bytes": 15213,
+      "sha256": "57865c6053bd227605fe4b18f9247d737f3fae271d7c47110d99584e87ae5d1b",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99618.jpg",
+      "bytes": 13520,
+      "sha256": "18fef7308ba1f9b01729a37b6da90c4b80cb8d80ad0c426f126a3984a07af93f",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99617.jpg",
+      "bytes": 16880,
+      "sha256": "0528ccc09a1179b33762f746f6131235c613fefb00deddfea5243b33fd123776",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99616.jpg",
+      "bytes": 15599,
+      "sha256": "26f00d9484ad366387a264fe70bccde6468bb451a33330ba38e421231c524158",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99615.jpg",
+      "bytes": 15939,
+      "sha256": "9537b0497e6a94fcf05679171742197a43d0f0f2e60dfde0421ff01092727f53",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145623_99614.jpg",
+      "bytes": 14576,
+      "sha256": "23e4af78ad40ac592f97793a9aa97b3aab8abe79e0e72022904c967dad255c37",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99624.jpg",
+      "bytes": 14141,
+      "sha256": "4f68f09021edeeaa138b1685fb3b8d876be45512ccdeaf7c8620ba84bb0ce0a4",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99623.jpg",
+      "bytes": 13058,
+      "sha256": "9828b3551af0871189a06a1eafa8e4699cc219e0852c3687426155c0e972277a",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99622.jpg",
+      "bytes": 13479,
+      "sha256": "0a5420af609cd6470771baf593b1907d2e1c71236eb4fe46e61c2d2cc76f2eed",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99621.jpg",
+      "bytes": 14611,
+      "sha256": "3bc18a1c65afe2b449da96427fcc77f298449d92dea7972273950664e609e407",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99620.jpg",
+      "bytes": 15588,
+      "sha256": "dddfc95d24c5b9826f5447c754a177e4eca1aa427f0b74f5eaa5e68d15b78496",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99619.jpg",
+      "bytes": 13966,
+      "sha256": "ee90e79dfeb07e72d10646cb564c50f3ca830424ce35ce682598d6a3975eed19",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99618.jpg",
+      "bytes": 11983,
+      "sha256": "623c66971106ce48d7155449e4e6a42675dff1b4d3928eff02838d0a30a55cef",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99617.jpg",
+      "bytes": 13873,
+      "sha256": "3d3828fb8a3f6c5047f612182081d3d630038d09c5ce3922d108ef7ade073f90",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99616.jpg",
+      "bytes": 13346,
+      "sha256": "42c2de1dca2112ad2340284f437bb49e695867d5f406f0fdd429aadb26d6c80d",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99615.jpg",
+      "bytes": 13227,
+      "sha256": "892d7b27b2ab32d7e2eeda0a8dcf37193624cd4453d8fd6e8901be58752212e1",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145622_99614.jpg",
+      "bytes": 11898,
+      "sha256": "a75548975627172f0d72d8da5ea4896fbe58d878d502d2e30707bcfa8a6fefa4",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99624.jpg",
+      "bytes": 14143,
+      "sha256": "e86b43779718daf369a4bc4a6f8f0517909f325bb24a558164f4d0d15bb44479",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99623.jpg",
+      "bytes": 13580,
+      "sha256": "a43ae401036892fdae4e9d1d49b5bf233b1ec3f8a556a084eeefd065b613afbd",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99622.jpg",
+      "bytes": 13940,
+      "sha256": "dea1f8b6d1d512ad96a9a4bcb3553256b20e360aaa17c4dec8706eb1dafbc6e3",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99621.jpg",
+      "bytes": 12648,
+      "sha256": "01e733f94de0957864e31314fd3034c53e7fb5d6f5230f7e016ebf9edd526834",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99620.jpg",
+      "bytes": 12810,
+      "sha256": "dd04d64be54b5854ec97eae1e73bdafb16e4c3a9ad1333fb530b07b6ee39e678",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99619.jpg",
+      "bytes": 15707,
+      "sha256": "c946c2f7ecfca171566a127da0fad4c9aa210109f7cee2d3778c3737d1478fea",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99618.jpg",
+      "bytes": 13589,
+      "sha256": "37482175f2015349a623ec53e22a5bb4275ef7c45fa6f903da87f509d230534c",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99617.jpg",
+      "bytes": 14485,
+      "sha256": "8b378ddd635b31758d11d471ab011518a9ad71e6a1f48f0542b11d838dd2b8d1",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99616.jpg",
+      "bytes": 13687,
+      "sha256": "2e1b702b4838d3d1845077d363aa9d4c5fa2facd3d4b004510e8492e6659e07a",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99615.jpg",
+      "bytes": 12559,
+      "sha256": "aa04397bd1bf1af62625600c8705906775f038e2b706deab39bd6d4b2e5f5264",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    },
+    {
+      "path": "saida/referencias_satelite/tiles_tmp/145621_99614.jpg",
+      "bytes": 12357,
+      "sha256": "3bfd303bb0a672c9cde9fc1ae0fdef07116bbcbf21b2e6f13da77f87590c73b2",
+      "reason": "tile tempor?rio obsoleto, sem refer?ncia em scripts/manifestos"
+    }
+  ],
+  "bytes_freed": 158545111,
+  "mb_freed": 151.2,
+  "retained_optional_assets": "The DINOv3-S ONNX weights and the separate lower-resolution probability cache remain because segmentation scripts can use them; the standard GLB build does not require them."
+}

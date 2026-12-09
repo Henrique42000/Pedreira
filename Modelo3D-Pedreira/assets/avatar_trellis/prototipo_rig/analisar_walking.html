@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Análise do ciclo de caminhada</title>
+<style>
+  body { margin: 0; padding: 24px; background: #10151d; color: #e2e8f0; font: 13px/1.5 ui-monospace, monospace; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<pre id="saida">carregando…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.167.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.167.1/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+const saida = document.getElementById('saida');
+const log = (t) => { saida.textContent = t; window.__resultado = t; };
+const carregador = new FBXLoader();
+const carregar = (u) => new Promise((ok, erro) => carregador.load(u, ok, undefined, erro));
+
+try {
+  const base = await carregar('ze_mixamo.fbx');
+  const arq = await carregar('Walking.fbx');
+  const clipe = arq.animations.find((a) => a.duration > 0.2);
+  const mixer = new THREE.AnimationMixer(base);
+  mixer.clipAction(clipe).play();
+
+  const ossos = [];
+  base.traverse((o) => { if (o.isBone) ossos.push(o); });
+  const quadril = base.getObjectByName('mixamorigHips');
+  const quadro = (t) => {
+    mixer.setTime(t);
+    base.updateMatrixWorld(true);
+    return {
+      q: ossos.map((o) => o.quaternion.clone()),
+      p: quadril.getWorldPosition(new THREE.Vector3()),
+    };
+  };
+
+  const D = clipe.duration;
+  const base0 = quadro(0);
+  const passo = 1 / 120;
+  const total = Math.floor(D / passo);
+  const amostras = [];
+  for (let i = 1; i <= total; i++) {
+    const t = i * passo;
+    const a = quadro(t);
+    let err = 0;
+    for (let k = 0; k < ossos.length; k++) {
+      const dot = Math.min(1, Math.abs(a.q[k].dot(base0.q[k])));
+      err += 2 * Math.acos(dot);
+    }
+    err = err / ossos.length + a.p.distanceTo(base0.p) * 4;
+    amostras.push({ t: +t.toFixed(3), err: +err.toFixed(4) });
+  }
+  const ordenadas = [...amostras].sort((a, b) => a.err - b.err).slice(0, 12);
+  const noFim = amostras.filter((a) => a.t >= D - 0.05);
+  const linhas = [];
+  linhas.push(`clipe: ${D.toFixed(4)} s, ${clipe.tracks.length} trilhas, duração em quadros 30fps ≈ ${(D * 30).toFixed(1)}`);
+  linhas.push(`ossos: ${ossos.length}; hips no t=0: ${base0.p.toArray().map((v) => v.toFixed(3)).join(', ')}`);
+  linhas.push('menores diferenças em relação à pose t=0:');
+  for (const a of ordenadas) linhas.push(`  t=${a.t.toFixed(3)}s  erro=${a.err}`);
+  linhas.push('amostras finais:');
+  for (const a of noFim) linhas.push(`  t=${a.t.toFixed(3)}s  erro=${a.err}`);
+  linhas.push('minimos locais (erro <= menor*1.15):');
+  const menor = ordenadas[0].err;
+  const candidatos = [];
+  for (let i = 1; i < amostras.length - 1; i++) {
+    const a = amostras[i];
+    if (a.err <= menor * 1.15 && a.err <= amostras[i - 1].err && a.err <= amostras[i + 1].err) candidatos.push(a);
+  }
+  for (const a of candidatos) linhas.push(`  t=${a.t.toFixed(3)}s  erro=${a.err}`);
+
+  const nome = (n) => base.getObjectByName('mixamorig' + n);
+  const euler = (n) => {
+    const o = nome(n);
+    return o ? o.quaternion.clone().toArray().map((v) => +v.toFixed(3)) : null;
+  };
+  quadro(0);
+  linhas.push('pose t=0:');
+  for (const n of ['Hips', 'LeftUpLeg', 'RightUpLeg', 'LeftArm', 'RightArm']) linhas.push(`  ${n}: ${JSON.stringify(euler(n))}`);
+  quadro(D);
+  linhas.push('pose t=fim:');
+  for (const n of ['Hips', 'LeftUpLeg', 'RightUpLeg', 'LeftArm', 'RightArm']) linhas.push(`  ${n}: ${JSON.stringify(euler(n))}`);
+
+  // Teste de meia-passada espelhada: pose(fim) deveria ser o espelho de pose(0),
+  // trocando esquerda/direita e refletindo o quaternion em X.
+  const q0n = {};
+  for (let k = 0; k < ossos.length; k++) q0n[ossos[k].name.replace('mixamorig', '')] = base0.q[k];
+  quadro(D);
+  linhas.push('comparação direta fim × início (mesmo osso / osso oposto):');
+  for (const n of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm']) {
+    const oposto = n.startsWith('Left') ? 'Right' + n.slice(4) : 'Left' + n.slice(5);
+    const alvo = nome(n);
+    const ang = (a, b) => +(2 * Math.acos(Math.min(1, Math.abs(a.dot(b))))).toFixed(3);
+    linhas.push(`  ${n}: mesmo=${ang(alvo.quaternion, q0n[n])}  oposto=${ang(alvo.quaternion, q0n[oposto])}`);
+  }
+  const pe = (n) => base.getObjectByName('mixamorig' + n).getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
+  const p0 = { lf: pe('LeftToeBase'), rf: pe('RightToeBase') };
+  quadro(D);
+  linhas.push(`pé esq: t0=${JSON.stringify(p0.lf)} fim=${JSON.stringify(pe('LeftToeBase'))}`);
+  linhas.push(`pé dir: t0=${JSON.stringify(p0.rf)} fim=${JSON.stringify(pe('RightToeBase'))}`);
+  quadro(D / 2);
+  linhas.push(`pé esq meio=${JSON.stringify(pe('LeftToeBase'))} pé dir meio=${JSON.stringify(pe('RightToeBase'))}`);
+  const espelhados = [];
+  for (const n of ['LeftUpLeg', 'RightUpLeg', 'LeftArm', 'RightArm', 'Hips', 'LeftLeg', 'RightLeg']) {
+    const oposto = n.startsWith('Left') ? 'Right' + n.slice(4) : n.startsWith('Right') ? 'Left' + n.slice(5) : n;
+    const alvo = nome(n);
+    const q = q0n[oposto];
+    if (!alvo || !q) continue;
+    const qm = new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
+    espelhados.push({ n, dist: +(2 * Math.acos(Math.min(1, Math.abs(qm.dot(alvo.quaternion))))).toFixed(3) });
+  }
+  linhas.push('distância pose(fim) × espelho de pose(0):');
+  for (const e of espelhados) linhas.push(`  ${e.n}: ${e.dist} rad`);
+
+  log(linhas.join('\n'));
+  window.__pronto = true;
+} catch (e) {
+  log('erro: ' + e.message);
+  window.__pronto = true;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+{
+  "source": "saida\\referencias_satelite\\geoportal_edgv_1000_campo_quadra_poligono_pedreira.geojson",
+  "method": "terrain grid set to median local elevation inside official sports footprint; smooth 7 m transition outside; road cut has priority",
+  "areas": [
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.184",
+      "class": "CL_QUADRA_DE_ESPORTE",
+      "name": "",
+      "area_m2": 294.37,
+      "target_z_model_m": 140.078,
+      "relief_removed_m": 0.44,
+      "grid_nodes_levelled": 22,
+      "transition_apron_m": 7.0
+    },
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.194",
+      "class": "CL_QUADRA_DE_ESPORTE",
+      "name": "",
+      "area_m2": 129.28,
+      "target_z_model_m": 89.851,
+      "relief_removed_m": 1.062,
+      "grid_nodes_levelled": 11,
+      "transition_apron_m": 7.0
+    },
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.211",
+      "class": "CL_CAMPO_DE_FUTEBOL",
+      "name": "CAMPO DE FUTEBOL DO PEDREIRA - TRIÂNGULO",
+      "area_m2": 5941.95,
+      "target_z_model_m": 3.192,
+      "relief_removed_m": 3.9,
+      "grid_nodes_levelled": 482,
+      "transition_apron_m": 7.0
+    },
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.213",
+      "class": "CL_QUADRA_DE_ESPORTE",
+      "name": "QUADRA DE ESPORTES DO BAIRRO PEDREIRA",
+      "area_m2": 656.85,
+      "target_z_model_m": 69.651,
+      "relief_removed_m": 2.542,
+      "grid_nodes_levelled": 53,
+      "transition_apron_m": 7.0
+    },
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.214",
+      "class": "CL_QUADRA_DE_ESPORTE",
+      "name": "",
+      "area_m2": 157.21,
+      "target_z_model_m": 34.594,
+      "relief_removed_m": 2.07,
+      "grid_nodes_levelled": 13,
+      "transition_apron_m": 7.0
+    },
+    {
+      "source_id": "edgv_1000_campo_quadra_poligono.215",
+      "class": "CL_QUADRA_DE_ESPORTE",
+      "name": "",
+      "area_m2": 136.48,
+      "target_z_model_m": 115.081,
+      "relief_removed_m": 0.922,
+      "grid_nodes_levelled": 10,
+      "transition_apron_m": 7.0
+    }
+  ]
+}

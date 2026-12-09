@@ -1,0 +1,15 @@
+{
+  "source": "saida\\overture_buildings.geojson",
+  "output": "saida\\overture_buildings_modelados.geojson",
+  "road_cut_rule": "remove footprint intersecting generated OSM asphalt and official Geoportal road-surface/intersection polygons, with 0.25-0.30m clearance; sidewalks are preserved",
+  "road_widths_source": "OSM class widths plus Geoportal ST_SISTEMA_VIARIO and GE_CRUZAMENTO polygons",
+  "sports_area_rule": "only the official Geoportal court OBJECTID 213 (Quadra de Esportes do Bairro Pedreira) is protected from false-positive building footprints",
+  "sports_area_features_used": 1,
+  "buildings_input": 1524,
+  "buildings_output": 1517,
+  "buildings_trimmed": 246,
+  "asphalt_overlap_area_removed_m2": 1530.33,
+  "buildings_intersecting_courts_removed": 2,
+  "court_area_overlap_removed_m2": 164.45,
+  "official_road_polygons_used": 256
+}

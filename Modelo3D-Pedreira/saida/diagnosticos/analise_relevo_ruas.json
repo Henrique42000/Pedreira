@@ -1,0 +1,392 @@
+{
+  "fonte_relevo": "malha terreno de saida/bairro.glb",
+  "fonte_vias": "saida/perfis_viarios_auditoria.json + saida/osm_cache.json",
+  "datum": {
+    "deslocamento_modelo_para_srtm_m": -718.664,
+    "altitude_absoluta_m": "y + 718,66",
+    "altitude_hud_visualizador_m": "y + 690 (constante do visualizador)",
+    "erro_hud_m": -28.66
+  },
+  "relevo": {
+    "malha": {
+      "nx": 400,
+      "ny": 400,
+      "dx_m": 3.509,
+      "dy_m": 3.509
+    },
+    "area_m2": 1969839.0,
+    "area_ha": 196.98,
+    "cota_local_m": {
+      "1": 5.47,
+      "5": 23.81,
+      "50": 84.12,
+      "95": 140.1,
+      "99": 169.8,
+      "min": -0.24,
+      "max": 182.33
+    },
+    "cota_absoluta_m": {
+      "min": 718.43,
+      "max": 901.0,
+      "desnivel_total": 182.57
+    },
+    "ponto_mais_baixo": {
+      "lat": -19.588069,
+      "lon": -43.192746,
+      "xy_local": [
+        110.5,
+        700.0
+      ]
+    },
+    "ponto_mais_alto": {
+      "lat": -19.598351,
+      "lon": -43.196493,
+      "xy_local": [
+        -282.5,
+        -436.8
+      ]
+    },
+    "declive_pct": {
+      "mediana": 23.52,
+      "p90": 51.4,
+      "p95": 64.91,
+      "p99": 112.82,
+      "max": 492.9
+    },
+    "declive_graus": {
+      "mediana": 13.24,
+      "p95": 32.99,
+      "max": 78.53
+    },
+    "declive_extremo": {
+      "area_acima_45graus_pct": 1.4,
+      "area_acima_60graus_pct": 0.25
+    },
+    "area_por_classe": {
+      "plano_ate_3": {
+        "m2": 71936.1,
+        "ha": 7.19,
+        "pct": 3.65
+      },
+      "suave_3_8": {
+        "m2": 146740.7,
+        "ha": 14.67,
+        "pct": 7.45
+      },
+      "medio_8_15": {
+        "m2": 292201.0,
+        "ha": 29.22,
+        "pct": 14.83
+      },
+      "forte_15_25": {
+        "m2": 559286.5,
+        "ha": 55.93,
+        "pct": 28.39
+      },
+      "muito_forte_25": {
+        "m2": 899674.7,
+        "ha": 89.97,
+        "pct": 45.67
+      }
+    },
+    "aspecto_pct": {
+      "N": 32.3,
+      "L": 31.1,
+      "S": 12.3,
+      "O": 24.4
+    }
+  },
+  "malhas": {
+    "asfalto": {
+      "vertices": 38991,
+      "triangulos": 51560,
+      "area_plano_m2": 77704.1,
+      "area_3d_m2": 78175.5,
+      "folga_sobre_terreno_m": {
+        "vertices": 38903,
+        "min": 0.06,
+        "p1": 0.096,
+        "mediana": 0.372,
+        "p99": 3.231,
+        "abaixo_do_terreno_pct": 0.0
+      }
+    },
+    "calcadas": {
+      "vertices": 70884,
+      "folga_sobre_terreno_m": {
+        "vertices": 70577,
+        "min": -0.733,
+        "p1": 0.06,
+        "mediana": 0.444,
+        "p99": 3.928,
+        "abaixo_do_terreno_pct": 0.0
+      }
+    },
+    "sarjetas": {
+      "vertices": 47256,
+      "folga_sobre_terreno_m": {
+        "vertices": 47097,
+        "min": 0.031,
+        "p1": 0.057,
+        "mediana": 0.363,
+        "p99": 3.513,
+        "abaixo_do_terreno_pct": 0.0
+      }
+    }
+  },
+  "vias_perfis": {
+    "vias": 107,
+    "declive_p95_modelado_mediana_pct": 16.12,
+    "vias_p95_acima_8pct": 84,
+    "vias_p95_acima_15pct": 57,
+    "vias_p95_acima_20pct": 20,
+    "declive_medio_ponderado_pct": 7.86,
+    "comprimento_total_m": 16179.5,
+    "ganho_total_m": 1271.0,
+    "declive_max_modelado_pct": 26.58,
+    "declive_max_bruto_pct": 134.2,
+    "vias_acima_8pct": 87,
+    "vias_acima_15pct": 65,
+    "vias_acima_20pct": 25,
+    "vias_acima_8pct_bruto": 98,
+    "vias_acima_15pct_bruto": 87,
+    "por_tipo": {
+      "residential": {
+        "vias": 92,
+        "comprimento_m": 13200.7,
+        "ganho_m": 1118.5,
+        "max_modelado_pct": 26.58,
+        "max_bruto_pct": 134.2
+      },
+      "service": {
+        "vias": 2,
+        "comprimento_m": 107.2,
+        "ganho_m": 2.9,
+        "max_modelado_pct": 13.83,
+        "max_bruto_pct": 23.6
+      },
+      "unclassified": {
+        "vias": 8,
+        "comprimento_m": 798.0,
+        "ganho_m": 50.8,
+        "max_modelado_pct": 20.0,
+        "max_bruto_pct": 34.7
+      },
+      "primary": {
+        "vias": 4,
+        "comprimento_m": 1465.1,
+        "ganho_m": 78.1,
+        "max_modelado_pct": 10.47,
+        "max_bruto_pct": 52.8
+      },
+      "track": {
+        "vias": 1,
+        "comprimento_m": 608.5,
+        "ganho_m": 20.8,
+        "max_modelado_pct": 23.31,
+        "max_bruto_pct": 22.5
+      }
+    },
+    "mais_ingremes": [
+      {
+        "via": "Travessa Luís Lott",
+        "tipo": "residential",
+        "comprimento_m": 18.0,
+        "declive_max_modelado_pct": 26.58,
+        "declive_max_bruto_pct": 38.8,
+        "desnivel_m": 3.75,
+        "limite_pct": 20.0,
+        "estaca_m": 12.01
+      },
+      {
+        "via": "Rua Gaivota",
+        "tipo": "residential",
+        "comprimento_m": 566.1,
+        "declive_max_modelado_pct": 25.6,
+        "declive_max_bruto_pct": 48.8,
+        "desnivel_m": 90.77,
+        "limite_pct": 20.0,
+        "estaca_m": 313.17
+      },
+      {
+        "via": "Rua Pica Pau",
+        "tipo": "residential",
+        "comprimento_m": 170.7,
+        "declive_max_modelado_pct": 25.46,
+        "declive_max_bruto_pct": 33.6,
+        "desnivel_m": 22.21,
+        "limite_pct": 20.0,
+        "estaca_m": 161.53
+      },
+      {
+        "via": "Rua Curió",
+        "tipo": "residential",
+        "comprimento_m": 139.5,
+        "declive_max_modelado_pct": 25.38,
+        "declive_max_bruto_pct": 33.9,
+        "desnivel_m": 22.32,
+        "limite_pct": 20.0,
+        "estaca_m": 133.44
+      },
+      {
+        "via": "Rua Sabiá",
+        "tipo": "residential",
+        "comprimento_m": 744.5,
+        "declive_max_modelado_pct": 25.35,
+        "declive_max_bruto_pct": 46.4,
+        "desnivel_m": 69.0,
+        "limite_pct": 20.0,
+        "estaca_m": 615.38
+      },
+      {
+        "via": "Travessa Gavião",
+        "tipo": "residential",
+        "comprimento_m": 79.2,
+        "declive_max_modelado_pct": 24.79,
+        "declive_max_bruto_pct": 25.8,
+        "desnivel_m": 9.87,
+        "limite_pct": 20.0,
+        "estaca_m": 6.09
+      },
+      {
+        "via": "Travessa Canário",
+        "tipo": "residential",
+        "comprimento_m": 62.4,
+        "declive_max_modelado_pct": 24.56,
+        "declive_max_bruto_pct": 35.1,
+        "desnivel_m": 12.55,
+        "limite_pct": 20.0,
+        "estaca_m": 6.24
+      },
+      {
+        "via": null,
+        "tipo": "residential",
+        "comprimento_m": 64.0,
+        "declive_max_modelado_pct": 24.06,
+        "declive_max_bruto_pct": 30.2,
+        "desnivel_m": 13.08,
+        "limite_pct": 20.0,
+        "estaca_m": 24.38
+      },
+      {
+        "via": "Rua Pássaro Preto",
+        "tipo": "residential",
+        "comprimento_m": 258.9,
+        "declive_max_modelado_pct": 23.68,
+        "declive_max_bruto_pct": 33.9,
+        "desnivel_m": 26.11,
+        "limite_pct": 20.0,
+        "estaca_m": 3.01
+      },
+      {
+        "via": "Rua Papagaio",
+        "tipo": "residential",
+        "comprimento_m": 179.4,
+        "declive_max_modelado_pct": 23.42,
+        "declive_max_bruto_pct": 32.8,
+        "desnivel_m": 10.55,
+        "limite_pct": 20.0,
+        "estaca_m": 45.6
+      }
+    ]
+  },
+  "cruzamentos": {
+    "total": 173,
+    "ajustados": 146,
+    "diferenca_max_m": 23.865,
+    "diferenca_p95_m": 5.283,
+    "diferenca_mediana_m": 0.245,
+    "acima_1m": 28,
+    "piores": [
+      {
+        "via_a": null,
+        "via_b": null,
+        "diferenca_m": 23.86,
+        "ajustado": false,
+        "xy_local": [
+          -298.14,
+          -510.49
+        ]
+      },
+      {
+        "via_a": "Rua Gavião",
+        "via_b": null,
+        "diferenca_m": 23.63,
+        "ajustado": false,
+        "xy_local": [
+          -298.14,
+          -510.49
+        ]
+      },
+      {
+        "via_a": "Rua Araponga",
+        "via_b": null,
+        "diferenca_m": 10.47,
+        "ajustado": false,
+        "xy_local": [
+          92.17,
+          -231.49
+        ]
+      },
+      {
+        "via_a": "Rua Garça",
+        "via_b": null,
+        "diferenca_m": 6.99,
+        "ajustado": false,
+        "xy_local": [
+          -52.15,
+          292.39
+        ]
+      },
+      {
+        "via_a": "Rua Garça",
+        "via_b": "Rua Canarinho",
+        "diferenca_m": 6.96,
+        "ajustado": false,
+        "xy_local": [
+          -52.15,
+          292.39
+        ]
+      },
+      {
+        "via_a": null,
+        "via_b": "Rua Águia Branca",
+        "diferenca_m": 6.92,
+        "ajustado": false,
+        "xy_local": [
+          247.0,
+          -328.46
+        ]
+      }
+    ]
+  },
+  "vias_osm": {
+    "ways": 104,
+    "declive_terreno_sob_vias_pct": {
+      "amostras": 2092,
+      "mediana": 9.0,
+      "p90": 21.4,
+      "p95": 24.5,
+      "acima_8pct_pct": 54.8,
+      "acima_20pct_pct": 18.8
+    },
+    "ways_dentro_da_area_modelada": 102,
+    "comprimento_por_classe_m": {
+      "residential": 13186.7,
+      "primary": 1503.5,
+      "unclassified": 817.6,
+      "track": 624.8,
+      "service": 107.2
+    },
+    "comprimento_total_m": 16239.7,
+    "bancos_8m": {
+      "amostras": 4208,
+      "mediana_pct": 9.6,
+      "p90_pct": 31.9,
+      "p99_pct": 76.7,
+      "acima_20pct_pct": 22.3,
+      "acima_50pct_pct": 3.7,
+      "acima_100pct_pct": 0.5
+    }
+  }
+}

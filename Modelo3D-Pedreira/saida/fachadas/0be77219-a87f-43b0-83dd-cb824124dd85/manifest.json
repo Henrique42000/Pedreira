@@ -1,0 +1,139 @@
+{
+ "building_id": "0be77219-a87f-43b0-83dd-cb824124dd85",
+ "rua": "Rua Juriti",
+ "distancia_aresta_ao_eixo_da_rua_m": 3.75,
+ "aresta_indice": 1,
+ "aresta_local_m": [
+  [
+   19.842,
+   -1.227
+  ],
+  [
+   13.046,
+   -20.523
+  ]
+ ],
+ "aresta_latlon": [
+  [
+   -19.5944111,
+   -43.1936108
+  ],
+  [
+   -19.5945856,
+   -43.1936756
+  ]
+ ],
+ "comprimento_aresta_m": 20.457,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_m": 31.237,
+ "declive_parede": 0.156,
+ "declive_graus": 8.87,
+ "largura_sobre_o_declive_m": 20.704,
+ "fov_graus": 50.0,
+ "tamanho_px": [
+  640,
+  640
+ ],
+ "panos": [
+  {
+   "pano_id": "yal9AXT695a-NTkI5XY_jA",
+   "lat": -19.59452583769413,
+   "lon": -43.19362477378654,
+   "date": "2025-08",
+   "dist_aresta_m": 3.6
+  },
+  {
+   "pano_id": "Pb9T4lWGoapOmf7Z2EupaA",
+   "lat": -19.59444056392847,
+   "lon": -43.19359086449096,
+   "date": "2025-08",
+   "dist_aresta_m": 8.42
+  },
+  {
+   "pano_id": "Nx8TsxGUisGPIFZY1nQTuQ",
+   "lat": -19.59461055511902,
+   "lon": -43.1936586091829,
+   "date": "2025-08",
+   "dist_aresta_m": 12.51
+  },
+  {
+   "pano_id": "gO-DwACxAqlaUgBg4nrGWg",
+   "lat": -19.59435755912035,
+   "lon": -43.19355710292561,
+   "date": "2025-08",
+   "dist_aresta_m": 18.0
+  }
+ ],
+ "cobertura_planejada": 0.9495,
+ "min_px_por_metro": 14.0,
+ "vistas": [
+  {
+   "lat": -19.59444056392847,
+   "lon": -43.19359086449096,
+   "z_chao": 31.393,
+   "heading": 238.5,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/0be77219-a87f-43b0-83dd-cb824124dd85/v00_Pb9T4lWG_238h_0p.jpg",
+   "pano_id": "Pb9T4lWGoapOmf7Z2EupaA",
+   "dist_parede_m": 8.42,
+   "frac_alvo": 0.3,
+   "px_por_metro": 41.2,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 0.5337,
+   "baixada": true
+  },
+  {
+   "lat": -19.59461055511902,
+   "lon": -43.1936586091829,
+   "z_chao": 34.647,
+   "heading": 349.22,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/0be77219-a87f-43b0-83dd-cb824124dd85/v01_Nx8TsxGU_349h_0p.jpg",
+   "pano_id": "Nx8TsxGUisGPIFZY1nQTuQ",
+   "dist_parede_m": 12.51,
+   "frac_alvo": 0.88,
+   "px_por_metro": 12.2,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 0.7524,
+   "baixada": true,
+   "motivo": "já estava em disco",
+   "bytes": 69604
+  },
+  {
+   "lat": -19.59435755912035,
+   "lon": -43.19355710292561,
+   "z_chao": 29.813,
+   "heading": 208.14,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/0be77219-a87f-43b0-83dd-cb824124dd85/v02_gO-DwACx_208h_0p.jpg",
+   "pano_id": "gO-DwACxAqlaUgBg4nrGWg",
+   "dist_parede_m": 18.0,
+   "frac_alvo": 0.7,
+   "px_por_metro": 7.4,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 0.9495,
+   "baixada": true
+  }
+ ],
+ "custo": {
+  "metadata": 9,
+  "imagens": 3,
+  "falhas": 0,
+  "limite": 40
+ }
+}

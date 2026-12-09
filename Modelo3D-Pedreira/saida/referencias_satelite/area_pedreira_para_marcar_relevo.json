@@ -1,0 +1,42 @@
+{
+  "arquivo": "saida/referencias_satelite/area_pedreira_para_marcar_relevo.png",
+  "imagem_fonte": "saida/satelite.png",
+  "fonte_imagem": "Composto ortofoto municipal Geoportal Itabira 2020 + complemento Esri 2023",
+  "dimensoes_px": [
+    1750,
+    1750
+  ],
+  "resolucao_amostrada_aprox_m_por_pixel": 0.2734375,
+  "centro_wgs84": {
+    "lat": -19.59262941,
+    "lon": -43.19583892
+  },
+  "limites_wgs84": {
+    "west": -43.19812031,
+    "south": -19.59479319,
+    "east": -43.19355752,
+    "north": -19.59046563
+  },
+  "area_aproximada_m": [
+    478.5,
+    478.5
+  ],
+  "grade": "linhas discretas a cada 100 m; escala de 50 m no canto inferior esquerdo",
+  "nota": "Imagem anotada pelo usu?rio e georreferenciada usando o mesmo recorte da ortofoto; linhas coloridas s?o tra?os de refer?ncia, n?o pol?gonos preenchidos.",
+  "imagem_atual": "area_pedreira_marcada_usuario_2026-10-27.png",
+  "marcacoes_usuario": {
+    "vermelho": "limite aproximado da casa; vetorizado como pegada de corre??o",
+    "verde": "21 trechos de morro/inclina??o identificados e preservados como declive",
+    "azul": "20 trechos planos; nivelados e conectados ao terreno com transição smoothstep quintica em faixa de 50 m",
+    "resolucao_pixels": [
+      1750,
+      1750
+    ],
+    "transicao_lateral_m": 50.0
+  },
+  "imagem_verificacao_modelo": "validacao_casa_local_2026-10-27.png",
+  "mapa_classificado": "saida/referencias_satelite/area_pedreira_ruas_classificadas.png",
+  "modelo_editavel_png": "saida/referencias_satelite/area_pedreira_mapa_editavel.png",
+  "camada_vetorial_editavel": "saida/referencias_satelite/ruas_area_marcacao.geojson",
+  "nota_editavel": "Imagem base recortada do mesmo raster e limites WGS84; IDs R001...R032 correspondem as vias OSM na camada GeoJSON. Os tracos azuis e verdes indicam somente a extensao classificada pelo usuario."
+}

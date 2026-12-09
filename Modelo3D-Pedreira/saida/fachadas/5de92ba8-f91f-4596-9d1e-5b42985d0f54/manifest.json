@@ -1,0 +1,131 @@
+{
+ "building_id": "5de92ba8-f91f-4596-9d1e-5b42985d0f54",
+ "rua": "Travessa Limeira",
+ "distancia_aresta_ao_eixo_da_rua_m": 13.59,
+ "aresta_indice": 0,
+ "aresta_local_m": [
+  [
+   -16.979,
+   -44.285
+  ],
+  [
+   -26.764,
+   -38.17
+  ]
+ ],
+ "aresta_latlon": [
+  [
+   -19.5948005,
+   -43.1939619
+  ],
+  [
+   -19.5947452,
+   -43.1940552
+  ]
+ ],
+ "comprimento_aresta_m": 11.538,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_m": 42.85,
+ "declive_parede": 0.0382,
+ "declive_graus": 2.19,
+ "largura_sobre_o_declive_m": 11.547,
+ "fov_graus": 50.0,
+ "tamanho_px": [
+  640,
+  640
+ ],
+ "panos": [
+  {
+   "pano_id": "s9Yn1pWkFqTXCGydwrYSIw",
+   "lat": -19.5948205172629,
+   "lon": -43.19403530346771,
+   "date": "2025-08",
+   "dist_aresta_m": 5.97
+  },
+  {
+   "pano_id": "OIAfPxSmxyNvaGg-J0-tZg",
+   "lat": -19.59479927213348,
+   "lon": -43.19409181844865,
+   "date": "2025-08",
+   "dist_aresta_m": 9.21
+  },
+  {
+   "pano_id": "NzEFso4CWIYG96p6cAR7YQ",
+   "lat": -19.59485378724828,
+   "lon": -43.1939470217692,
+   "date": "2025-08",
+   "dist_aresta_m": 11.03
+  },
+  {
+   "pano_id": "3ibFi8iFAy5QXGLziA_2dw",
+   "lat": -19.59476238647532,
+   "lon": -43.19417840075391,
+   "date": "2025-08",
+   "dist_aresta_m": 17.85
+  },
+  {
+   "pano_id": "lAiLz0CNZtHAGCTJpkuTuA",
+   "lat": -19.5948879687782,
+   "lon": -43.19385615425253,
+   "date": "2025-08",
+   "dist_aresta_m": 20.43
+  },
+  {
+   "pano_id": "763VePU1mgGPyZ3K1vfK6Q",
+   "lat": -19.59480999821695,
+   "lon": -43.19426032875374,
+   "date": "2025-08",
+   "dist_aresta_m": 26.72
+  }
+ ],
+ "cobertura_planejada": 0.9712,
+ "min_px_por_metro": 14.0,
+ "vistas": [
+  {
+   "lat": -19.59485378724828,
+   "lon": -43.1939470217692,
+   "z_chao": 44.283,
+   "heading": 337.57,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/5de92ba8-f91f-4596-9d1e-5b42985d0f54/v00_NzEFso4C_338h_0p.jpg",
+   "pano_id": "NzEFso4CWIYG96p6cAR7YQ",
+   "dist_parede_m": 11.03,
+   "frac_alvo": 0.12,
+   "px_por_metro": 27.0,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 0.9087,
+   "baixada": true
+  },
+  {
+   "lat": -19.59476238647532,
+   "lon": -43.19417840075391,
+   "z_chao": 45.261,
+   "heading": 85.27,
+   "pitch": 9.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/5de92ba8-f91f-4596-9d1e-5b42985d0f54/v01_3ibFi8iF_85h_9p.jpg",
+   "pano_id": "3ibFi8iFAy5QXGLziA_2dw",
+   "dist_parede_m": 17.85,
+   "frac_alvo": 0.88,
+   "px_por_metro": 19.5,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 0.9712,
+   "baixada": true
+  }
+ ],
+ "custo": {
+  "metadata": 9,
+  "imagens": 2,
+  "falhas": 0,
+  "limite": 40
+ }
+}

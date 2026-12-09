@@ -1,0 +1,124 @@
+{
+ "building_id": "4f0b5ae7-b449-4d67-8343-6516511caa64",
+ "rua": "Rua Haiti",
+ "distancia_aresta_ao_eixo_da_rua_m": 4.26,
+ "aresta_indice": 0,
+ "aresta_local_m": [
+  [
+   14.473,
+   51.804
+  ],
+  [
+   23.848,
+   54.69
+  ]
+ ],
+ "aresta_latlon": [
+  [
+   -19.5939315,
+   -43.193662
+  ],
+  [
+   -19.5939054,
+   -43.1935726
+  ]
+ ],
+ "comprimento_aresta_m": 9.81,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_m": 24.14,
+ "declive_parede": -0.0328,
+ "declive_graus": -1.88,
+ "largura_sobre_o_declive_m": 9.815,
+ "fov_graus": 50.0,
+ "tamanho_px": [
+  640,
+  640
+ ],
+ "panos": [
+  {
+   "pano_id": "2WPk4Qpmm-GRYk4Bxn4-Ew",
+   "lat": -19.59387802242231,
+   "lon": -43.19364087884703,
+   "date": "2025-08",
+   "dist_aresta_m": 5.11
+  },
+  {
+   "pano_id": "5_jX1839C-cUjwuDN1PNow",
+   "lat": -19.59384548521429,
+   "lon": -43.19355222707404,
+   "date": "2025-08",
+   "dist_aresta_m": 10.57
+  },
+  {
+   "pano_id": "FuDtHrpaf0zVrJ6khvUBhw",
+   "lat": -19.59391278891268,
+   "lon": -43.19373078636067,
+   "date": "2025-08",
+   "dist_aresta_m": 11.92
+  },
+  {
+   "pano_id": "J6rm26cC7d7wKLvWmlbW6g",
+   "lat": -19.59381933696839,
+   "lon": -43.19346128496801,
+   "date": "2025-08",
+   "dist_aresta_m": 19.69
+  },
+  {
+   "pano_id": "q6kWLf1MUvtDlhBXy-i_wg",
+   "lat": -19.59394733190822,
+   "lon": -43.19382047208528,
+   "date": "2025-08",
+   "dist_aresta_m": 21.55
+  }
+ ],
+ "cobertura_planejada": 1.0,
+ "min_px_por_metro": 14.0,
+ "vistas": [
+  {
+   "lat": -19.59384548521429,
+   "lon": -43.19355222707404,
+   "z_chao": 23.543,
+   "heading": 220.23,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/4f0b5ae7-b449-4d67-8343-6516511caa64/v00_5_jX1839_220h_0p.jpg",
+   "pano_id": "5_jX1839C-cUjwuDN1PNow",
+   "dist_parede_m": 10.57,
+   "frac_alvo": 0.5,
+   "px_por_metro": 36.1,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 1.0,
+   "baixada": true
+  },
+  {
+   "lat": -19.59391278891268,
+   "lon": -43.19373078636067,
+   "z_chao": 24.352,
+   "heading": 101.67,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/4f0b5ae7-b449-4d67-8343-6516511caa64/v01_FuDtHrpa_102h_0p.jpg",
+   "pano_id": "FuDtHrpaf0zVrJ6khvUBhw",
+   "dist_parede_m": 11.92,
+   "frac_alvo": 0.12,
+   "px_por_metro": 20.9,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 1.0,
+   "baixada": true
+  }
+ ],
+ "custo": {
+  "metadata": 9,
+  "imagens": 2,
+  "falhas": 0,
+  "limite": 40
+ }
+}

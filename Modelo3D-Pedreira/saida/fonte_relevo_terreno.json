@@ -1,0 +1,31 @@
+{
+  "fonte_curvas": "saida\\referencias_satelite\\geoportal_leg_rel_curva_nivel_curva_nivel_pedreira.geojson",
+  "fonte_preenchimento": "saida/elevacao.json (OpenTopoData SRTM30m)",
+  "metodo": "curvas municipais amostradas ao longo das linhas e interpoladas localmente por distancia inversa ponderada; mistura suave com SRTM longe das curvas",
+  "intervalo_amostragem_curvas_m": 4.0,
+  "pontos_curvas_usados": 91282,
+  "cota_geoportal_min_m": 718.0,
+  "cota_geoportal_max_m": 901.0,
+  "deslocamento_vertical_para_alinhamento_srtm_m": -718.664,
+  "influencia_total_ate_distancia_curva_m": 55.0,
+  "transicao_borda_m": 35.0,
+  "escala_vertical_relevo": 1.0,
+  "datum_vertical_confirmado": false,
+  "curvas_rejeitadas_como_outliers_srtm": [
+    {
+      "id": 27873,
+      "cota_m": 937.0,
+      "diferenca_mediana_srtm_m": 189.47
+    },
+    {
+      "id": 27874,
+      "cota_m": 937.0,
+      "diferenca_mediana_srtm_m": 191.42
+    },
+    {
+      "id": 29380,
+      "cota_m": 937.0,
+      "diferenca_mediana_srtm_m": 196.47
+    }
+  ]
+}

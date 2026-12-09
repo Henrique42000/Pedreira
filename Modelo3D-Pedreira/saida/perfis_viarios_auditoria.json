@@ -1,0 +1,3052 @@
+{
+  "fonte_altimetria": "curvas do Geoportal com preenchimento SRTM",
+  "metodo": "perfil sobre o DEM com picos removidos; cotas dos nós compartilhados ancoradas em rede",
+  "ajuste_cruzamentos": {
+    "cruzamentos_analisados": 150,
+    "nos_compartilhados": 96,
+    "diferenca_maxima_antes_m": 11.745,
+    "diferenca_p95_antes_m": 3.57,
+    "diferenca_maxima_depois_m": 0.0,
+    "diferenca_p95_depois_m": 0.0,
+    "cruzamentos_ajustados": 150,
+    "maior_ajuste_vertical_no_perfil_m": 5.942,
+    "metodo": "cota do nó = média das bases; correção linear ancorada em todos os nós compartilhados"
+  },
+  "cruzamentos": [
+    {
+      "diferenca_cotas_m": 0.617,
+      "xy": [
+        -184.56,
+        205.16
+      ],
+      "via_a": "Rua Pardal",
+      "via_b": "Travessa Pardal",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.443,
+      "xy": [
+        -187.86,
+        114.61
+      ],
+      "via_a": "Rua Pardal",
+      "via_b": "Travessa Beija-Flor",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.118,
+      "xy": [
+        -212.28,
+        42.95
+      ],
+      "via_a": "Rua Pardal",
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.532,
+      "xy": [
+        -188.42,
+        130.86
+      ],
+      "via_a": "Rua Pardal",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.527,
+      "xy": [
+        -229.58,
+        140.66
+      ],
+      "via_a": "Rua Tucano",
+      "via_b": "Rua Pica Pau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.878,
+      "xy": [
+        -301.7,
+        -13.39
+      ],
+      "via_a": "Rua Tucano",
+      "via_b": "Rua Curió",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.21,
+      "xy": [
+        -229.58,
+        140.66
+      ],
+      "via_a": "Rua Tucano",
+      "via_b": "Rua Periquito",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.551,
+      "xy": [
+        -268.05,
+        92.4
+      ],
+      "via_a": "Rua Tucano",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.084,
+      "xy": [
+        -220.55,
+        192.46
+      ],
+      "via_a": "Travessa Pardal",
+      "via_b": "Rua Periquito",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.02,
+      "xy": [
+        -372.78,
+        -70.17
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.128,
+      "xy": [
+        -519.12,
+        -135.94
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.011,
+      "xy": [
+        -457.47,
+        -101.61
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": "Rua Pássaro Preto",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.138,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.254,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.256,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.018,
+      "xy": [
+        -519.12,
+        -135.94
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.42,
+      "xy": [
+        -372.78,
+        -70.17
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.397,
+      "xy": [
+        -357.73,
+        -77.11
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.403,
+      "xy": [
+        -357.73,
+        -77.11
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.006,
+      "xy": [
+        -362.41,
+        -66.57
+      ],
+      "via_a": null,
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.24,
+      "xy": [
+        -362.41,
+        -66.57
+      ],
+      "via_a": null,
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.006,
+      "xy": [
+        -357.73,
+        -77.11
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.4,
+      "xy": [
+        -372.78,
+        -70.17
+      ],
+      "via_a": null,
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.346,
+      "xy": [
+        63.57,
+        70.21
+      ],
+      "via_a": null,
+      "via_b": "Rua Juriti",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.739,
+      "xy": [
+        57.86,
+        82.62
+      ],
+      "via_a": null,
+      "via_b": "Rua Juriti",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.257,
+      "xy": [
+        59.04,
+        71.78
+      ],
+      "via_a": null,
+      "via_b": "Rua Haiti",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.088,
+      "xy": [
+        -136.47,
+        -17.13
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Travessa Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.353,
+      "xy": [
+        36.8,
+        445.99
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Avenida Luís Lott",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 3.671,
+      "xy": [
+        28.57,
+        409.52
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Rua Garça",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.227,
+      "xy": [
+        -341.21,
+        -94.81
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.016,
+      "xy": [
+        36.8,
+        445.99
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 1.528,
+      "xy": [
+        17.95,
+        221.07
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Rua Canarinho",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.266,
+      "xy": [
+        -222.33,
+        -72.14
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Rua Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.582,
+      "xy": [
+        -341.21,
+        -94.81
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Rua Papagaio",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.405,
+      "xy": [
+        -25.09,
+        155.75
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.267,
+      "xy": [
+        -239.35,
+        -77.06
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.312,
+      "xy": [
+        -302.01,
+        -87.96
+      ],
+      "via_a": "Rua Sabiá",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.6,
+      "xy": [
+        -35.05,
+        -50.01
+      ],
+      "via_a": "Travessa Pássaro Verde",
+      "via_b": "Travessa Limeira",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.059,
+      "xy": [
+        96.3,
+        -342.21
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Papagaio",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.272,
+      "xy": [
+        -18.16,
+        -218.91
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Araponga",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.261,
+      "xy": [
+        45.17,
+        -107.4
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.708,
+      "xy": [
+        80.1,
+        -395.69
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.0,
+      "xy": [
+        -147.5,
+        -128.56
+      ],
+      "via_a": "Travessa Pássaro Verde 2ª",
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.023,
+      "xy": [
+        -85.99,
+        -154.25
+      ],
+      "via_a": "Travessa Pássaro Verde 2ª",
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.068,
+      "xy": [
+        -147.5,
+        -128.56
+      ],
+      "via_a": "Travessa Pássaro Verde 2ª",
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.037,
+      "xy": [
+        -180.75,
+        -102.91
+      ],
+      "via_a": null,
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.127,
+      "xy": [
+        -154.06,
+        -123.02
+      ],
+      "via_a": null,
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.649,
+      "xy": [
+        -401.67,
+        -164.45
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": "Rua Papagaio",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.107,
+      "xy": [
+        -420.02,
+        -270.41
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.235,
+      "xy": [
+        -448.43,
+        -306.86
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.414,
+      "xy": [
+        -448.43,
+        -306.86
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": "Rua Pintassilgo",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.111,
+      "xy": [
+        -401.67,
+        -164.45
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": "Rua Pintassilgo",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.308,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": "Rua Águia Branca",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.073,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": "Rua Águia Branca",
+      "via_b": "Rua Gaivota",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.688,
+      "xy": [
+        -195.89,
+        -257.56
+      ],
+      "via_a": "Rua Águia Branca",
+      "via_b": "Rua Gavião",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.319,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": "Rua Águia Branca",
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.071,
+      "xy": [
+        -239.08,
+        -332.23
+      ],
+      "via_a": "Travessa Gavião",
+      "via_b": "Rua Gavião",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.528,
+      "xy": [
+        -224.79,
+        -361.96
+      ],
+      "via_a": "Travessa Gavião",
+      "via_b": "Travessa Gavião",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.193,
+      "xy": [
+        -224.79,
+        -361.96
+      ],
+      "via_a": "Travessa Gavião",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.381,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": null,
+      "via_b": "Rua Gaivota",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.01,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": null,
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.752,
+      "xy": [
+        -212.84,
+        -392.37
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.731,
+      "xy": [
+        -212.84,
+        -392.37
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.865,
+      "xy": [
+        -22.2,
+        -302.05
+      ],
+      "via_a": "Rua Papagaio",
+      "via_b": "Rua Gaivota",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 2.131,
+      "xy": [
+        -71.24,
+        -280.59
+      ],
+      "via_a": "Rua Papagaio",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.253,
+      "xy": [
+        96.46,
+        -342.25
+      ],
+      "via_a": "Rua Papagaio",
+      "via_b": "Rua Gaivota",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.392,
+      "xy": [
+        -54.49,
+        -363.8
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 6.08,
+      "xy": [
+        141.44,
+        -220.23
+      ],
+      "via_a": "Rua Araponga",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 11.745,
+      "xy": [
+        141.44,
+        -220.23
+      ],
+      "via_a": "Rua Araponga",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 11.39,
+      "xy": [
+        162.96,
+        -237.03
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 5.665,
+      "xy": [
+        141.44,
+        -220.23
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 3.446,
+      "xy": [
+        247.0,
+        -328.46
+      ],
+      "via_a": null,
+      "via_b": "Rua Gaivota",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 3.97,
+      "xy": [
+        247.0,
+        -328.46
+      ],
+      "via_a": null,
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.428,
+      "xy": [
+        -2.74,
+        -84.17
+      ],
+      "via_a": "Rua Juriti",
+      "via_b": "Rua Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.367,
+      "xy": [
+        2.28,
+        -67.77
+      ],
+      "via_a": "Rua Juriti",
+      "via_b": "Travessa Limeira",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.01,
+      "xy": [
+        97.07,
+        41.75
+      ],
+      "via_a": "Travessa Luís Lott",
+      "via_b": "Avenida Luís Lott",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.291,
+      "xy": [
+        58.92,
+        -57.3
+      ],
+      "via_a": "Travessa Luís Lott",
+      "via_b": "Travessa Luís Lott",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.006,
+      "xy": [
+        201.07,
+        -115.9
+      ],
+      "via_a": "Rua Pássaro Verde",
+      "via_b": "Rua Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.694,
+      "xy": [
+        179.49,
+        125.58
+      ],
+      "via_a": "Rua Pássaro Verde",
+      "via_b": "Travessa Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.197,
+      "xy": [
+        201.07,
+        -115.9
+      ],
+      "via_a": "Rua Pássaro Verde",
+      "via_b": "Avenida Luís Lott",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.37,
+      "xy": [
+        36.8,
+        445.99
+      ],
+      "via_a": "Avenida Luís Lott",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.35,
+      "xy": [
+        86.88,
+        188.37
+      ],
+      "via_a": "Avenida Luís Lott",
+      "via_b": "Travessa Pássaro Verde",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 2.187,
+      "xy": [
+        -52.15,
+        292.39
+      ],
+      "via_a": "Rua Garça",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 2.188,
+      "xy": [
+        -52.15,
+        292.39
+      ],
+      "via_a": "Rua Garça",
+      "via_b": "Rua Canarinho",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.035,
+      "xy": [
+        -60.31,
+        288.54
+      ],
+      "via_a": null,
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.0,
+      "xy": [
+        -52.15,
+        292.39
+      ],
+      "via_a": null,
+      "via_b": "Rua Canarinho",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.32,
+      "xy": [
+        -333.06,
+        -83.67
+      ],
+      "via_a": null,
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.808,
+      "xy": [
+        -341.21,
+        -94.81
+      ],
+      "via_a": null,
+      "via_b": "Rua Papagaio",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.121,
+      "xy": [
+        -381.83,
+        -141.82
+      ],
+      "via_a": "Rua Papagaio",
+      "via_b": "Rua Papagaio",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.164,
+      "xy": [
+        -507.15,
+        -91.17
+      ],
+      "via_a": "Rua Catatau",
+      "via_b": "Rua Canário",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.361,
+      "xy": [
+        -475.76,
+        115.51
+      ],
+      "via_a": "Rua Catatau",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.11,
+      "xy": [
+        -519.12,
+        -135.94
+      ],
+      "via_a": "Rua Catatau",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.708,
+      "xy": [
+        -486.4,
+        90.52
+      ],
+      "via_a": "Rua Catatau",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.26,
+      "xy": [
+        -410.95,
+        -50.17
+      ],
+      "via_a": "Rua Pássaro Preto",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.273,
+      "xy": [
+        -446.05,
+        -85.77
+      ],
+      "via_a": "Rua Pássaro Preto",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.158,
+      "xy": [
+        -312.36,
+        155.69
+      ],
+      "via_a": "Rua Canário",
+      "via_b": "Rua Pica Pau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.709,
+      "xy": [
+        -275.75,
+        250.45
+      ],
+      "via_a": "Rua Canário",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.505,
+      "xy": [
+        -281.69,
+        229.73
+      ],
+      "via_a": "Rua Canário",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.547,
+      "xy": [
+        -459.89,
+        -10.01
+      ],
+      "via_a": "Rua Canário",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.737,
+      "xy": [
+        -229.58,
+        140.66
+      ],
+      "via_a": "Rua Pica Pau",
+      "via_b": "Rua Periquito",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 2.664,
+      "xy": [
+        -440.08,
+        155.39
+      ],
+      "via_a": "Travessa Canário",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 1.699,
+      "xy": [
+        -440.08,
+        155.39
+      ],
+      "via_a": "Travessa Canário",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.482,
+      "xy": [
+        -419.6,
+        177.47
+      ],
+      "via_a": "Travessa Catatau",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.116,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.118,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": null,
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.255,
+      "xy": [
+        -665.87,
+        -346.14
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.303,
+      "xy": [
+        -677.43,
+        -287.35
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.068,
+      "xy": [
+        -697.59,
+        -1.42
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.547,
+      "xy": [
+        -679.22,
+        212.27
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.927,
+      "xy": [
+        -679.22,
+        212.27
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.706,
+      "xy": [
+        -614.98,
+        -313.46
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.611,
+      "xy": [
+        -182.47,
+        568.52
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.049,
+      "xy": [
+        -66.44,
+        377.82
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rua Beija-Flor",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.095,
+      "xy": [
+        -600.21,
+        -295.59
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.061,
+      "xy": [
+        -73.04,
+        227.56
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.442,
+      "xy": [
+        -500.39,
+        -158.93
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.472,
+      "xy": [
+        -366.08,
+        -96.42
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.107,
+      "xy": [
+        -350.68,
+        -90.89
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.027,
+      "xy": [
+        -268.82,
+        -32.77
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.206,
+      "xy": [
+        -586.28,
+        -275.1
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.655,
+      "xy": [
+        -653.84,
+        -372.56
+      ],
+      "via_a": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "via_b": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.38,
+      "xy": [
+        -679.22,
+        212.27
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.002,
+      "xy": [
+        -613.65,
+        -239.64
+      ],
+      "via_a": null,
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.355,
+      "xy": [
+        -633.0,
+        -276.45
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.965,
+      "xy": [
+        -440.08,
+        155.39
+      ],
+      "via_a": "Rua Catatau",
+      "via_b": "Rua Catatau",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.922,
+      "xy": [
+        -221.98,
+        277.91
+      ],
+      "via_a": "Rua Periquito",
+      "via_b": "Rua Beija-Flor",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.381,
+      "xy": [
+        -235.56,
+        225.81
+      ],
+      "via_a": "Rua Periquito",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.266,
+      "xy": [
+        -134.2,
+        257.31
+      ],
+      "via_a": "Rua Beija-Flor",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.191,
+      "xy": [
+        201.07,
+        -115.9
+      ],
+      "via_a": "Rua Pássaro Verde",
+      "via_b": "Avenida Luís Lott",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.331,
+      "xy": [
+        -130.91,
+        -64.91
+      ],
+      "via_a": "Rua Pássaro Verde",
+      "via_b": "Travessa Limeira",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.944,
+      "xy": [
+        -298.14,
+        -510.49
+      ],
+      "via_a": "Rua Gavião",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 8.125,
+      "xy": [
+        -298.14,
+        -510.49
+      ],
+      "via_a": "Rua Gavião",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.314,
+      "xy": [
+        -517.31,
+        -202.79
+      ],
+      "via_a": "Travessa Pintassilgo",
+      "via_b": "Rua Pintassilgo",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.556,
+      "xy": [
+        -517.31,
+        -202.79
+      ],
+      "via_a": "Travessa Pintassilgo",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.539,
+      "xy": [
+        -401.67,
+        -164.45
+      ],
+      "via_a": "Rua Papagaio",
+      "via_b": "Rua Pintassilgo",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.649,
+      "xy": [
+        -448.43,
+        -306.86
+      ],
+      "via_a": null,
+      "via_b": "Rua Pintassilgo",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.524,
+      "xy": [
+        247.0,
+        -328.46
+      ],
+      "via_a": "Rua Gaivota",
+      "via_b": "Rua Águia Branca",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.242,
+      "xy": [
+        -517.31,
+        -202.79
+      ],
+      "via_a": "Rua Pintassilgo",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.088,
+      "xy": [
+        -431.76,
+        -27.68
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.014,
+      "xy": [
+        -336.9,
+        -697.76
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 1.923,
+      "xy": [
+        -336.9,
+        -697.76
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.307,
+      "xy": [
+        187.01,
+        -626.09
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.516,
+      "xy": [
+        187.01,
+        -626.09
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 1.91,
+      "xy": [
+        -336.9,
+        -697.76
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.721,
+      "xy": [
+        -224.79,
+        -361.96
+      ],
+      "via_a": "Travessa Gavião",
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.021,
+      "xy": [
+        -212.84,
+        -392.37
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 9.069,
+      "xy": [
+        -298.14,
+        -510.49
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.208,
+      "xy": [
+        187.01,
+        -626.09
+      ],
+      "via_a": null,
+      "via_b": null,
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.068,
+      "xy": [
+        -147.5,
+        -128.56
+      ],
+      "via_a": "Travessa Pássaro Verde 2ª",
+      "via_b": "Travessa Pássaro Verde 2ª",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    },
+    {
+      "diferenca_cotas_m": 0.233,
+      "xy": [
+        -362.41,
+        -66.57
+      ],
+      "via_a": "Rua João de Barro",
+      "via_b": "Rua João de Barro",
+      "ajustado": true,
+      "diferenca_cotas_m_depois": 0.0
+    }
+  ],
+  "perfis": [
+    {
+      "via": "Rua Pardal",
+      "tipo": "residential",
+      "comprimento_m": 212.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.5,
+      "inclinacao_max_bruta_pct": 64.0,
+      "inclinacao_p95_modelada_pct": 19.15,
+      "inclinacao_max_modelada_pct": 22.95,
+      "desnivel_bruto_m": 16.48,
+      "desnivel_modelado_m": 16.58,
+      "estaca_maior_inclinacao_m": 145.44
+    },
+    {
+      "via": "Rua Tucano",
+      "tipo": "residential",
+      "comprimento_m": 204.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.7,
+      "inclinacao_max_bruta_pct": 41.2,
+      "inclinacao_p95_modelada_pct": 25.38,
+      "inclinacao_max_modelada_pct": 29.4,
+      "desnivel_bruto_m": 11.44,
+      "desnivel_modelado_m": 10.88,
+      "estaca_maior_inclinacao_m": 54.22
+    },
+    {
+      "via": "Travessa Pardal",
+      "tipo": "residential",
+      "comprimento_m": 74.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 26.6,
+      "inclinacao_max_bruta_pct": 27.3,
+      "inclinacao_p95_modelada_pct": 21.8,
+      "inclinacao_max_modelada_pct": 22.06,
+      "desnivel_bruto_m": 12.03,
+      "desnivel_modelado_m": 11.65,
+      "estaca_maior_inclinacao_m": 12.4
+    },
+    {
+      "via": "Travessa Beija-Flor",
+      "tipo": "residential",
+      "comprimento_m": 187.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.4,
+      "inclinacao_max_bruta_pct": 31.6,
+      "inclinacao_p95_modelada_pct": 11.02,
+      "inclinacao_max_modelada_pct": 13.38,
+      "desnivel_bruto_m": 11.03,
+      "desnivel_modelado_m": 10.12,
+      "estaca_maior_inclinacao_m": 168.89
+    },
+    {
+      "via": "Rua João de Barro",
+      "tipo": "residential",
+      "comprimento_m": 302.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 15.3,
+      "inclinacao_max_bruta_pct": 18.9,
+      "inclinacao_p95_modelada_pct": 8.75,
+      "inclinacao_max_modelada_pct": 9.7,
+      "desnivel_bruto_m": 7.46,
+      "desnivel_modelado_m": 7.45,
+      "estaca_maior_inclinacao_m": 281.35
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 12.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 12.3,
+      "inclinacao_max_bruta_pct": 12.4,
+      "inclinacao_p95_modelada_pct": 8.12,
+      "inclinacao_max_modelada_pct": 8.27,
+      "desnivel_bruto_m": 0.88,
+      "desnivel_modelado_m": 0.86,
+      "estaca_maior_inclinacao_m": 3.15
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 26.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 6.9,
+      "inclinacao_max_bruta_pct": 7.1,
+      "inclinacao_p95_modelada_pct": 2.37,
+      "inclinacao_max_modelada_pct": 2.58,
+      "desnivel_bruto_m": 0.46,
+      "desnivel_modelado_m": 0.23,
+      "estaca_maior_inclinacao_m": 3.35
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 47.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 4.5,
+      "inclinacao_max_bruta_pct": 6.6,
+      "inclinacao_p95_modelada_pct": 1.87,
+      "inclinacao_max_modelada_pct": 2.19,
+      "desnivel_bruto_m": 0.45,
+      "desnivel_modelado_m": 0.24,
+      "estaca_maior_inclinacao_m": 25.18
+    },
+    {
+      "via": "Rua Sabiá",
+      "tipo": "residential",
+      "comprimento_m": 744.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 28.7,
+      "inclinacao_max_bruta_pct": 46.2,
+      "inclinacao_p95_modelada_pct": 21.93,
+      "inclinacao_max_modelada_pct": 22.73,
+      "desnivel_bruto_m": 69.42,
+      "desnivel_modelado_m": 69.11,
+      "estaca_maior_inclinacao_m": 546.28
+    },
+    {
+      "via": "Travessa Pássaro Verde",
+      "tipo": "residential",
+      "comprimento_m": 110.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 16.6,
+      "inclinacao_max_bruta_pct": 28.2,
+      "inclinacao_p95_modelada_pct": 11.64,
+      "inclinacao_max_modelada_pct": 13.27,
+      "desnivel_bruto_m": 2.28,
+      "desnivel_modelado_m": 2.0,
+      "estaca_maior_inclinacao_m": 42.88
+    },
+    {
+      "via": "Rua Gaivota",
+      "tipo": "residential",
+      "comprimento_m": 563.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 35.7,
+      "inclinacao_max_bruta_pct": 51.1,
+      "inclinacao_p95_modelada_pct": 28.97,
+      "inclinacao_max_modelada_pct": 31.8,
+      "desnivel_bruto_m": 91.01,
+      "desnivel_modelado_m": 90.88,
+      "estaca_maior_inclinacao_m": 141.51
+    },
+    {
+      "via": "Travessa Pássaro Verde 2ª",
+      "tipo": "residential",
+      "comprimento_m": 75.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 10.0,
+      "inclinacao_max_bruta_pct": 24.3,
+      "inclinacao_p95_modelada_pct": 3.41,
+      "inclinacao_max_modelada_pct": 3.64,
+      "desnivel_bruto_m": 1.03,
+      "desnivel_modelado_m": 0.91,
+      "estaca_maior_inclinacao_m": 63.28
+    },
+    {
+      "via": null,
+      "tipo": "service",
+      "comprimento_m": 45.5,
+      "limite_inclinacao_pct": 18.0,
+      "inclinacao_p95_bruta_pct": 17.1,
+      "inclinacao_max_bruta_pct": 19.6,
+      "inclinacao_p95_modelada_pct": 12.25,
+      "inclinacao_max_modelada_pct": 13.11,
+      "desnivel_bruto_m": 1.97,
+      "desnivel_modelado_m": 1.67,
+      "estaca_maior_inclinacao_m": 12.14
+    },
+    {
+      "via": "Rua Pintassilgo",
+      "tipo": "residential",
+      "comprimento_m": 184.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 18.9,
+      "inclinacao_max_bruta_pct": 22.5,
+      "inclinacao_p95_modelada_pct": 16.67,
+      "inclinacao_max_modelada_pct": 16.92,
+      "desnivel_bruto_m": 12.04,
+      "desnivel_modelado_m": 12.09,
+      "estaca_maior_inclinacao_m": 33.18
+    },
+    {
+      "via": "Rua Águia Branca",
+      "tipo": "residential",
+      "comprimento_m": 355.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 24.8,
+      "inclinacao_max_bruta_pct": 38.9,
+      "inclinacao_p95_modelada_pct": 21.53,
+      "inclinacao_max_modelada_pct": 30.5,
+      "desnivel_bruto_m": 17.3,
+      "desnivel_modelado_m": 17.25,
+      "estaca_maior_inclinacao_m": 238.28
+    },
+    {
+      "via": "Travessa Gavião",
+      "tipo": "residential",
+      "comprimento_m": 33.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 6.6,
+      "inclinacao_max_bruta_pct": 7.4,
+      "inclinacao_p95_modelada_pct": 2.83,
+      "inclinacao_max_modelada_pct": 2.96,
+      "desnivel_bruto_m": 0.7,
+      "desnivel_modelado_m": 0.4,
+      "estaca_maior_inclinacao_m": 19.79
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 165.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 30.8,
+      "inclinacao_max_bruta_pct": 33.3,
+      "inclinacao_p95_modelada_pct": 27.42,
+      "inclinacao_max_modelada_pct": 29.28,
+      "desnivel_bruto_m": 26.33,
+      "desnivel_modelado_m": 26.1,
+      "estaca_maior_inclinacao_m": 147.4
+    },
+    {
+      "via": "Rua Papagaio",
+      "tipo": "residential",
+      "comprimento_m": 179.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 24.5,
+      "inclinacao_max_bruta_pct": 32.8,
+      "inclinacao_p95_modelada_pct": 26.27,
+      "inclinacao_max_modelada_pct": 26.62,
+      "desnivel_bruto_m": 10.88,
+      "desnivel_modelado_m": 10.99,
+      "estaca_maior_inclinacao_m": 21.28
+    },
+    {
+      "via": "Rua Gaivota",
+      "tipo": "residential",
+      "comprimento_m": 69.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 27.7,
+      "inclinacao_max_bruta_pct": 31.6,
+      "inclinacao_p95_modelada_pct": 23.23,
+      "inclinacao_max_modelada_pct": 23.55,
+      "desnivel_bruto_m": 7.45,
+      "desnivel_modelado_m": 6.75,
+      "estaca_maior_inclinacao_m": 6.06
+    },
+    {
+      "via": "Rua Araponga",
+      "tipo": "residential",
+      "comprimento_m": 163.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 58.7,
+      "inclinacao_max_bruta_pct": 66.0,
+      "inclinacao_p95_modelada_pct": 23.87,
+      "inclinacao_max_modelada_pct": 24.12,
+      "desnivel_bruto_m": 24.86,
+      "desnivel_modelado_m": 20.15,
+      "estaca_maior_inclinacao_m": 39.39
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 77.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 31.3,
+      "inclinacao_max_bruta_pct": 45.4,
+      "inclinacao_p95_modelada_pct": 22.1,
+      "inclinacao_max_modelada_pct": 22.8,
+      "desnivel_bruto_m": 7.2,
+      "desnivel_modelado_m": 6.58
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 29.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 38.4,
+      "inclinacao_max_bruta_pct": 38.6,
+      "inclinacao_p95_modelada_pct": 22.7,
+      "inclinacao_max_modelada_pct": 23.3,
+      "desnivel_bruto_m": 6.34,
+      "desnivel_modelado_m": 4.75
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 27.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 60.4,
+      "inclinacao_max_bruta_pct": 64.7,
+      "inclinacao_p95_modelada_pct": 39.61,
+      "inclinacao_max_modelada_pct": 39.9,
+      "desnivel_bruto_m": 9.97,
+      "desnivel_modelado_m": 9.3,
+      "estaca_maior_inclinacao_m": 12.14
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 129.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 47.0,
+      "inclinacao_max_bruta_pct": 57.8,
+      "inclinacao_p95_modelada_pct": 31.96,
+      "inclinacao_max_modelada_pct": 32.08,
+      "desnivel_bruto_m": 33.09,
+      "desnivel_modelado_m": 28.93,
+      "estaca_maior_inclinacao_m": 48.2
+    },
+    {
+      "via": "Rua Juriti",
+      "tipo": "residential",
+      "comprimento_m": 169.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.5,
+      "inclinacao_max_bruta_pct": 32.9,
+      "inclinacao_p95_modelada_pct": 26.25,
+      "inclinacao_max_modelada_pct": 28.0,
+      "desnivel_bruto_m": 24.95,
+      "desnivel_modelado_m": 24.46,
+      "estaca_maior_inclinacao_m": 18.15
+    },
+    {
+      "via": "Travessa Luís Lott",
+      "tipo": "residential",
+      "comprimento_m": 113.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 33.1,
+      "inclinacao_max_bruta_pct": 45.3,
+      "inclinacao_p95_modelada_pct": 23.33,
+      "inclinacao_max_modelada_pct": 26.31,
+      "desnivel_bruto_m": 10.14,
+      "desnivel_modelado_m": 9.49,
+      "estaca_maior_inclinacao_m": 104.69
+    },
+    {
+      "via": "Rua Pássaro Verde",
+      "tipo": "residential",
+      "comprimento_m": 247.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 16.3,
+      "inclinacao_max_bruta_pct": 26.0,
+      "inclinacao_p95_modelada_pct": 12.34,
+      "inclinacao_max_modelada_pct": 16.66,
+      "desnivel_bruto_m": 16.2,
+      "desnivel_modelado_m": 15.86,
+      "estaca_maior_inclinacao_m": 235.65
+    },
+    {
+      "via": "Avenida Luís Lott",
+      "tipo": "residential",
+      "comprimento_m": 370.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 11.4,
+      "inclinacao_max_bruta_pct": 23.1,
+      "inclinacao_p95_modelada_pct": 8.95,
+      "inclinacao_max_modelada_pct": 11.61,
+      "desnivel_bruto_m": 10.13,
+      "desnivel_modelado_m": 10.02,
+      "estaca_maior_inclinacao_m": 93.46
+    },
+    {
+      "via": "Rua Garça",
+      "tipo": "residential",
+      "comprimento_m": 151.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 36.4,
+      "inclinacao_max_bruta_pct": 47.4,
+      "inclinacao_p95_modelada_pct": 30.78,
+      "inclinacao_max_modelada_pct": 30.88,
+      "desnivel_bruto_m": 37.26,
+      "desnivel_modelado_m": 35.06,
+      "estaca_maior_inclinacao_m": 54.47
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 9.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 11.8,
+      "inclinacao_max_bruta_pct": 13.1,
+      "inclinacao_p95_modelada_pct": 9.75,
+      "inclinacao_max_modelada_pct": 9.79,
+      "desnivel_bruto_m": 0.41,
+      "desnivel_modelado_m": 0.85,
+      "estaca_maior_inclinacao_m": 3.01
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 13.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 27.3,
+      "inclinacao_max_bruta_pct": 29.4,
+      "inclinacao_p95_modelada_pct": 11.56,
+      "inclinacao_max_modelada_pct": 11.77,
+      "desnivel_bruto_m": 1.55,
+      "desnivel_modelado_m": 1.27,
+      "estaca_maior_inclinacao_m": 3.45
+    },
+    {
+      "via": "Rua Bem-te-vi",
+      "tipo": "residential",
+      "comprimento_m": 86.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 7.3,
+      "inclinacao_max_bruta_pct": 9.3,
+      "inclinacao_p95_modelada_pct": 5.1,
+      "inclinacao_max_modelada_pct": 5.3,
+      "desnivel_bruto_m": 1.75,
+      "desnivel_modelado_m": 1.5
+    },
+    {
+      "via": "Rua Papagaio",
+      "tipo": "residential",
+      "comprimento_m": 100.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 10.4,
+      "inclinacao_max_bruta_pct": 12.9,
+      "inclinacao_p95_modelada_pct": 7.21,
+      "inclinacao_max_modelada_pct": 7.4,
+      "desnivel_bruto_m": 3.25,
+      "desnivel_modelado_m": 3.04,
+      "estaca_maior_inclinacao_m": 33.49
+    },
+    {
+      "via": "Rua Catatau",
+      "tipo": "residential",
+      "comprimento_m": 261.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.1,
+      "inclinacao_max_bruta_pct": 38.8,
+      "inclinacao_p95_modelada_pct": 18.55,
+      "inclinacao_max_modelada_pct": 21.9,
+      "desnivel_bruto_m": 25.86,
+      "desnivel_modelado_m": 25.74,
+      "estaca_maior_inclinacao_m": 24.07
+    },
+    {
+      "via": "Rua Pássaro Preto",
+      "tipo": "residential",
+      "comprimento_m": 258.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 28.7,
+      "inclinacao_max_bruta_pct": 34.0,
+      "inclinacao_p95_modelada_pct": 26.67,
+      "inclinacao_max_modelada_pct": 27.47,
+      "desnivel_bruto_m": 26.26,
+      "desnivel_modelado_m": 25.54,
+      "estaca_maior_inclinacao_m": 99.29
+    },
+    {
+      "via": "Rua Pássaro Preto",
+      "tipo": "residential",
+      "comprimento_m": 27.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 4.9,
+      "inclinacao_max_bruta_pct": 5.4,
+      "inclinacao_p95_modelada_pct": 2.9,
+      "inclinacao_max_modelada_pct": 2.9,
+      "desnivel_bruto_m": 0.83,
+      "desnivel_modelado_m": 0.63
+    },
+    {
+      "via": "Rua Canário",
+      "tipo": "residential",
+      "comprimento_m": 459.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 21.2,
+      "inclinacao_max_bruta_pct": 28.3,
+      "inclinacao_p95_modelada_pct": 14.46,
+      "inclinacao_max_modelada_pct": 17.48,
+      "desnivel_bruto_m": 14.15,
+      "desnivel_modelado_m": 13.86,
+      "estaca_maior_inclinacao_m": 231.4
+    },
+    {
+      "via": "Rua Pica Pau",
+      "tipo": "residential",
+      "comprimento_m": 170.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 28.7,
+      "inclinacao_max_bruta_pct": 33.6,
+      "inclinacao_p95_modelada_pct": 20.51,
+      "inclinacao_max_modelada_pct": 23.01,
+      "desnivel_bruto_m": 22.52,
+      "desnivel_modelado_m": 22.13,
+      "estaca_maior_inclinacao_m": 161.5
+    },
+    {
+      "via": "Rua Curió",
+      "tipo": "residential",
+      "comprimento_m": 139.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 27.3,
+      "inclinacao_max_bruta_pct": 33.7,
+      "inclinacao_p95_modelada_pct": 22.56,
+      "inclinacao_max_modelada_pct": 23.82,
+      "desnivel_bruto_m": 23.06,
+      "desnivel_modelado_m": 21.67,
+      "estaca_maior_inclinacao_m": 127.36
+    },
+    {
+      "via": "Travessa Canário",
+      "tipo": "residential",
+      "comprimento_m": 62.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 34.6,
+      "inclinacao_max_bruta_pct": 35.1,
+      "inclinacao_p95_modelada_pct": 29.57,
+      "inclinacao_max_modelada_pct": 29.61,
+      "desnivel_bruto_m": 17.36,
+      "desnivel_modelado_m": 13.04,
+      "estaca_maior_inclinacao_m": 31.21
+    },
+    {
+      "via": "Travessa Catatau",
+      "tipo": "residential",
+      "comprimento_m": 38.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 23.4,
+      "inclinacao_max_bruta_pct": 23.8,
+      "inclinacao_p95_modelada_pct": 17.1,
+      "inclinacao_max_modelada_pct": 17.28,
+      "desnivel_bruto_m": 5.54,
+      "desnivel_modelado_m": 4.88,
+      "estaca_maior_inclinacao_m": 15.98
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 40.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 8.4,
+      "inclinacao_max_bruta_pct": 9.4,
+      "inclinacao_p95_modelada_pct": 5.5,
+      "inclinacao_max_modelada_pct": 5.7,
+      "desnivel_bruto_m": 0.94,
+      "desnivel_modelado_m": 0.76
+    },
+    {
+      "via": "Rua Juriti",
+      "tipo": "residential",
+      "comprimento_m": 110.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 45.2,
+      "inclinacao_max_bruta_pct": 49.0,
+      "inclinacao_p95_modelada_pct": 19.15,
+      "inclinacao_max_modelada_pct": 19.59,
+      "desnivel_bruto_m": 14.54,
+      "desnivel_modelado_m": 8.12,
+      "estaca_maior_inclinacao_m": 85.64
+    },
+    {
+      "via": null,
+      "tipo": "service",
+      "comprimento_m": 61.5,
+      "limite_inclinacao_pct": 18.0,
+      "inclinacao_p95_bruta_pct": 5.1,
+      "inclinacao_max_bruta_pct": 5.6,
+      "inclinacao_p95_modelada_pct": 5.0,
+      "inclinacao_max_modelada_pct": 5.04,
+      "desnivel_bruto_m": 1.18,
+      "desnivel_modelado_m": 1.11,
+      "estaca_maior_inclinacao_m": 15.38
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 100.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 19.1,
+      "inclinacao_max_bruta_pct": 23.8,
+      "inclinacao_p95_modelada_pct": 9.91,
+      "inclinacao_max_modelada_pct": 10.42,
+      "desnivel_bruto_m": 5.71,
+      "desnivel_modelado_m": 5.19,
+      "estaca_maior_inclinacao_m": 66.81
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 11.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 5.6,
+      "inclinacao_max_bruta_pct": 5.7,
+      "inclinacao_p95_modelada_pct": 0.33,
+      "inclinacao_max_modelada_pct": 0.33,
+      "desnivel_bruto_m": 0.28,
+      "desnivel_modelado_m": 0.03,
+      "estaca_maior_inclinacao_m": 3.72
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 264.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 23.1,
+      "inclinacao_max_bruta_pct": 34.7,
+      "inclinacao_p95_modelada_pct": 14.94,
+      "inclinacao_max_modelada_pct": 17.12,
+      "desnivel_bruto_m": 14.85,
+      "desnivel_modelado_m": 14.23,
+      "estaca_maior_inclinacao_m": 198.03
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 208.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 20.4,
+      "inclinacao_max_bruta_pct": 21.5,
+      "inclinacao_p95_modelada_pct": 20.09,
+      "inclinacao_max_modelada_pct": 20.26,
+      "desnivel_bruto_m": 15.26,
+      "desnivel_modelado_m": 14.9,
+      "estaca_maior_inclinacao_m": 45.37
+    },
+    {
+      "via": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "tipo": "primary",
+      "comprimento_m": 1165.0,
+      "limite_inclinacao_pct": 8.0,
+      "inclinacao_p95_bruta_pct": 25.1,
+      "inclinacao_max_bruta_pct": 52.8,
+      "inclinacao_p95_modelada_pct": 9.09,
+      "inclinacao_max_modelada_pct": 12.11,
+      "desnivel_bruto_m": 59.18,
+      "desnivel_modelado_m": 58.57,
+      "estaca_maior_inclinacao_m": 642.53
+    },
+    {
+      "via": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "tipo": "primary",
+      "comprimento_m": 70.7,
+      "limite_inclinacao_pct": 8.0,
+      "inclinacao_p95_bruta_pct": 22.6,
+      "inclinacao_max_bruta_pct": 24.2,
+      "inclinacao_p95_modelada_pct": 6.99,
+      "inclinacao_max_modelada_pct": 7.14,
+      "desnivel_bruto_m": 4.06,
+      "desnivel_modelado_m": 3.71,
+      "estaca_maior_inclinacao_m": 12.3
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 22.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 7.1,
+      "inclinacao_max_bruta_pct": 7.4,
+      "inclinacao_p95_modelada_pct": 0.62,
+      "inclinacao_max_modelada_pct": 0.66,
+      "desnivel_bruto_m": 0.27,
+      "desnivel_modelado_m": 0.11,
+      "estaca_maior_inclinacao_m": 3.17
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 25.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 16.8,
+      "inclinacao_max_bruta_pct": 17.0,
+      "inclinacao_p95_modelada_pct": 14.97,
+      "inclinacao_max_modelada_pct": 15.09,
+      "desnivel_bruto_m": 3.6,
+      "desnivel_modelado_m": 2.91,
+      "estaca_maior_inclinacao_m": 9.56
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 119.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 11.4,
+      "inclinacao_max_bruta_pct": 13.2,
+      "inclinacao_p95_modelada_pct": 8.83,
+      "inclinacao_max_modelada_pct": 9.03,
+      "desnivel_bruto_m": 5.96,
+      "desnivel_modelado_m": 6.07,
+      "estaca_maior_inclinacao_m": 27.63
+    },
+    {
+      "via": "Rua Catatau",
+      "tipo": "residential",
+      "comprimento_m": 198.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 24.4,
+      "inclinacao_max_bruta_pct": 28.8,
+      "inclinacao_p95_modelada_pct": 20.85,
+      "inclinacao_max_modelada_pct": 21.42,
+      "desnivel_bruto_m": 21.12,
+      "desnivel_modelado_m": 21.02,
+      "estaca_maior_inclinacao_m": 141.23
+    },
+    {
+      "via": "Rua Catatau",
+      "tipo": "residential",
+      "comprimento_m": 53.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 28.1,
+      "inclinacao_max_bruta_pct": 28.3,
+      "inclinacao_p95_modelada_pct": 22.08,
+      "inclinacao_max_modelada_pct": 22.09,
+      "desnivel_bruto_m": 9.15,
+      "desnivel_modelado_m": 8.2,
+      "estaca_maior_inclinacao_m": 37.91
+    },
+    {
+      "via": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "tipo": "primary",
+      "comprimento_m": 146.9,
+      "limite_inclinacao_pct": 8.0,
+      "inclinacao_p95_bruta_pct": 19.3,
+      "inclinacao_max_bruta_pct": 24.9,
+      "inclinacao_p95_modelada_pct": 9.32,
+      "inclinacao_max_modelada_pct": 9.54,
+      "desnivel_bruto_m": 10.35,
+      "desnivel_modelado_m": 9.32,
+      "estaca_maior_inclinacao_m": 119.32
+    },
+    {
+      "via": "Rodovia MG-462 (Anel Rodoviário / BR)",
+      "tipo": "primary",
+      "comprimento_m": 82.5,
+      "limite_inclinacao_pct": 8.0,
+      "inclinacao_p95_bruta_pct": 28.3,
+      "inclinacao_max_bruta_pct": 34.9,
+      "inclinacao_p95_modelada_pct": 11.09,
+      "inclinacao_max_modelada_pct": 11.32,
+      "desnivel_bruto_m": 6.04,
+      "desnivel_modelado_m": 5.56,
+      "estaca_maior_inclinacao_m": 45.82
+    },
+    {
+      "via": "Rua Periquito",
+      "tipo": "residential",
+      "comprimento_m": 146.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 20.5,
+      "inclinacao_max_bruta_pct": 25.1,
+      "inclinacao_p95_modelada_pct": 5.26,
+      "inclinacao_max_modelada_pct": 5.71,
+      "desnivel_bruto_m": 3.1,
+      "desnivel_modelado_m": 2.1,
+      "estaca_maior_inclinacao_m": 24.48
+    },
+    {
+      "via": "Rua Beija-Flor",
+      "tipo": "residential",
+      "comprimento_m": 261.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 34.9,
+      "inclinacao_max_bruta_pct": 41.5,
+      "inclinacao_p95_modelada_pct": 29.66,
+      "inclinacao_max_modelada_pct": 30.84,
+      "desnivel_bruto_m": 49.63,
+      "desnivel_modelado_m": 49.19,
+      "estaca_maior_inclinacao_m": 90.08
+    },
+    {
+      "via": "Rua Canarinho",
+      "tipo": "residential",
+      "comprimento_m": 102.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 40.1,
+      "inclinacao_max_bruta_pct": 43.5,
+      "inclinacao_p95_modelada_pct": 29.84,
+      "inclinacao_max_modelada_pct": 30.18,
+      "desnivel_bruto_m": 22.48,
+      "desnivel_modelado_m": 20.84,
+      "estaca_maior_inclinacao_m": 69.4
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 58.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 48.4,
+      "inclinacao_max_bruta_pct": 53.4,
+      "inclinacao_p95_modelada_pct": 29.83,
+      "inclinacao_max_modelada_pct": 30.13,
+      "desnivel_bruto_m": 15.75,
+      "desnivel_modelado_m": 11.91,
+      "estaca_maior_inclinacao_m": 24.7
+    },
+    {
+      "via": "Rua Pássaro Verde",
+      "tipo": "residential",
+      "comprimento_m": 438.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.1,
+      "inclinacao_max_bruta_pct": 45.0,
+      "inclinacao_p95_modelada_pct": 12.66,
+      "inclinacao_max_modelada_pct": 15.98,
+      "desnivel_bruto_m": 24.01,
+      "desnivel_modelado_m": 23.84,
+      "estaca_maior_inclinacao_m": 45.01
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 84.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 41.3,
+      "inclinacao_max_bruta_pct": 46.1,
+      "inclinacao_p95_modelada_pct": 27.79,
+      "inclinacao_max_modelada_pct": 28.09,
+      "desnivel_bruto_m": 18.46,
+      "desnivel_modelado_m": 16.13,
+      "estaca_maior_inclinacao_m": 36.32
+    },
+    {
+      "via": "Rua Gavião",
+      "tipo": "residential",
+      "comprimento_m": 317.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.0,
+      "inclinacao_max_bruta_pct": 29.8,
+      "inclinacao_p95_modelada_pct": 17.22,
+      "inclinacao_max_modelada_pct": 19.66,
+      "desnivel_bruto_m": 17.12,
+      "desnivel_modelado_m": 14.28,
+      "estaca_maior_inclinacao_m": 15.13
+    },
+    {
+      "via": "Travessa Pintassilgo",
+      "tipo": "residential",
+      "comprimento_m": 91.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 31.8,
+      "inclinacao_max_bruta_pct": 35.8,
+      "inclinacao_p95_modelada_pct": 27.06,
+      "inclinacao_max_modelada_pct": 27.48,
+      "desnivel_bruto_m": 16.81,
+      "desnivel_modelado_m": 16.08,
+      "estaca_maior_inclinacao_m": 30.52
+    },
+    {
+      "via": "Rua Haiti",
+      "tipo": "residential",
+      "comprimento_m": 200.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.8,
+      "inclinacao_max_bruta_pct": 31.4,
+      "inclinacao_p95_modelada_pct": 14.68,
+      "inclinacao_max_modelada_pct": 17.13,
+      "desnivel_bruto_m": 18.23,
+      "desnivel_modelado_m": 17.39,
+      "estaca_maior_inclinacao_m": 6.08
+    },
+    {
+      "via": "Travessa Pássaro Verde",
+      "tipo": "residential",
+      "comprimento_m": 112.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 16.2,
+      "inclinacao_max_bruta_pct": 40.9,
+      "inclinacao_p95_modelada_pct": 12.25,
+      "inclinacao_max_modelada_pct": 15.37,
+      "desnivel_bruto_m": 8.54,
+      "desnivel_modelado_m": 8.33,
+      "estaca_maior_inclinacao_m": 103.67
+    },
+    {
+      "via": "Avenida Luís Lott",
+      "tipo": "residential",
+      "comprimento_m": 231.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 21.7,
+      "inclinacao_max_bruta_pct": 27.9,
+      "inclinacao_p95_modelada_pct": 16.69,
+      "inclinacao_max_modelada_pct": 17.95,
+      "desnivel_bruto_m": 19.11,
+      "desnivel_modelado_m": 19.03,
+      "estaca_maior_inclinacao_m": 33.02
+    },
+    {
+      "via": "Rua Papagaio",
+      "tipo": "residential",
+      "comprimento_m": 92.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 35.2,
+      "inclinacao_max_bruta_pct": 38.0,
+      "inclinacao_p95_modelada_pct": 30.23,
+      "inclinacao_max_modelada_pct": 30.96,
+      "desnivel_bruto_m": 20.51,
+      "desnivel_modelado_m": 20.16,
+      "estaca_maior_inclinacao_m": 58.43
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 79.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 14.3,
+      "inclinacao_max_bruta_pct": 22.9,
+      "inclinacao_p95_modelada_pct": 8.73,
+      "inclinacao_max_modelada_pct": 9.02,
+      "desnivel_bruto_m": 2.19,
+      "desnivel_modelado_m": 2.09,
+      "estaca_maior_inclinacao_m": 3.06
+    },
+    {
+      "via": "Rua Gaivota",
+      "tipo": "residential",
+      "comprimento_m": 153.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.0,
+      "inclinacao_max_bruta_pct": 26.1,
+      "inclinacao_p95_modelada_pct": 12.16,
+      "inclinacao_max_modelada_pct": 13.37,
+      "desnivel_bruto_m": 5.91,
+      "desnivel_modelado_m": 6.5,
+      "estaca_maior_inclinacao_m": 87.21
+    },
+    {
+      "via": "Rua Águia Branca",
+      "tipo": "residential",
+      "comprimento_m": 370.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.6,
+      "inclinacao_max_bruta_pct": 34.0,
+      "inclinacao_p95_modelada_pct": 14.54,
+      "inclinacao_max_modelada_pct": 16.02,
+      "desnivel_bruto_m": 23.86,
+      "desnivel_modelado_m": 24.6,
+      "estaca_maior_inclinacao_m": 6.03
+    },
+    {
+      "via": "Travessa Limeira",
+      "tipo": "residential",
+      "comprimento_m": 141.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 27.3,
+      "inclinacao_max_bruta_pct": 28.1,
+      "inclinacao_p95_modelada_pct": 15.07,
+      "inclinacao_max_modelada_pct": 16.3,
+      "desnivel_bruto_m": 12.52,
+      "desnivel_modelado_m": 12.64,
+      "estaca_maior_inclinacao_m": 111.68
+    },
+    {
+      "via": "Rua Pintassilgo",
+      "tipo": "residential",
+      "comprimento_m": 190.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 30.4,
+      "inclinacao_max_bruta_pct": 32.1,
+      "inclinacao_p95_modelada_pct": 26.62,
+      "inclinacao_max_modelada_pct": 27.6,
+      "desnivel_bruto_m": 19.42,
+      "desnivel_modelado_m": 18.74,
+      "estaca_maior_inclinacao_m": 36.29
+    },
+    {
+      "via": "Rua Pintassilgo",
+      "tipo": "residential",
+      "comprimento_m": 130.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 13.1,
+      "inclinacao_max_bruta_pct": 17.5,
+      "inclinacao_p95_modelada_pct": 9.07,
+      "inclinacao_max_modelada_pct": 9.34,
+      "desnivel_bruto_m": 7.33,
+      "desnivel_modelado_m": 6.79,
+      "estaca_maior_inclinacao_m": 57.57
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 92.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 33.0,
+      "inclinacao_max_bruta_pct": 40.0,
+      "inclinacao_p95_modelada_pct": 17.96,
+      "inclinacao_max_modelada_pct": 19.32,
+      "desnivel_bruto_m": 7.65,
+      "desnivel_modelado_m": 7.67,
+      "estaca_maior_inclinacao_m": 80.16
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 25.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 2.8,
+      "inclinacao_max_bruta_pct": 2.9,
+      "inclinacao_p95_modelada_pct": 1.0,
+      "inclinacao_max_modelada_pct": 1.0,
+      "desnivel_bruto_m": 0.2,
+      "desnivel_modelado_m": 0.1
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 63.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 14.8,
+      "inclinacao_max_bruta_pct": 15.9,
+      "inclinacao_p95_modelada_pct": 9.61,
+      "inclinacao_max_modelada_pct": 9.83,
+      "desnivel_bruto_m": 3.3,
+      "desnivel_modelado_m": 2.9,
+      "estaca_maior_inclinacao_m": 33.31
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 46.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.3,
+      "inclinacao_max_bruta_pct": 29.8,
+      "inclinacao_p95_modelada_pct": 27.22,
+      "inclinacao_max_modelada_pct": 27.57,
+      "desnivel_bruto_m": 11.13,
+      "desnivel_modelado_m": 10.26,
+      "estaca_maior_inclinacao_m": 9.26
+    },
+    {
+      "via": "Rua João de Barro",
+      "tipo": "residential",
+      "comprimento_m": 57.6,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 8.4,
+      "inclinacao_max_bruta_pct": 12.3,
+      "inclinacao_p95_modelada_pct": 6.82,
+      "inclinacao_max_modelada_pct": 7.19,
+      "desnivel_bruto_m": 1.35,
+      "desnivel_modelado_m": 1.24,
+      "estaca_maior_inclinacao_m": 21.21
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 64.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 30.1,
+      "inclinacao_max_bruta_pct": 30.2,
+      "inclinacao_p95_modelada_pct": 25.1,
+      "inclinacao_max_modelada_pct": 25.58,
+      "desnivel_bruto_m": 13.52,
+      "desnivel_modelado_m": 13.2,
+      "estaca_maior_inclinacao_m": 30.48
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 88.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 39.1,
+      "inclinacao_max_bruta_pct": 47.9,
+      "inclinacao_p95_modelada_pct": 29.57,
+      "inclinacao_max_modelada_pct": 29.64,
+      "desnivel_bruto_m": 21.81,
+      "desnivel_modelado_m": 21.07,
+      "estaca_maior_inclinacao_m": 21.35
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 29.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.8,
+      "inclinacao_max_bruta_pct": 38.5,
+      "inclinacao_p95_modelada_pct": 16.23,
+      "inclinacao_max_modelada_pct": 16.31,
+      "desnivel_bruto_m": 3.17,
+      "desnivel_modelado_m": 2.75,
+      "estaca_maior_inclinacao_m": 3.29
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 2.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 3.6,
+      "inclinacao_max_bruta_pct": 3.6,
+      "inclinacao_p95_modelada_pct": 3.59,
+      "inclinacao_max_modelada_pct": 3.59,
+      "desnivel_bruto_m": 0.1,
+      "desnivel_modelado_m": 0.1,
+      "estaca_maior_inclinacao_m": 0.0
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 680.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 32.6,
+      "inclinacao_max_bruta_pct": 62.2,
+      "inclinacao_p95_modelada_pct": 29.56,
+      "inclinacao_max_modelada_pct": 55.81,
+      "desnivel_bruto_m": 21.98,
+      "desnivel_modelado_m": 21.66,
+      "estaca_maior_inclinacao_m": 451.39
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 109.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 23.1,
+      "inclinacao_max_bruta_pct": 31.2,
+      "inclinacao_p95_modelada_pct": 15.1,
+      "inclinacao_max_modelada_pct": 15.6,
+      "desnivel_bruto_m": 8.81,
+      "desnivel_modelado_m": 8.64
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 118.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 16.6,
+      "inclinacao_max_bruta_pct": 16.6,
+      "inclinacao_p95_modelada_pct": 16.4,
+      "inclinacao_max_modelada_pct": 16.5,
+      "desnivel_bruto_m": 13.03,
+      "desnivel_modelado_m": 12.57
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 9.4,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 1.4,
+      "inclinacao_max_bruta_pct": 1.4,
+      "inclinacao_p95_modelada_pct": 0.49,
+      "inclinacao_max_modelada_pct": 0.5,
+      "desnivel_bruto_m": 0.08,
+      "desnivel_modelado_m": 0.04,
+      "estaca_maior_inclinacao_m": 3.14
+    },
+    {
+      "via": "Travessa Gavião",
+      "tipo": "residential",
+      "comprimento_m": 79.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 25.3,
+      "inclinacao_max_bruta_pct": 25.8,
+      "inclinacao_p95_modelada_pct": 19.54,
+      "inclinacao_max_modelada_pct": 20.13,
+      "desnivel_bruto_m": 10.07,
+      "desnivel_modelado_m": 9.47,
+      "estaca_maior_inclinacao_m": 9.14
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 32.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 10.7,
+      "inclinacao_max_bruta_pct": 13.6,
+      "inclinacao_p95_modelada_pct": 6.55,
+      "inclinacao_max_modelada_pct": 6.58,
+      "desnivel_bruto_m": 1.73,
+      "desnivel_modelado_m": 1.85,
+      "estaca_maior_inclinacao_m": 26.14
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 153.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 29.2,
+      "inclinacao_max_bruta_pct": 134.2,
+      "inclinacao_p95_modelada_pct": 23.73,
+      "inclinacao_max_modelada_pct": 25.05,
+      "desnivel_bruto_m": 11.72,
+      "desnivel_modelado_m": 8.34,
+      "estaca_maior_inclinacao_m": 99.07
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 192.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 113.5,
+      "inclinacao_max_bruta_pct": 129.3,
+      "inclinacao_p95_modelada_pct": 47.92,
+      "inclinacao_max_modelada_pct": 48.36,
+      "desnivel_bruto_m": 53.09,
+      "desnivel_modelado_m": 49.91,
+      "estaca_maior_inclinacao_m": 138.64
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 126.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 12.3,
+      "inclinacao_max_bruta_pct": 12.4,
+      "inclinacao_p95_modelada_pct": 12.04,
+      "inclinacao_max_modelada_pct": 12.09,
+      "desnivel_bruto_m": 8.9,
+      "desnivel_modelado_m": 8.58,
+      "estaca_maior_inclinacao_m": 87.33
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 287.7,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 42.9,
+      "inclinacao_max_bruta_pct": 57.8,
+      "inclinacao_p95_modelada_pct": 25.04,
+      "inclinacao_max_modelada_pct": 28.35,
+      "desnivel_bruto_m": 21.85,
+      "desnivel_modelado_m": 19.71,
+      "estaca_maior_inclinacao_m": 245.33
+    },
+    {
+      "via": "Travessa Pássaro Verde 2ª",
+      "tipo": "residential",
+      "comprimento_m": 78.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 12.6,
+      "inclinacao_max_bruta_pct": 18.1,
+      "inclinacao_p95_modelada_pct": 6.11,
+      "inclinacao_max_modelada_pct": 6.47,
+      "desnivel_bruto_m": 1.11,
+      "desnivel_modelado_m": 0.93,
+      "estaca_maior_inclinacao_m": 6.06
+    },
+    {
+      "via": "Travessa Pássaro Verde 2ª",
+      "tipo": "residential",
+      "comprimento_m": 106.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 15.9,
+      "inclinacao_max_bruta_pct": 21.8,
+      "inclinacao_p95_modelada_pct": 7.44,
+      "inclinacao_max_modelada_pct": 8.0,
+      "desnivel_bruto_m": 2.24,
+      "desnivel_modelado_m": 1.61,
+      "estaca_maior_inclinacao_m": 33.4
+    },
+    {
+      "via": "Travessa Luís Lott",
+      "tipo": "residential",
+      "comprimento_m": 18.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 37.6,
+      "inclinacao_max_bruta_pct": 38.5,
+      "inclinacao_p95_modelada_pct": 26.87,
+      "inclinacao_max_modelada_pct": 27.23,
+      "desnivel_bruto_m": 4.74,
+      "desnivel_modelado_m": 3.64,
+      "estaca_maior_inclinacao_m": 7.19
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 101.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 21.0,
+      "inclinacao_max_bruta_pct": 28.5,
+      "inclinacao_p95_modelada_pct": 13.28,
+      "inclinacao_max_modelada_pct": 14.76,
+      "desnivel_bruto_m": 4.02,
+      "desnivel_modelado_m": 3.35,
+      "estaca_maior_inclinacao_m": 24.69
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 74.2,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 22.7,
+      "inclinacao_max_bruta_pct": 25.7,
+      "inclinacao_p95_modelada_pct": 19.8,
+      "inclinacao_max_modelada_pct": 20.02,
+      "desnivel_bruto_m": 5.8,
+      "desnivel_modelado_m": 4.9,
+      "estaca_maior_inclinacao_m": 58.73
+    },
+    {
+      "via": null,
+      "tipo": "unclassified",
+      "comprimento_m": 46.3,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 25.4,
+      "inclinacao_max_bruta_pct": 30.1,
+      "inclinacao_p95_modelada_pct": 20.11,
+      "inclinacao_max_modelada_pct": 20.31,
+      "desnivel_bruto_m": 6.77,
+      "desnivel_modelado_m": 6.49,
+      "estaca_maior_inclinacao_m": 24.71
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 16.1,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 25.7,
+      "inclinacao_max_bruta_pct": 27.8,
+      "inclinacao_p95_modelada_pct": 10.92,
+      "inclinacao_max_modelada_pct": 10.94,
+      "desnivel_bruto_m": 2.33,
+      "desnivel_modelado_m": 1.41,
+      "estaca_maior_inclinacao_m": 6.46
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 15.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 14.9,
+      "inclinacao_max_bruta_pct": 16.0,
+      "inclinacao_p95_modelada_pct": 8.84,
+      "inclinacao_max_modelada_pct": 8.87,
+      "desnivel_bruto_m": 1.28,
+      "desnivel_modelado_m": 1.06,
+      "estaca_maior_inclinacao_m": 9.29
+    },
+    {
+      "via": "Rua João de Barro",
+      "tipo": "residential",
+      "comprimento_m": 11.8,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 10.9,
+      "inclinacao_max_bruta_pct": 11.3,
+      "inclinacao_p95_modelada_pct": 7.34,
+      "inclinacao_max_modelada_pct": 7.4,
+      "desnivel_bruto_m": 0.72,
+      "desnivel_modelado_m": 0.77,
+      "estaca_maior_inclinacao_m": 3.95
+    },
+    {
+      "via": "Rua João de Barro",
+      "tipo": "residential",
+      "comprimento_m": 100.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 18.7,
+      "inclinacao_max_bruta_pct": 21.6,
+      "inclinacao_p95_modelada_pct": 8.41,
+      "inclinacao_max_modelada_pct": 9.52,
+      "desnivel_bruto_m": 5.7,
+      "desnivel_modelado_m": 5.12,
+      "estaca_maior_inclinacao_m": 94.42
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 102.5,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 30.2,
+      "inclinacao_max_bruta_pct": 32.7,
+      "inclinacao_p95_modelada_pct": 21.18,
+      "inclinacao_max_modelada_pct": 21.26,
+      "desnivel_bruto_m": 11.57,
+      "desnivel_modelado_m": 11.71,
+      "estaca_maior_inclinacao_m": 39.19
+    },
+    {
+      "via": null,
+      "tipo": "residential",
+      "comprimento_m": 40.0,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 38.6,
+      "inclinacao_max_bruta_pct": 40.6,
+      "inclinacao_p95_modelada_pct": 14.6,
+      "inclinacao_max_modelada_pct": 14.9,
+      "desnivel_bruto_m": 4.93,
+      "desnivel_modelado_m": 4.01,
+      "estaca_maior_inclinacao_m": 6.15
+    },
+    {
+      "via": null,
+      "tipo": "track",
+      "comprimento_m": 607.9,
+      "limite_inclinacao_pct": 20.0,
+      "inclinacao_p95_bruta_pct": 20.6,
+      "inclinacao_max_bruta_pct": 22.5,
+      "inclinacao_p95_modelada_pct": 19.86,
+      "inclinacao_max_modelada_pct": 21.42,
+      "desnivel_bruto_m": 20.91,
+      "desnivel_modelado_m": 20.75,
+      "estaca_maior_inclinacao_m": 33.11
+    }
+  ]
+}

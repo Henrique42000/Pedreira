@@ -1,0 +1,69 @@
+{
+ "building_id": "casa-sintetica-0001",
+ "rua": "Rua Sintética",
+ "aresta_local_m": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   9.0,
+   0.0
+  ]
+ ],
+ "comprimento_aresta_m": 9.0,
+ "altura_parede_suposta_m": 3.9,
+ "cota_base_m": 100.3,
+ "panos": [
+  {
+   "pano_id": "panoA",
+   "lat": -19.594508524607956,
+   "lon": -43.19378092940269,
+   "z_chao": 99.75,
+   "dist_aresta": 12.257650672131263,
+   "date": "2025-08"
+  },
+  {
+   "pano_id": "panoB",
+   "lat": -19.594517568325283,
+   "lon": -43.19372371761075,
+   "z_chao": 99.8,
+   "dist_aresta": 13.46291201783626,
+   "date": "2025-08"
+  }
+ ],
+ "vistas": [
+  {
+   "arquivo": "testes/saida_fachada_multiview/casa-sintetica-0001/v00_panoA.jpg",
+   "pano_id": "panoA",
+   "lat": -19.594508524607956,
+   "lon": -43.19378092940269,
+   "z_chao": 99.75,
+   "heading": 11.768288932020644,
+   "pitch": 3.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "baixada": true,
+   "dist_parede_m": 12.257650672131263
+  },
+  {
+   "arquivo": "testes/saida_fachada_multiview/casa-sintetica-0001/v01_panoB.jpg",
+   "pano_id": "panoB",
+   "lat": -19.594517568325283,
+   "lon": -43.19372371761075,
+   "z_chao": 99.8,
+   "heading": 344.93151184050777,
+   "pitch": -1.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "baixada": true,
+   "dist_parede_m": 13.46291201783626
+  }
+ ]
+}

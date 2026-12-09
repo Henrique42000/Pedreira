@@ -1,0 +1,30 @@
+# Modelo 3D do Bairro Pedreira
+
+Projeto de reconstru??o 3D de Pedreira, Itabira (MG), com o modelo principal em `saida/bairro.glb`.
+
+## Onde encontrar os arquivos
+
+- `saida/bairro.glb` ? modelo final recomendado.
+- `saida/visualizador.html` ? visualizador; abrir por um servidor local na pasta `saida` para carregar o GLB e `labels.json`.
+- `gerar_bairro_3d.py` ? gera??o do relevo, vias, edifica??es e elementos urbanos; tamb?m executa o enriquecimento final.
+- `aplicar_piloto_rua_pardal.py` ? materiais de rua e fachadas do trecho piloto.
+- `casas_pardal_utils.py` ? utilit?rio importado pelos scripts de coleta ligados ? Rua/Travessa Pardal.
+- `saida/referencias_satelite/` ? imagens, recortes WFS, coordenadas, dados de origem e manifestos. Consulte `saida/referencias_satelite/README_REFERENCIAS.md` para tamanho, arquivos opcionais e limpeza.
+- `saida/diagnosticos/` ? imagens de inspe??o do modelo; capturas de teste descart?veis foram removidas.
+- `MANUAL_MODELO_3D.md` ? explica??o do pipeline e do conte?do do modelo.
+- `ESPECIFICACAO_COLETA_MODELO_3D_PEDREIRA.md` ? diagn?stico das lacunas e plano de coleta.
+- `documentacao/referencias/` ? documentos-fonte; os PDFs de impress?o est?o em `documentacao/referencias/impressoes_geoportal/`.
+- `saida/referencias_satelite/impressoes_geoportal/` ? p?ginas extra?das, georreferenciamento estimado, mosaico z21 e seus tiles.
+- `arquivo/rascunhos_e_testes/` ? scripts explorat?rios e c?pia antiga do gerador, arquivados e n?o usados na gera??o atual.
+
+`saida/index.html` ? a entrada padr?o quando o servidor aponta para `saida`; ele carrega o visualizador e ? id?ntico a `saida/visualizador.html`, que tamb?m pode ser aberto diretamente. O `index.html` em `C:/Users/Henrique/Documents/Pedreira/` redireciona para a pasta publicada do projeto. Abra `http://localhost:8765/` ou `/visualizador.html`.
+
+## Regenerar o modelo
+
+No PowerShell, a partir desta pasta:
+
+```powershell
+.\.venv\Scripts\python.exe .\gerar_bairro_3d.py
+```
+
+Os dados intermedi?rios e artefatos regener?veis ficam em `saida/`. As fontes e metadados usados est?o catalogados em `saida/referencias_satelite/imagens_usadas.json` e `saida/referencias_satelite/reconstrucao_modelo_3d_2026-10-27.json`.

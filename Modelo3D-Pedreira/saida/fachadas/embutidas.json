@@ -1,0 +1,50 @@
+{
+ "glb": "bairro.glb",
+ "nivel_aceito": [
+  "A",
+  "B"
+ ],
+ "recuo_m": 0.05,
+ "cota_usada": "terreno",
+ "fachadas": [
+  {
+   "building_id": "5de92ba8-f91f-4596-9d1e-5b42985d0f54",
+   "no": "fachadas_streetview_5de92ba8",
+   "rua": "Travessa Limeira",
+   "nivel": "B",
+   "cota_base_no_modelo_m": 43.368,
+   "cota_base_do_laudo_m": 42.85,
+   "altura_m": 3.21,
+   "incerteza_m": 0.0247,
+   "rugosidade_m": 0.6615,
+   "largura_m": 11.541,
+   "textura": "fachadas/5de92ba8-f91f-4596-9d1e-5b42985d0f54/fachada.png",
+   "pe_fora_do_chao_do_modelo_m": 0.421,
+   "parede_procedural": null,
+   "ressalvas": [
+    "altura com incerteza de ±0.66 m: o vão oscila de uma coluna para a outra (testeira ondulada, vegetação no pé da parede ou muro vizinho no fundo)",
+    "relevo modelado errado no pé da parede (ver aviso_relevo): a cota absoluta escrita no GLB não é confiável, a altura relativa é"
+   ]
+  },
+  {
+   "building_id": "dc7bef6f-6459-4c10-99a6-ea1be51b83b0",
+   "no": "fachadas_streetview_dc7bef6f",
+   "rua": "Rua Juriti",
+   "nivel": "B",
+   "cota_base_no_modelo_m": 40.258,
+   "cota_base_do_laudo_m": 40.171,
+   "altura_m": 2.97,
+   "incerteza_m": 0.0264,
+   "rugosidade_m": 0.6615,
+   "largura_m": 11.773,
+   "textura": "fachadas/dc7bef6f-6459-4c10-99a6-ea1be51b83b0/fachada.png",
+   "pe_fora_do_chao_do_modelo_m": 0.283,
+   "parede_procedural": null,
+   "ressalvas": [
+    "altura com incerteza de ±0.66 m: o vão oscila de uma coluna para a outra (testeira ondulada, vegetação no pé da parede ou muro vizinho no fundo)",
+    "a linha do chão detectada no contorno está +0.19 m da que as âncoras calibraram (o plano sobe ou desce isso; a cota absoluta já vale ±0.40 m do relevo)",
+    "as vistas discordam 33/255 no plano (p90 73): conteúdo atrás ou na frente da parede entra na textura"
+   ]
+  }
+ ]
+}

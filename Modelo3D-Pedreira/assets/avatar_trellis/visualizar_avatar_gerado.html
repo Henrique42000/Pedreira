@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Avatar 3D gerado — Pedreira</title>
+  <style>
+    * { box-sizing: border-box; } body { margin: 0; overflow: hidden; background: #15191e; font-family: system-ui, sans-serif; color: #f8fafc; }
+    canvas { display: block; } aside { position: fixed; top: 18px; left: 18px; padding: 14px 16px; max-width: 310px; background: #10151ddd; border: 1px solid #334155; border-radius: 10px; backdrop-filter: blur(8px); }
+    h1 { font-size: 16px; margin: 0 0 6px; } p { color: #cbd5e1; font-size: 13px; line-height: 1.45; margin: 0; }
+  </style>
+</head>
+<body>
+  <aside><h1>Avatar 3D gerado</h1><p>Arraste para girar, role para aproximar. Malha do Hunyuan3D com cores projetadas das vistas de frente, lado e costas.</p></aside>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.167.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.167.1/examples/jsm/"}}</script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; document.body.appendChild(renderer.domElement);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d242c);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.01, 1000); camera.position.set(0, 1.25, 3.2);
+    const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0.9, 0); controls.enableDamping = true;
+    scene.add(new THREE.HemisphereLight(0xe7f1ff, 0x26351f, 2.0));
+    const key = new THREE.DirectionalLight(0xffecd1, 3.0); key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshStandardMaterial({ color: 0x34414d, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+    new GLTFLoader().load('pedreira_avatar_hunyuan3d_cores_projetadas.glb', gltf => {
+      const model = gltf.scene; const box = new THREE.Box3().setFromObject(model); const size = box.getSize(new THREE.Vector3());
+      const scale = 1.8 / Math.max(size.x, size.y, size.z); model.scale.setScalar(scale); box.setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3()); model.position.sub(center); model.position.y -= box.min.y;
+      model.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material) o.material.roughness = 0.72; } });
+      scene.add(model);
+    }, undefined, () => { document.querySelector('p').textContent = 'Não foi possível carregar o GLB.'; });
+    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    (function render(){ requestAnimationFrame(render); controls.update(); renderer.render(scene, camera); })();
+  </script>
+</body>
+</html>

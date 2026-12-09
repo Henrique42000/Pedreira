@@ -1,0 +1,34 @@
+{
+  "source_ortho": "saida/satelite.png (Geoportal municipal + complemento Esri)",
+  "source_elevation": "malha terreno do saida/bairro.glb, reconstruida principalmente das curvas Geoportal",
+  "model_crs_local": "plano local derivado de WGS84; centro -19.5944,-43.1938",
+  "elevation_values": "cotas relativas do terreno no GLB; escala de cor p01-p99 para reduzir efeito de outliers",
+  "road_grade_method": "amostras a cada 5m ao longo de vias OSM; declive absoluto em janela longitudinal de 30m",
+  "thresholds": {
+    "plano_max_percent": 3.0,
+    "inclinacao_max_percent": 8.0,
+    "declive_forte_min_percent": 8.0,
+    "area_plana_max_percent": 2.5,
+    "area_plana_min_pixels": 8
+  },
+  "slope_class_counts_segments": {
+    "plano": 616,
+    "inclinacao": 1201,
+    "declive_forte": 1552
+  },
+  "slope_class_lengths_m": {
+    "plano": 3046.3,
+    "inclinacao": 5970.6,
+    "declive_forte": 7675.0
+  },
+  "terrain_flat_grid_fraction": 0.0173,
+  "terrain_elevation_relative_m_percentiles": {
+    "p01": 5.47,
+    "p99": 169.8
+  },
+  "image": "saida\\diagnosticos\\mapa_aereo_ruas_planas_morros_altitude.png",
+  "warnings": [
+    "Classificação é derivada da malha 3D atual, não de levantamento de campo.",
+    "O raster municipal do modelo suaviza e ajusta trechos viários; conferir pontos controversos com cotas/levantamento local."
+  ]
+}

@@ -1,0 +1,117 @@
+{
+ "building_id": "5c329457-5514-400d-b3ac-08c6a4ed4483",
+ "rua": "Rua Juriti",
+ "distancia_aresta_ao_eixo_da_rua_m": 11.9,
+ "aresta_indice": 2,
+ "aresta_local_m": [
+  [
+   30.025,
+   34.576
+  ],
+  [
+   27.194,
+   24.923
+  ]
+ ],
+ "aresta_latlon": [
+  [
+   -19.5940873,
+   -43.1935137
+  ],
+  [
+   -19.5941746,
+   -43.1935407
+  ]
+ ],
+ "comprimento_aresta_m": 10.06,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_m": 26.616,
+ "declive_parede": 0.1298,
+ "declive_graus": 7.4,
+ "largura_sobre_o_declive_m": 10.144,
+ "fov_graus": 50.0,
+ "tamanho_px": [
+  640,
+  640
+ ],
+ "panos": [
+  {
+   "pano_id": "GEUzrBKR3kgOT8AaZGaBWQ",
+   "lat": -19.59420616505756,
+   "lon": -43.19345663073721,
+   "date": "2025-08",
+   "dist_aresta_m": 11.13
+  },
+  {
+   "pano_id": "pDfhU3h3jGusBQiAO47WVg",
+   "lat": -19.59413633140951,
+   "lon": -43.19339649508145,
+   "date": "2025-08",
+   "dist_aresta_m": 13.72
+  },
+  {
+   "pano_id": "jc0mKH600ZHclbjGZupivg",
+   "lat": -19.5942777470412,
+   "lon": -43.19351233372526,
+   "date": "2025-08",
+   "dist_aresta_m": 16.31
+  },
+  {
+   "pano_id": "KFiq3QBBMi7WslqPJnUzIg",
+   "lat": -19.5940589794941,
+   "lon": -43.19334611109834,
+   "date": "2025-08",
+   "dist_aresta_m": 20.59
+  }
+ ],
+ "cobertura_planejada": 1.0,
+ "min_px_por_metro": 14.0,
+ "vistas": [
+  {
+   "lat": -19.59413633140951,
+   "lon": -43.19339649508145,
+   "z_chao": 26.09,
+   "heading": 272.49,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/5c329457-5514-400d-b3ac-08c6a4ed4483/v00_pDfhU3h3_272h_0p.jpg",
+   "pano_id": "pDfhU3h3jGusBQiAO47WVg",
+   "dist_parede_m": 13.72,
+   "frac_alvo": 0.5,
+   "px_por_metro": 48.6,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 1.0,
+   "baixada": true
+  },
+  {
+   "lat": -19.5940589794941,
+   "lon": -43.19334611109834,
+   "z_chao": 24.937,
+   "heading": 256.53,
+   "pitch": 0.0,
+   "fov": 50.0,
+   "tamanho": [
+    640,
+    640
+   ],
+   "arquivo": "saida/fachadas/5c329457-5514-400d-b3ac-08c6a4ed4483/v01_KFiq3QBB_257h_0p.jpg",
+   "pano_id": "KFiq3QBBMi7WslqPJnUzIg",
+   "dist_parede_m": 20.59,
+   "frac_alvo": 0.12,
+   "px_por_metro": 26.6,
+   "incidenca": "medivel",
+   "cobertura_acumulada": 1.0,
+   "baixada": true
+  }
+ ],
+ "custo": {
+  "metadata": 9,
+  "imagens": 2,
+  "falhas": 0,
+  "limite": 40
+ }
+}

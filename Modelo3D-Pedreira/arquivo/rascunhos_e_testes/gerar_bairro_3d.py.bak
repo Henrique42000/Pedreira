@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""
+Gera um modelo 3D (GLB + OBJ + labels.json) com terreno esculpido (corte e aterro),
+ortofoto de satélite de alta resolução (2048x2048) e edificações reais.
+
+Melhorias implementadas (conforme pesquisa técnica):
+  - Escavação do terreno sob as vias (corte e aterro / carving com taludes suaves)
+  - Suavização longitudinal do perfil das ruas (elimina degraus do SRTM)
+  - Aplicação de textura fotográfica de satélite real (ortofoto 2048x2048)
+  - Vias alinhadas perfeitamente ao leito aplanado (sem afundar no morro)
+  - Suporte a edificações reais via GeoJSON local ou OpenStreetMap
+
+Uso:
+    python gerar_bairro_3d.py
+    python gerar_bairro_3d.py --lat -19.5944 --lon -43.1938 --raio 700 --exag 1.3
+    python gerar_bairro_3d.py --casas-geojson minhas_casas.geojson
+"""
+import argparse, json, math, os, sys, time
+
+if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8')
+
+import numpy as np
+import requests
+import trimesh
+from PIL import Image
+from scipy.interpolate import RegularGridInterpolator
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
+from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Polygon, box, MultiLineString, MultiPolygon
+
+OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+]
+OPENTOPO = "https://api.opentopodata.org/v1/srtm30m"
+HEADERS = {
+    "User-Agent": "Modelo3D-Pedreira/2.0 (Mozilla/5.0 Windows NT 10.0; Win64; x64) OSM-3D-Builder",
+    "Accept": "*/*",
+}
+
+# Largura das vias em metros
+LARGURA = {
+    "motorway": 12, "trunk": 11, "primary": 10, "secondary": 9, "tertiary": 8,
+    "residential": 6.5, "unclassified": 6, "living_street": 5, "service": 4,
+    "track": 3.5, "pedestrian": 4, "footway": 2.0, "path": 1.5, "steps": 2.0,
+    "cycleway": 2.2,
+}
+
+COR = {
+    "vias": [45, 48, 55, 255],             # Asfalto escuro
+    "vias_pedestres": [185, 165, 130, 255], # Calçadas e caminhos
+    "predios": [240, 235, 225, 255],        # Edificações em tom claro
+    "agua": [50, 120, 215, 255],           # Hidrografia
+}
+
+
+def parse():
+    p = argparse.ArgumentParser(description="Gerador 3D de Bairro com Carving de Vias e Ortofoto")
+    p.add_argument("--lat", type=float, default=-19.5944, help="Latitude central")
+    p.add_argument("--lon", type=float, default=-43.1938, help="Longitude central")
+    p.add_argument("--raio", type=float, default=700, help="Metade do lado da área, em metros")
+    p.add_argument("--grade", type=int, default=35, help="Pontos de elevação por lado na amostragem")
+    p.add_argument("--exag", type=float, default=1.2, help="Exagero vertical do relevo (1.0 a 1.5)")
+    p.add_argument("--saida", default="saida", help="Pasta de saída")
+    p.add_argument("--casas-geojson", default=None, help="Caminho opcional para arquivo GeoJSON com edificações")
+    return p.parse_args()
+
+
+class Proj:
+    def __init__(s, lat0, lon0):
+        s.lat0, s.lon0 = lat0, lon0
+        s.kx = 111320 * math.cos(math.radians(lat0))
+        s.ky = 110574
+
+    def xy(s, lat, lon):
+        return (lon - s.lon0) * s.kx, (lat - s.lat0) * s.ky
+
+    def ll(s, x, y):
+        return s.lat0 + y / s.ky, s.lon0 + x / s.kx
+
+
+def baixar_elevacao(proj, R, N, pasta):
+    cache = os.path.join(pasta, "elevacao.json")
+    xs = np.linspace(-R * 1.05, R * 1.05, N)
+    ys = np.linspace(-R * 1.05, R * 1.05, N)
+    chave = [proj.lat0, proj.lon0, R, N]
+    if os.path.exists(cache):
+        try:
+            d = json.load(open(cache, "r", encoding="utf-8"))
+            if d.get("chave") == chave:
+                print("[+] Elevação topográfica carregada do cache local.")
+                return xs, ys, np.array(d["z"])
+        except Exception:
+            pass
+
+    X, Y = np.meshgrid(xs, ys)
+    pts = [proj.ll(x, y) for x, y in zip(X.ravel(), Y.ravel())]
+    zs = []
+    print(f"[*] Baixando {len(pts)} altitudes (~ {len(pts)//100} requisições, 1 por segundo)...")
+    for i in range(0, len(pts), 100):
+        lote = "|".join(f"{a:.6f},{b:.6f}" for a, b in pts[i:i + 100])
+        for t in range(5):
+            try:
+                r = requests.get(OPENTOPO, params={"locations": lote}, headers=HEADERS, timeout=60)
+                r.raise_for_status()
+                res = r.json()["results"]
+                zs += [(v["elevation"] if v["elevation"] is not None else np.nan) for v in res]
+                break
+            except Exception as ex:
+                print("  erro na elevação, repetindo:", ex)
+                time.sleep(3 * (t + 1))
+        else:
+            sys.exit("[-] Falha ao baixar elevação.")
+        time.sleep(1.1)
+    Z = np.array(zs, dtype=float).reshape(len(ys), len(xs))
+    if np.isnan(Z).any():
+        Z = np.where(np.isnan(Z), np.nanmean(Z), Z)
+    json.dump({"chave": chave, "z": Z.tolist()}, open(cache, "w", encoding="utf-8"))
+    return xs, ys, Z
+
+
+def baixar_osm(proj, R, pasta):
+    cache = os.path.join(pasta, "osm_cache.json")
+    if os.path.exists(cache):
+        try:
+            elems = json.load(open(cache, "r", encoding="utf-8"))
+            if len(elems) > 0:
+                print("[+] Dados vetoriais do OpenStreetMap carregados do cache local.")
+                return elems
+        except Exception:
+            pass
+
+    m = R * 1.05
+    s, w = proj.ll(-m, -m)
+    n, e = proj.ll(m, m)
+    bb = f"{s},{w},{n},{e}"
+    q = f"""[out:json][timeout:90];(
+    way["highway"]({bb}); way["building"]({bb}); way["waterway"]({bb});
+    way["natural"="water"]({bb}); node["amenity"]({bb}); way["amenity"]({bb});
+    way["leisure"]({bb}); node["place"]({bb});
+    );out geom tags;"""
+
+    for ep in OVERPASS_ENDPOINTS:
+        print(f"[*] Consultando servidor OSM: {ep}...")
+        for t in range(2):
+            try:
+                r = requests.post(ep, data={"data": q}, headers=HEADERS, timeout=120)
+                r.raise_for_status()
+                res = r.json().get("elements", [])
+                json.dump(res, open(cache, "w", encoding="utf-8"))
+                return res
+            except Exception as ex:
+                print(f"  erro ({ep}): {ex}")
+                time.sleep(3 * (t + 1))
+    sys.exit("[-] Não foi possível baixar dados do OpenStreetMap.")
+
+
+def baixar_ortofoto(proj, R, pasta):
+    """Baixa ortofoto de satélite em alta resolução (2048x2048) cobrindo exatamente a área do modelo."""
+    sat_path = os.path.join(pasta, "satelite.png")
+    if os.path.exists(sat_path) and os.path.getsize(sat_path) > 100000:
+        print("[+] Ortofoto de satélite carregada do cache local (2048x2048).")
+        return sat_path
+
+    # Limites geográficos com margem exata de R
+    s, w = proj.ll(-R, -R)
+    n, e = proj.ll(R, R)
+    url = (f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?"
+           f"bbox={w:.6f},{s:.6f},{e:.6f},{n:.6f}&bboxSR=4326&imageSR=4326&size=2048,2048&format=png&f=image")
+    print("[*] Baixando foto de satélite de alta resolução (2048x2048)...")
+    try:
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
+        if r.status_code == 200 and "image" in r.headers.get("content-type", ""):
+            with open(sat_path, "wb") as f:
+                f.write(r.content)
+            print(f"[+] Ortofoto de satélite salva com sucesso ({len(r.content) // 1024} KB).")
+            return sat_path
+    except Exception as ex:
+        print("[-] Aviso: Não foi possível obter a ortofoto de satélite:", ex)
+    return None
+
+
+def main():
+    a = parse()
+    os.makedirs(a.saida, exist_ok=True)
+    R = a.raio
+    proj = Proj(a.lat, a.lon)
+
+    # 1. Carregar altimetria
+    xs, ys, Z = baixar_elevacao(proj, R, a.grade, a.saida)
+    Z = gaussian_filter(Z, sigma=1.0)
+    zmin = Z.min()
+    interp_bruta = RegularGridInterpolator((ys, xs), (Z - zmin) * a.exag,
+                                           bounds_error=False, fill_value=None)
+
+    def alt_bruta(x, y):
+        x = np.atleast_1d(x); y = np.atleast_1d(y)
+        return interp_bruta(np.column_stack([y, x]))
+
+    # 2. Carregar dados vetoriais (OSM)
+    elems = baixar_osm(proj, R, a.saida)
+    print(f"[+] {len(elems)} elementos vetoriais carregados.")
+
+    # 3. Baixar/Carregar Ortofoto de Satélite
+    sat_path = baixar_ortofoto(proj, R, a.saida)
+
+    area = box(-R, -R, R, R)
+
+    def coords(el):
+        return [proj.xy(g["lat"], g["lon"]) for g in el.get("geometry", [])]
+
+    def partes_linha(g):
+        g = g.intersection(area)
+        if g.is_empty: return []
+        if isinstance(g, LineString): return [g]
+        if isinstance(g, MultiLineString): return list(g.geoms)
+        return [x for x in getattr(g, "geoms", []) if isinstance(x, LineString)]
+
+    def partes_poly(g):
+        if not g.is_valid: g = g.buffer(0)
+        g = g.intersection(area)
+        if g.is_empty: return []
+        if isinstance(g, Polygon): return [g]
+        if isinstance(g, MultiPolygon): return list(g.geoms)
+        return [x for x in getattr(g, "geoms", []) if isinstance(x, Polygon)]
+
+    # -------------------------------------------------------------
+    # 4. CARVING DE TERRENO (CORTE E ATERRO DAS VIAS COM TALUDES)
+    # -------------------------------------------------------------
+    print("[*] Calculando escavação e aplanamento do terreno sob as vias...")
+    road_pts = []
+    road_widths = []
+    road_zs = []
+    vias_geoms = []
+
+    vistos = set()
+    for el in elems:
+        if el["id"] in vistos and el["type"] == "way":
+            continue
+        vistos.add(el["id"])
+        tags = el.get("tags", {})
+        if "highway" not in tags:
+            continue
+
+        tipo = tags["highway"]
+        w = LARGURA.get(tipo)
+        if w is None:
+            continue
+
+        c = coords(el)
+        if len(c) < 2:
+            continue
+
+        for p in partes_linha(LineString(c)):
+            if p.length < 2:
+                continue
+            vias_geoms.append((p, w, tipo, tags.get("name")))
+
+            # Amostra pontos a cada 3 metros ao longo da linha de centro
+            n_samples = max(2, int(p.length / 3.0) + 1)
+            dist_samples = np.linspace(0, p.length, n_samples)
+            pts_line = np.array([p.interpolate(d).coords[0] for d in dist_samples])
+
+            # Altura bruta ao longo da via
+            z_raw = alt_bruta(pts_line[:, 0], pts_line[:, 1])
+            # Suavização longitudinal: elimina degraus abruptos do SRTM
+            z_smooth = gaussian_filter1d(z_raw, sigma=3.5)
+
+            road_pts.append(pts_line)
+            road_widths.append(np.full(len(pts_line), w))
+            road_zs.append(z_smooth)
+
+    # Grade do terreno de alta resolução (M = 200 => 7 metros por célula)
+    M = 200
+    gx = np.linspace(-R, R, M)
+    gy = np.linspace(-R, R, M)
+    GX, GY = np.meshgrid(gx, gy)
+    GZ_final = alt_bruta(GX.ravel(), GY.ravel()).reshape(M, M)
+
+    if road_pts:
+        all_road_pts = np.vstack(road_pts)
+        all_road_w = np.concatenate(road_widths)
+        all_road_z = np.concatenate(road_zs)
+
+        tree = cKDTree(all_road_pts)
+        pts_grid = np.column_stack([GX.ravel(), GY.ravel()])
+
+        # Raio de busca para talude
+        blend_radius = 7.0  # metros de transição suave
+        max_dist_search = float(all_road_w.max() / 2.0 + blend_radius)
+
+        dists, idxs = tree.query(pts_grid, distance_upper_bound=max_dist_search)
+        valid = dists < max_dist_search
+
+        gz_flat = GZ_final.ravel()
+        for i_pt in np.where(valid)[0]:
+            d = dists[i_pt]
+            idx_near = idxs[i_pt]
+            half_w = all_road_w[idx_near] / 2.0
+            z_road = all_road_z[idx_near]
+            z_nat = gz_flat[i_pt]
+
+            if d <= half_w:
+                # Leito da estrada perfeitamente aplanado
+                gz_flat[i_pt] = z_road
+            else:
+                # Talude suave nas bordas (corte / aterro)
+                alpha = (d - half_w) / blend_radius
+                s = 0.5 * (1.0 - math.cos(math.pi * alpha))
+                gz_flat[i_pt] = z_road * (1.0 - s) + z_nat * s
+
+        GZ_final = gz_flat.reshape(M, M)
+
+    # Interpolador do terreno já escavado
+    interp_esculpida = RegularGridInterpolator((gy, gx), GZ_final,
+                                              bounds_error=False, fill_value=None)
+
+    def alt(x, y):
+        x = np.atleast_1d(x); y = np.atleast_1d(y)
+        return interp_esculpida(np.column_stack([y, x]))
+
+    scene = trimesh.Scene()
+
+    # -------------------------------------------------------------
+    # 5. TERRENO 3D COM TEXTURA DE SATÉLITE
+    # -------------------------------------------------------------
+    V_terr = np.column_stack([GX.ravel(), GY.ravel(), GZ_final.ravel()])
+    F_terr = []
+    for i in range(M - 1):
+        for j in range(M - 1):
+            k = i * M + j
+            F_terr += [[k, k + 1, k + M], [k + 1, k + M + 1, k + M]]
+
+    terreno = trimesh.Trimesh(V_terr, np.array(F_terr), process=False)
+
+    if sat_path and os.path.exists(sat_path):
+        try:
+            img = Image.open(sat_path)
+            # Coordenadas UV normalizadas [0, 1]
+            u = (GX.ravel() + R) / (2.0 * R)
+            v = (GY.ravel() + R) / (2.0 * R)
+            uv = np.column_stack([u, v])
+            mat_terr = trimesh.visual.material.PBRMaterial(
+                baseColorTexture=img,
+                metallicFactor=0.0,
+                roughnessFactor=0.9
+            )
+            terreno.visual = trimesh.visual.TextureVisuals(uv=uv, material=mat_terr)
+            print("[+] Terreno mapeado com ortofoto de satélite de alta fidelidade.")
+        except Exception as ex:
+            print("[-] Falha ao aplicar textura, usando cor base:", ex)
+            terreno.visual.vertex_colors = [120, 145, 90, 255]
+    else:
+        terreno.visual.vertex_colors = [120, 145, 90, 255]
+
+    scene.add_geometry(terreno, node_name="terreno", geom_name="terreno")
+
+    # -------------------------------------------------------------
+    # 6. FITAS DAS VIAS (ASPALTO ALINHADO AO LEITO APLANADO)
+    # -------------------------------------------------------------
+    def fita_estrada(linha, largura, dz=0.08):
+        """Faixa de asfalto perfeitamente alinhada ao leito escavado com leve folga de 8 cm."""
+        n = max(2, int(linha.length / 3.0) + 1)
+        pts = np.array([linha.interpolate(d).coords[0] for d in np.linspace(0, linha.length, n)])
+        t = np.gradient(pts, axis=0)
+        norma = np.linalg.norm(t, axis=1, keepdims=True); norma[norma == 0] = 1
+        t /= norma
+        nrm = np.column_stack([-t[:, 1], t[:, 0]]) * largura / 2.0
+        L, Rr = pts + nrm, pts - nrm
+        zL = alt(L[:, 0], L[:, 1]) + dz
+        zR = alt(Rr[:, 0], Rr[:, 1]) + dz
+        v = np.vstack([np.column_stack([L, zL]), np.column_stack([Rr, zR])])
+        f = []
+        for i in range(n - 1):
+            f += [[i, i + 1, n + i], [i + 1, n + i + 1, n + i]]
+        return v, np.array(f)
+
+    def juntar(lista):
+        vs, fs, off = [], [], 0
+        for v, f in lista:
+            vs.append(v); fs.append(f + off); off += len(v)
+        return trimesh.Trimesh(np.vstack(vs), np.vstack(fs), process=False) if vs else None
+
+    vias, pedestres, agua, predios = [], [], [], []
+    labels = []
+
+    for p, w, tipo, nome in vias_geoms:
+        is_ped = tipo in ("footway", "path", "steps", "pedestrian", "cycleway")
+        (pedestres if is_ped else vias).append(fita_estrada(p, w, 0.08 if not is_ped else 0.10))
+        if nome:
+            m_pt = p.interpolate(0.5, normalized=True)
+            if abs(m_pt.x) <= R and abs(m_pt.y) <= R:
+                labels.append({"tipo": "rua", "nome": nome, "x": m_pt.x, "y": m_pt.y,
+                               "z": float(alt(m_pt.x, m_pt.y)[0]) + 0.5})
+
+    # Cursos d'água
+    for el in elems:
+        tags = el.get("tags", {})
+        if "waterway" in tags:
+            c = coords(el)
+            if len(c) < 2: continue
+            w = {"river": 8, "stream": 3, "canal": 4, "drain": 2, "ditch": 1.5}.get(tags["waterway"], 2)
+            for p in partes_linha(LineString(c)):
+                if p.length > 1: agua.append(fita_estrada(p, w, 0.02))
+
+    # -------------------------------------------------------------
+    # 7. EDIFICAÇÕES REAIS (GeoJSON opcional ou OSM)
+    # -------------------------------------------------------------
+    casas_geojson_path = a.casas_geojson
+    if not casas_geojson_path:
+        for cand in ["overture_buildings.geojson", "casas.geojson"]:
+            p_cand = os.path.join(a.saida, cand)
+            if os.path.exists(p_cand):
+                casas_geojson_path = p_cand
+                break
+
+    if casas_geojson_path and os.path.exists(casas_geojson_path):
+        print(f"[*] Carregando edificações reais de: {casas_geojson_path}")
+        try:
+            dados_geo = json.load(open(casas_geojson_path, "r", encoding="utf-8"))
+            feats = dados_geo.get("features", [])
+            for feat in feats:
+                geom = feat.get("geometry", {})
+                props = feat.get("properties", {})
+                gtype = geom.get("type")
+                coords_list = []
+                if gtype == "Polygon":
+                    coords_list = [geom.get("coordinates", [[]])[0]]
+                elif gtype == "MultiPolygon":
+                    coords_list = [p[0] for p in geom.get("coordinates", []) if len(p) > 0]
+
+                for coords_ll in coords_list:
+                    if len(coords_ll) >= 4:
+                        c = [proj.xy(lat, lon) for lon, lat in coords_ll]
+                        try:
+                            poly = Polygon(c)
+                        except Exception:
+                            continue
+                        for p in partes_poly(poly):
+                            if p.area < 6: continue
+                            h = float(props.get("height") or (props.get("levels", 1) * 3.5) or 5.0)
+                            try:
+                                m = trimesh.creation.extrude_polygon(p, h + 1.2)
+                                pts_arr = np.array(p.exterior.coords)
+                                base = float(alt(pts_arr[:, 0], pts_arr[:, 1]).min()) - 0.8
+                                m.apply_translation([0, 0, base])
+                                predios.append((m.vertices, m.faces))
+                            except Exception:
+                                pass
+            print(f"[+] {len(predios)} edificações reais carregadas do GeoJSON.")
+        except Exception as ex:
+            print("[-] Erro ao carregar GeoJSON de casas:", ex)
+
+    # Edificações mapeadas no OSM (caso existam)
+    for el in elems:
+        tags = el.get("tags", {})
+        if "building" in tags:
+            c = coords(el)
+            if len(c) >= 4:
+                try: poly = Polygon(c)
+                except Exception: continue
+                h = 6.0
+                if "height" in tags:
+                    try: h = float(str(tags["height"]).replace("m", "").strip())
+                    except ValueError: pass
+                elif "building:levels" in tags:
+                    try: h = float(tags["building:levels"]) * 3.2
+                    except ValueError: pass
+                for p in partes_poly(poly):
+                    if p.area < 4: continue
+                    try:
+                        m = trimesh.creation.extrude_polygon(p, h + 1.0)
+                        pts_arr = np.array(p.exterior.coords)
+                        base = float(alt(pts_arr[:, 0], pts_arr[:, 1]).min()) - 1.0
+                        m.apply_translation([0, 0, base])
+                        predios.append((m.vertices, m.faces))
+                    except Exception:
+                        pass
+
+    # Pontos de Interesse (POIs)
+    for el in elems:
+        tags = el.get("tags", {})
+        nome = tags.get("name")
+        if el["type"] == "node":
+            x, y = proj.xy(el["lat"], el["lon"])
+            if abs(x) <= R and abs(y) <= R and (nome or tags.get("amenity")):
+                labels.append({"tipo": tags.get("amenity") or tags.get("place"), "nome": nome,
+                               "x": x, "y": y, "z": float(alt(x, y)[0]) + 1.0})
+
+    def aplicar_visual(mesh, cor_nome):
+        rgba = COR[cor_nome]
+        mesh.visual.vertex_colors = [rgba] * len(mesh.vertices)
+        mat = trimesh.visual.material.PBRMaterial(
+            baseColorFactor=[c / 255.0 for c in rgba],
+            metallicFactor=0.05,
+            roughnessFactor=0.85
+        )
+        mesh.visual.material = mat
+
+    def adicionar(nome, lista, cor):
+        m = juntar(lista)
+        if m is None: return
+        aplicar_visual(m, cor)
+        scene.add_geometry(m, node_name=nome, geom_name=nome)
+        print(f"  {nome}: {len(m.faces)} triângulos")
+
+    adicionar("vias", vias, "vias")
+    adicionar("vias_pedestres", pedestres, "vias_pedestres")
+    adicionar("agua", agua, "agua")
+    if predios:
+        mp = trimesh.util.concatenate([trimesh.Trimesh(v, f, process=False) for v, f in predios])
+        aplicar_visual(mp, "predios")
+        scene.add_geometry(mp, node_name="predios", geom_name="predios")
+        print(f"  predios: {len(predios)} edifícios reais modelados")
+
+    # Metadados
+    json.dump({"centro": {"lat": a.lat, "lon": a.lon}, "raio_m": R,
+               "exagero_vertical": a.exag, "altitude_minima_m": float(zmin),
+               "labels": labels},
+              open(os.path.join(a.saida, "labels.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+    glb_out = os.path.join(a.saida, "bairro.glb")
+    obj_out = os.path.join(a.saida, "bairro.obj")
+
+    scene.export(glb_out)
+    try:
+        scene.dump(concatenate=True).export(obj_out)
+    except Exception as e:
+        print("[-] Aviso ao exportar OBJ:", e)
+
+    print(f"\n[+] Sucesso! Arquivos gerados em ./{a.saida}/:")
+    print(f"    - {glb_out}")
+    print(f"    - {obj_out}")
+    print(f"    - Desnível topográfico: {Z.max() - zmin:.0f} m (exagero vertical x{a.exag})")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,36 @@
+{
+  "model": "HOTOSM DINOv3-S Buildings ONNX",
+  "model_url": "https://huggingface.co/hotosm/dinov3s-buildings",
+  "license": "CC-BY-4.0 (model card; model lineage notes upstream DINOv3 license)",
+  "image": "saida\\referencias_satelite\\pedreira_satelite_nivel18.png",
+  "bbox_wgs84": {
+    "latitude_min": -19.60068817822494,
+    "latitude_max": -19.588111821775062,
+    "longitude_min": -43.20047470905934,
+    "longitude_max": -43.18712529094066
+  },
+  "input_px": [
+    2488,
+    2505
+  ],
+  "ground_resolution_m_per_pixel_approx": 0.56,
+  "threshold": 0.4371,
+  "window_px": 256,
+  "stride_px": 192,
+  "windows": 169,
+  "connected_components": 824,
+  "watershed_instances_area_ge_9px": 1015,
+  "overlay_red": "DINOv3 predicted roof-mask contours",
+  "overlay_cyan": "existing Overture/Microsoft building footprints",
+  "files": [
+    "hotosm_probabilidades.npz",
+    "pedreira_hotosm_telhas_vermelho.png",
+    "comparacao_hotosm_overture.png"
+  ],
+  "segmentation_note": "Predicted roof mask polygons; useful as a roof-shape layer, not a complete building inventory.",
+  "interpretacao": "Contornos vermelhos acompanham a mascara de telhados prevista pelo modelo; contornos ciano sao as pegadas Overture existentes. Usar DINOv3 como refinamento visual auxiliar: a avaliacao publicada relata recall/F1 baixos em zero-shot e menor deteccao de instancias em areas densas, portanto nao substituir diretamente o inventario completo de casas.",
+  "model_card_url": "https://huggingface.co/hotosm/dinov3s-buildings",
+  "training_data_url": "https://huggingface.co/datasets/hotosm/vhr-building-segmentation",
+  "source_code_url": "https://github.com/kshitijrajsharma/dinov3-hot",
+  "license_note": "Hugging Face model card lists CC-BY-4.0; preserve model attribution and upstream DINOv3 license terms if redistributing."
+}

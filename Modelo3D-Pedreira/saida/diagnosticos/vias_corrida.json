@@ -1,0 +1,437 @@
+{
+  "arquivo": "saida\\bairro.glb",
+  "asfalto": {
+    "triangulos": 51908,
+    "area_m2": 74551.6,
+    "folga_sobre_terreno": {
+      "vertices": 39168,
+      "min_m": 0.06,
+      "mediana_m": 0.359,
+      "p95_m": 1.11,
+      "p99_m": 1.62,
+      "max_m": 9.02,
+      "acima_1m_pct": 7.48
+    }
+  },
+  "ruas": {
+    "residential": {
+      "vias": 89,
+      "comprimento_m": 13186.7,
+      "corredor_osm_m": 7.2,
+      "pista_m": 3.94,
+      "calcada_m": 1.2,
+      "sarjeta_m": 0.3,
+      "meio_fio_m": 0.13,
+      "altura_meio_fio_m": 0.14,
+      "corredor_modelado_m": 7.2
+    },
+    "primary": {
+      "vias": 4,
+      "comprimento_m": 1503.5,
+      "corredor_osm_m": 12.0,
+      "pista_m": 12.0,
+      "calcada_m": 0.0,
+      "sarjeta_m": 0.0,
+      "meio_fio_m": 0.0,
+      "altura_meio_fio_m": 0.0,
+      "corredor_modelado_m": 12.0
+    },
+    "unclassified": {
+      "vias": 6,
+      "comprimento_m": 817.6,
+      "corredor_osm_m": 6.4,
+      "pista_m": 3.14,
+      "calcada_m": 1.2,
+      "sarjeta_m": 0.3,
+      "meio_fio_m": 0.13,
+      "altura_meio_fio_m": 0.14,
+      "corredor_modelado_m": 6.4
+    },
+    "track": {
+      "vias": 1,
+      "comprimento_m": 624.8,
+      "corredor_osm_m": 3.5,
+      "pista_m": 2.8,
+      "calcada_m": 0.75,
+      "sarjeta_m": 0.3,
+      "meio_fio_m": 0.13,
+      "altura_meio_fio_m": 0.14,
+      "corredor_modelado_m": 5.16
+    },
+    "service": {
+      "vias": 2,
+      "comprimento_m": 107.2,
+      "corredor_osm_m": 4.5,
+      "pista_m": 2.8,
+      "calcada_m": 0.75,
+      "sarjeta_m": 0.3,
+      "meio_fio_m": 0.13,
+      "altura_meio_fio_m": 0.14,
+      "corredor_modelado_m": 5.16
+    }
+  },
+  "dobras": {
+    "triangulos": 51908,
+    "acima_15pct": 11068,
+    "acima_22pct": 4506,
+    "acima_25pct": 2826,
+    "acima_40pct": 256,
+    "acima_60pct": 8,
+    "tilt_acima_20graus": 355,
+    "tilt_acima_30graus": 9,
+    "inclinacao_max_pct": 113.2,
+    "tilt_max_graus": 48.6,
+    "piores": [
+      {
+        "xy": [
+          -220.6,
+          193.8
+        ],
+        "z": 95.66,
+        "inclinacao_pct": 113.2,
+        "tilt_graus": 48.6,
+        "area_m2": 0.115,
+        "via": "Travessa Pardal",
+        "dist_m": 1.6
+      },
+      {
+        "xy": [
+          -17.1,
+          -219.7
+        ],
+        "z": 100.51,
+        "inclinacao_pct": 94.4,
+        "tilt_graus": 43.3,
+        "area_m2": 0.094,
+        "via": "Rua Gaivota",
+        "dist_m": 1.5
+      },
+      {
+        "xy": [
+          -364.7,
+          -100.2
+        ],
+        "z": 85.39,
+        "inclinacao_pct": 69.8,
+        "tilt_graus": 34.9,
+        "area_m2": 0.026,
+        "via": "Rodovia MG-462 (Anel Rodoviário / BR)",
+        "dist_m": 4.0
+      },
+      {
+        "xy": [
+          -311.8,
+          156.9
+        ],
+        "z": 109.5,
+        "inclinacao_pct": 69.8,
+        "tilt_graus": 34.9,
+        "area_m2": 0.061,
+        "via": "Rua Canário",
+        "dist_m": 1.3
+      },
+      {
+        "xy": [
+          96.2,
+          -342.9
+        ],
+        "z": 124.88,
+        "inclinacao_pct": 63.6,
+        "tilt_graus": 32.5,
+        "area_m2": 0.198,
+        "via": "Rua Gaivota",
+        "dist_m": 0.7
+      },
+      {
+        "xy": [
+          96.6,
+          -341.6
+        ],
+        "z": 124.84,
+        "inclinacao_pct": 63.6,
+        "tilt_graus": 32.5,
+        "area_m2": 0.198,
+        "via": "Rua Gaivota",
+        "dist_m": 0.7
+      },
+      {
+        "xy": [
+          96.6,
+          -340.9
+        ],
+        "z": 124.86,
+        "inclinacao_pct": 63.6,
+        "tilt_graus": 32.5,
+        "area_m2": 0.198,
+        "via": "Rua Gaivota",
+        "dist_m": 1.3
+      },
+      {
+        "xy": [
+          96.1,
+          -343.5
+        ],
+        "z": 124.83,
+        "inclinacao_pct": 63.6,
+        "tilt_graus": 32.5,
+        "area_m2": 0.198,
+        "via": "Rua Gaivota",
+        "dist_m": 1.3
+      },
+      {
+        "xy": [
+          -189.2,
+          114.5
+        ],
+        "z": 77.25,
+        "inclinacao_pct": 58.0,
+        "tilt_graus": 30.1,
+        "area_m2": 0.086,
+        "via": "Rua Pardal",
+        "dist_m": 1.3
+      },
+      {
+        "xy": [
+          13.3,
+          -474.8
+        ],
+        "z": 126.96,
+        "inclinacao_pct": 57.2,
+        "tilt_graus": 29.8,
+        "area_m2": 1.235,
+        "via": "(sem nome)",
+        "dist_m": 1.5
+      },
+      {
+        "xy": [
+          -187.1,
+          130.7
+        ],
+        "z": 80.27,
+        "inclinacao_pct": 56.7,
+        "tilt_graus": 29.5,
+        "area_m2": 0.078,
+        "via": "Rua Pardal",
+        "dist_m": 1.3
+      },
+      {
+        "xy": [
+          17.5,
+          -480.9
+        ],
+        "z": 122.94,
+        "inclinacao_pct": 55.8,
+        "tilt_graus": 29.2,
+        "area_m2": 1.41,
+        "via": "(sem nome)",
+        "dist_m": 8.4
+      }
+    ]
+  },
+  "cruzamentos": {
+    "cruzamentos_com_asfalto": 79,
+    "degrau_max_m": 0.112,
+    "degrau_p95_m": 0.001,
+    "acima_2cm": 2,
+    "acima_5cm": 2,
+    "acima_10cm": 1,
+    "piores": [
+      {
+        "xy": [
+          96.5,
+          -342.2
+        ],
+        "via_a": "Rua Papagaio",
+        "via_b": "Rua Gaivota",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.112,
+        "z_min": 124.82,
+        "z_max": 124.93
+      },
+      {
+        "xy": [
+          63.6,
+          70.2
+        ],
+        "via_a": null,
+        "via_b": "Rua Juriti",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.088,
+        "z_min": 22.89,
+        "z_max": 22.97
+      },
+      {
+        "xy": [
+          -188.4,
+          130.9
+        ],
+        "via_a": "Rua Pardal",
+        "via_b": null,
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 80.31,
+        "z_max": 80.31
+      },
+      {
+        "xy": [
+          -220.6,
+          192.5
+        ],
+        "via_a": "Travessa Pardal",
+        "via_b": "Rua Periquito",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 95.71,
+        "z_max": 95.71
+      },
+      {
+        "xy": [
+          96.3,
+          -342.2
+        ],
+        "via_a": "Rua Gaivota",
+        "via_b": "Rua Papagaio",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 124.92,
+        "z_max": 124.92
+      },
+      {
+        "xy": [
+          -18.2,
+          -218.9
+        ],
+        "via_a": "Rua Gaivota",
+        "via_b": "Rua Araponga",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 100.52,
+        "z_max": 100.52
+      },
+      {
+        "xy": [
+          -381.8,
+          -141.8
+        ],
+        "via_a": "Rua Papagaio",
+        "via_b": "Rua Papagaio",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 99.73,
+        "z_max": 99.74
+      },
+      {
+        "xy": [
+          -312.4,
+          155.7
+        ],
+        "via_a": "Rua Canário",
+        "via_b": "Rua Pica Pau",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 109.5,
+        "z_max": 109.5
+      },
+      {
+        "xy": [
+          -134.2,
+          257.3
+        ],
+        "via_a": "Rua Beija-Flor",
+        "via_b": null,
+        "tipos": [
+          null,
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.001,
+        "z_min": 76.78,
+        "z_max": 76.78
+      },
+      {
+        "xy": [
+          -184.6,
+          205.2
+        ],
+        "via_a": "Rua Pardal",
+        "via_b": "Travessa Pardal",
+        "tipos": [
+          "residential",
+          "residential"
+        ],
+        "superficies": 2,
+        "degrau_m": 0.0,
+        "z_min": 88.14,
+        "z_max": 88.14
+      }
+    ]
+  },
+  "rampas": {
+    "resolucao_m": 1.0,
+    "celulas_com_asfalto": 72752,
+    "maior_salto_entre_celulas_m": 8.236,
+    "eixo": "x",
+    "xy_salto": [
+      94.0,
+      -232.0
+    ],
+    "vianal": {
+      "via": "Rua Araponga",
+      "dist_m": 1.9
+    },
+    "rampa_p95_pct": 24.9,
+    "rampa_max_pct": 577.3
+  },
+  "invasoes_no_asfalto": [
+    {
+      "camada": "vias_calcadas",
+      "triangulos": 44889,
+      "triangulos_sobre_asfalto": 0,
+      "exemplos": []
+    },
+    {
+      "camada": "vias_meio_fio",
+      "triangulos": 89491,
+      "triangulos_sobre_asfalto": 0,
+      "exemplos": []
+    },
+    {
+      "camada": "vias_sarjetas",
+      "triangulos": 44723,
+      "triangulos_sobre_asfalto": 0,
+      "exemplos": []
+    }
+  ]
+}

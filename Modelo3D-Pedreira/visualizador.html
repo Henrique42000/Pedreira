@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bairro Pedreira (Itabira/MG) — Explorar a pé ou de kart</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0b0d12;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #e2e8f0;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ---- HUD de mira central ---- */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #crosshair.visible { opacity: 0.7; }
+    #crosshair span {
+      position: absolute;
+      background: #fff;
+      border-radius: 2px;
+    }
+    #crosshair .h { width: 18px; height: 2px; top: -1px; left: -9px; }
+    #crosshair .v { width: 2px; height: 18px; top: -9px; left: -1px; }
+
+    /* ---- Tela de início (Pointer Lock) ---- */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 10, 15, 0.92);
+      backdrop-filter: blur(14px);
+      z-index: 100;
+      gap: 20px;
+    }
+    #start-screen.hidden { display: none; }
+
+    .start-logo {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+    .start-title {
+      font-size: 32px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.5px;
+      text-align: center;
+    }
+    .start-sub {
+      font-size: 14px;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .start-btn {
+      margin-top: 10px;
+      padding: 14px 32px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4);
+    }
+    .start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(37, 99, 235, 0.55);
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 24px;
+      margin-top: 6px;
+    }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      padding: 3px 7px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 5px;
+      font-size: 11px;
+      font-family: monospace;
+      color: #e2e8f0;
+    }
+    .mode-picker {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .mode-choice {
+      min-width: 142px;
+      padding: 10px 14px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.05);
+      color: #cbd5e1;
+      font: 700 13px 'Plus Jakarta Sans', sans-serif;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, color 0.18s;
+    }
+    .mode-choice:hover { background: rgba(56,189,248,0.16); color: #fff; }
+    .mode-choice.active {
+      border-color: #38bdf8;
+      background: rgba(14,116,144,0.42);
+      color: #fff;
+    }
+    #mode-help {
+      min-height: 19px;
+      font-size: 12px;
+      color: #7dd3fc;
+      text-align: center;
+    }
+
+    /* ---- HUD canto inferior ---- */
+    #hud {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 20px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    #hud.visible { opacity: 1; }
+
+    .hud-location {
+      background: rgba(10, 14, 22, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px 16px;
+      pointer-events: auto;
+    }
+    .hud-location .label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+    .hud-location .value { font-size: 14px; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
+
+    .hud-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .hud-btn {
+      background: rgba(10, 14, 22, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: all 0.18s;
+    }
+    .hud-btn:hover { background: rgba(37, 99, 235, 0.3); color: #fff; }
+
+    /* ---- Carregamento ---- */
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0b0d12;
+      z-index: 200;
+      gap: 16px;
+    }
+    #loading.hidden { display: none; }
+    .load-title { font-size: 18px; font-weight: 700; color: #f1f5f9; }
+    .load-sub { font-size: 13px; color: #64748b; }
+    .progress-bar {
+      width: 260px;
+      height: 4px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
+      border-radius: 4px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+
+    /* ---- HUD de rua — canto superior esquerdo, sempre visível ---- */
+    #street-label {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: rgba(8, 12, 20, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-left: 3px solid #3b82f6;
+      border-radius: 10px;
+      padding: 10px 16px 10px 14px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.35s, transform 0.35s;
+      min-width: 180px;
+    }
+    #street-label.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #street-label .sl-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #3b82f6;
+      margin-bottom: 3px;
+    }
+    #street-label .sl-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+    }
+    #street-label .sl-city {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    #mini-map {
+      position: fixed;
+      bottom: 80px;
+      right: 18px;
+      width: 180px;
+      background: rgba(8, 12, 20, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s;
+      z-index: 40;
+    }
+    #mini-map.visible { opacity: 1; }
+    .mm-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .mm-row:last-child { margin-bottom: 0; }
+    .mm-val { font-size: 12px; font-weight: 700; color: #e2e8f0; font-family: monospace; }
+    .mm-label { font-size: 10px; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.5px; }
+  </style>
+</head>
+<body>
+
+<!-- Tela de Carregamento -->
+<div id="loading">
+  <div class="load-title">🏘️ Carregando Pedreira...</div>
+  <div class="load-sub">Bairro Pedreira — Itabira, MG</div>
+  <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+</div>
+
+<!-- Tela de Início / Pointer Lock -->
+<div id="start-screen" class="hidden">
+  <div class="start-logo">Bairro Pedreira · Itabira / MG</div>
+  <div class="start-title" id="start-title">Explorar o Bairro a Pé</div>
+  <div class="start-sub" id="start-sub">Use o mouse para olhar e as teclas para se mover pelas ruas reais.</div>
+
+  <div class="mode-picker" role="group" aria-label="Modo de exploração">
+    <button class="mode-choice active" id="choose-walk" type="button">🚶 A pé</button>
+    <button class="mode-choice" id="choose-drive" type="button">🏎️ Kart</button>
+  </div>
+  <div id="mode-help">A pé: W/X anda, A/D desvia e Shift corre.</div>
+
+  <button class="start-btn" id="enter-btn">🚶 Entrar a pé</button>
+
+  <div class="controls-grid">
+    <div class="ctrl-row"><kbd>W</kbd> <kbd>↑</kbd> Andar para frente</div>
+    <div class="ctrl-row"><kbd>X</kbd> <kbd>↓</kbd> Andar para trás</div>
+    <div class="ctrl-row"><kbd>A</kbd> <kbd>←</kbd> Desviar à esquerda</div>
+    <div class="ctrl-row"><kbd>D</kbd> <kbd>→</kbd> Desviar à direita</div>
+    <div class="ctrl-row"><kbd>Mouse</kbd> Olhar ao redor</div>
+    <div class="ctrl-row"><kbd>Shift</kbd> Correr</div>
+    <div class="ctrl-row"><kbd>Esc</kbd> Sair do modo imersivo</div>
+    <div class="ctrl-row"><kbd>E</kbd> <kbd>Q</kbd> Ajustar altura</div>
+    <div class="ctrl-row"><kbd>V</kbd> Alternar a pé / kart</div>
+  </div>
+</div>
+
+<!-- Canvas Three.js -->
+<div id="canvas-container">
+  <canvas id="c"></canvas>
+</div>
+
+<!-- Mira -->
+<div id="crosshair"><span class="h"></span><span class="v"></span></div>
+
+<!-- HUD inferior -->
+<div id="hud">
+  <div class="hud-location">
+    <div class="label">📍 Localização Atual</div>
+    <div class="value" id="hud-street">Bairro Pedreira, Itabira/MG</div>
+  </div>
+  <div class="hud-controls">
+    <button class="hud-btn" id="btn-mode">🏎️ Kart</button>
+    <button class="hud-btn" id="btn-exit">⎋ Sair</button>
+  </div>
+</div>
+
+<!-- Mini-Mapa GPS (canto inferior direito) -->
+<div id="mini-map">
+  <div class="mm-label">📡 GPS · Pedreira, Itabira/MG</div>
+  <div class="mm-row"><span>Lat</span><span class="mm-val" id="mm-lat">-19.5925°</span></div>
+  <div class="mm-row"><span>Lon</span><span class="mm-val" id="mm-lon">-43.1957°</span></div>
+  <div class="mm-row"><span>Alt</span><span class="mm-val" id="mm-alt">— m</span></div>
+</div>
+
+<!-- Label de Rua -->
+<div id="street-label">
+  <div class="sl-label">📍 Você está em</div>
+  <div class="sl-name" id="sl-name">Carregando...</div>
+  <div class="sl-city">Pedreira • Itabira, MG</div>
+</div>
+
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.167.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.167.1/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+// ── Elementos DOM ─────────────────────────────────────────────────────────────
+const loadEl       = document.getElementById('loading');
+const progEl       = document.getElementById('prog');
+const startEl      = document.getElementById('start-screen');
+const enterBtn     = document.getElementById('enter-btn');
+const crosshair    = document.getElementById('crosshair');
+const hud          = document.getElementById('hud');
+const hudStreet    = document.getElementById('hud-street');
+const btnExit      = document.getElementById('btn-exit');
+const btnMode      = document.getElementById('btn-mode');
+const streetLbl    = document.getElementById('street-label');
+const canvas       = document.getElementById('c');
+const startTitle   = document.getElementById('start-title');
+const startSub     = document.getElementById('start-sub');
+const modeHelp     = document.getElementById('mode-help');
+const chooseWalk   = document.getElementById('choose-walk');
+const chooseDrive  = document.getElementById('choose-drive');
+
+let streetLabels = [];
+// O visualizador pode ser aberto na raiz ou dentro de /saida/. Mantém os
+// metadados das vias acessíveis nos dois endereços servidos localmente.
+const dataPath = location.pathname.toLowerCase().includes('/saida/') ? '' : 'saida/';
+fetch(dataPath + 'labels.json')
+  .then(r => r.json())
+  .then(d => {
+    streetLabels = d.labels || [];
+    const pos = travelMode === 'drive' ? car.position : camera.position;
+    updateStreetLabel(pos.x, pos.z, performance.now() + 601);
+  })
+  .catch(() => {
+    if (slName) slName.textContent = 'Nome da via indisponível';
+  });
+
+// ── Estado do Street View ────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x92b8d8);
+scene.fog = new THREE.FogExp2(0x92b8d8, 0.0009);
+
+
+// ── Câmera: Altura de Olhos de Pedestre (1.72 m) ──────────────────────────────
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.3, 900);
+
+// ── Ponto de Spawn: Travessa Pardal (interseção com Rua Pardal) ──────────────
+// Coordenadas reais: lat -19.5925, lon -43.1956 → Travessa Pardal
+// Após rotação -PI/2: Three.js X = modelo X, Three.js Z = -modelo Y
+const CENTER_LAT_SPAWN = -19.5944;
+const CENTER_LON_SPAWN = -43.1938;
+const KX_SPAWN = 111320 * Math.cos(CENTER_LAT_SPAWN * Math.PI / 180);
+const KY_SPAWN = 110574;
+const SPAWN_LAT = -19.5925;  // Travessa Pardal
+const SPAWN_LON = -43.1957;  // Travessa Pardal
+const SPAWN_X    =  (SPAWN_LON - CENTER_LON_SPAWN) * KX_SPAWN;   // modelo X → Three.js X
+const SPAWN_Z    = -(SPAWN_LAT - CENTER_LAT_SPAWN) * KY_SPAWN;   // -modelo Y → Three.js Z (invertido)
+const SPAWN_Y_HINT = 80.0;  // alto o suficiente para o raycast de descida achar o chão
+const EYE_HEIGHT  =  1.72;  // metros
+const CAM_DIST    =  4.2;   // câmera em terceira pessoa atrás do Zé
+const CAM_TARGET_Y = 1.35;  // altura do peito usada como alvo da câmera
+const camTarget = new THREE.Vector3();
+const camDesired = new THREE.Vector3();
+const camRayOrigin = new THREE.Vector3();
+const camDir = new THREE.Vector3();
+
+// Altura inicial alta para garantir que o raycast acerte o modelo ao carregar
+camera.position.set(SPAWN_X, SPAWN_Y_HINT + EYE_HEIGHT, SPAWN_Z);
+camera.rotation.order = 'YXZ';
+
+// Kart aberto com piloto estilizado. O pivô fica no contato dos pneus com o asfalto.
+function createKart() {
+  const kart = new THREE.Group();
+  kart.name = 'kart-dirigivel-com-piloto';
+  const red = new THREE.MeshStandardMaterial({ color: 0xd62d26, metalness: 0.22, roughness: 0.34 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xf6b51d, metalness: 0.12, roughness: 0.38 });
+  const frame = new THREE.MeshStandardMaterial({ color: 0x17202b, metalness: 0.65, roughness: 0.34 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.92 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0xaeb7c2, metalness: 0.78, roughness: 0.24 });
+  const seat = new THREE.MeshStandardMaterial({ color: 0x22252c, roughness: 0.72 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xffe89a, emissive: 0x765700, emissiveIntensity: 0.7, roughness: 0.24 });
+  const add = (geometry, material, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geometry, material);
+    m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; kart.add(m); return m;
+  };
+
+  // Assoalho baixo (0,08–0,16 m) para as pernas do Zé, que tem 1,80 m.
+  add(new THREE.BoxGeometry(1.16, 0.08, 2.08), frame, 0, 0.12, 0.05);
+  add(new THREE.BoxGeometry(0.80, 0.34, 0.62), frame, 0, 0.33, 0.20);
+  add(new THREE.BoxGeometry(1.30, 0.16, 0.58), red, 0, 0.43, -0.88);
+  add(new THREE.BoxGeometry(0.82, 0.12, 0.72), yellow, 0, 0.52, -1.17);
+  add(new THREE.BoxGeometry(1.10, 0.12, 0.22), frame, 0, 0.34, -1.55);
+  add(new THREE.BoxGeometry(1.02, 0.16, 0.18), frame, 0, 0.40, 1.07);
+  const backBumper = add(new THREE.TorusGeometry(0.55, 0.05, 8, 16, Math.PI), frame, 0, 0.48, 1.15);
+  backBumper.rotation.x = Math.PI / 2;
+  const seatBack = add(new THREE.BoxGeometry(0.78, 0.58, 0.16), seat, 0, 0.82, 0.34);
+  seatBack.rotation.x = -0.22;
+  add(new THREE.BoxGeometry(0.76, 0.12, 0.68), seat, 0, 0.58, 0.16);
+
+  for (const side of [-1, 1]) {
+    for (const axle of [-0.93, 0.84]) {
+      const wheel = add(new THREE.CylinderGeometry(0.27, 0.27, 0.22, 18), rubber, side * 0.70, 0.28, axle);
+      wheel.rotation.z = Math.PI / 2;
+      const hub = add(new THREE.CylinderGeometry(0.105, 0.105, 0.228, 14), rim, side * 0.70, 0.28, axle);
+      hub.rotation.z = Math.PI / 2;
+    }
+    add(new THREE.BoxGeometry(0.16, 0.10, 0.10), lamp, side * 0.42, 0.55, -1.47);
+  }
+  const steeringColumn = add(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 10), frame, 0, 0.56, -0.40);
+  steeringColumn.rotation.x = 0.72;
+  const steering = add(new THREE.TorusGeometry(0.26, 0.04, 8, 18), frame, 0, 0.96, -0.12);
+  steering.rotation.x = Math.PI / 2.65;
+
+  kart.visible = false;
+  return kart;
+}
+
+const car = createKart();
+scene.add(car);
+const carState = { vx: 0, vz: 0, omega: 0, heading: 0, steering: 0,
+                   naPista: true, ultimaVelocidade: 0 };
+let travelMode = 'walk';
+
+// ── Zé do Bicho: avatar Mixamo (1,80 m) usado a pé e no banco do kart ────────
+// O FBX do Mixamo já vem em metros com o pivô nos pés e o rosto em +Z.
+const avatarBase = location.pathname.toLowerCase().includes('/saida/')
+  ? '../assets/avatar_trellis/prototipo_rig/'
+  : 'assets/avatar_trellis/prototipo_rig/';
+
+const ze = new THREE.Group();
+ze.name = 'ze-do-bicho';
+ze.visible = false;
+scene.add(ze);
+
+const avatarState = { ready: false, mixer: null, acoes: {}, atual: null };
+const DRIVE_SEAT = new THREE.Vector3(0, 0.16, 0.20);
+const playerPos = new THREE.Vector3(SPAWN_X, 0, SPAWN_Z);
+let playerFacing = Math.PI;
+
+const fbxLoader = new FBXLoader();
+const carregarFBX = (url) => new Promise((ok, erro) => fbxLoader.load(url, ok, undefined, erro));
+
+// O Walking do Mixamo veio com deslocamento de raiz: o Hips avança 0,76 unidade
+// em +Z ao longo do ciclo e o clipe recomeça do zero — a cada volta o corpo
+// "salta" para trás. Removemos a deriva linear e mantemos o balanço lateral e o
+// sobe-desce da pelvis.
+function tornarNoLugar(clipe) {
+  const trilha = clipe.tracks.find((t) => /Hips\.position$/.test(t.name));
+  if (!trilha) return clipe;
+  const v = trilha.values;
+  const n = v.length / 3;
+  const dx = v[(n - 1) * 3] - v[0];
+  const dy = v[(n - 1) * 3 + 1] - v[1];
+  const dz = v[(n - 1) * 3 + 2] - v[2];
+  for (let i = 0; i < n; i++) {
+    const f = i / (n - 1);
+    v[i * 3]     -= dx * f;
+    v[i * 3 + 1] -= dy * f;
+    v[i * 3 + 2] -= dz * f;
+  }
+  return clipe;
+}
+
+function animarZe(nome, fade = 0.25) {
+  if (!avatarState.mixer || avatarState.atual === nome) return;
+  const proxima = avatarState.acoes[nome];
+  if (!proxima) return;
+  const anterior = avatarState.acoes[avatarState.atual];
+  proxima.reset().setEffectiveWeight(1).play();
+  if (anterior) anterior.crossFadeTo(proxima, fade, false);
+  avatarState.atual = nome;
+  avatarState.mixer.update(0);
+}
+
+function colocarZeNoKart() {
+  if (!avatarState.ready) return;
+  ze.position.copy(DRIVE_SEAT).applyAxisAngle(upWorld, carState.heading).add(car.position);
+  ze.rotation.set(0, carState.heading + Math.PI, 0);
+  ze.visible = true;
+  animarZe('Driving');
+}
+
+(async () => {
+  try {
+    const base = await carregarFBX(avatarBase + 'ze_mixamo.fbx');
+    const caixa = new THREE.Box3().setFromObject(base);
+    base.scale.setScalar(1.8 / caixa.getSize(new THREE.Vector3()).y);
+    caixa.setFromObject(base);
+    base.position.set(
+      -(caixa.min.x + caixa.max.x) / 2,
+      -caixa.min.y,
+      -(caixa.min.z + caixa.max.z) / 2
+    );
+
+    const textura = new THREE.TextureLoader().load(avatarBase + 'ze_basecolor.jpg');
+    textura.colorSpace = THREE.SRGBColorSpace;
+    const relevo = new THREE.TextureLoader().load(avatarBase + 'ze_normal.jpg');
+    base.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+      o.material = new THREE.MeshStandardMaterial({
+        map: textura,
+        normalMap: relevo,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughness: 0.78,
+        metalness: 0,
+      });
+    });
+    ze.add(base);
+
+    avatarState.mixer = new THREE.AnimationMixer(base);
+    for (const nome of ['Walking', 'Driving']) {
+      try {
+        const arquivo = await carregarFBX(avatarBase + nome + '.fbx');
+        const clipe = arquivo.animations.find((a) => a.duration > 0.2);
+        if (clipe) avatarState.acoes[nome] = avatarState.mixer.clipAction(tornarNoLugar(clipe));
+      } catch (e) { console.warn(`Animação ${nome} indisponível:`, e); }
+    }
+
+    avatarState.ready = true;
+    playerFacing = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
+    if (travelMode === 'drive') {
+      colocarZeNoKart();
+    } else {
+      ze.position.copy(playerPos);
+      ze.rotation.y = playerFacing;
+      ze.visible = true;
+      animarZe('Walking', 0);
+      if (avatarState.acoes.Walking) avatarState.acoes.Walking.paused = true;
+    }
+  } catch (e) {
+    console.warn('Avatar do Zé indisponível:', e);
+  }
+})();
+
+// ── Iluminação ambiente realista ────────────────────────────────────────────
+const ambientLight = new THREE.AmbientLight(0xfff5ea, 0.6);
+scene.add(ambientLight);
+
+// Sol com ângulo de tarde (Itabira, MG — latitude -19.5°, horário 15h)
+const sun = new THREE.DirectionalLight(0xfff0cc, 1.75);
+sun.position.set(350, 650, -180);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far  = 1600;
+sun.shadow.camera.left = -800;
+sun.shadow.camera.right = 800;
+sun.shadow.camera.top  = 800;
+sun.shadow.camera.bottom = -800;
+sun.shadow.bias = -0.0003;
+scene.add(sun);
+
+const hemiLight = new THREE.HemisphereLight(0x90ccee, 0x6b8c3e, 0.5);
+scene.add(hemiLight);
+
+// ── Carregar o Modelo GLB ───────────────────────────────────────────────────
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.1/examples/jsm/libs/draco/');
+
+const loader = new GLTFLoader();
+loader.setDRACOLoader(dracoLoader);
+
+let modelMesh = null;
+let raycasterGround = new THREE.Raycaster();
+let groundY = EYE_HEIGHT; // fallback
+let roadMeshes = [];    // vias_asfalto
+let driveMeshes = [];   // vias_asfalto + vias_sarjetas: o que o kart pode pisar
+const downVector = new THREE.Vector3(0, -1, 0);
+
+function raycastSurface(x, z, alvos = null) {
+  if (!modelMesh) return null;
+  const targets = (alvos && alvos.length) ? alvos : modelMesh.children;
+  const origin = new THREE.Vector3(x, 500, z);
+  raycasterGround.set(origin, downVector);
+  raycasterGround.far = 800;
+  const hits = raycasterGround.intersectObjects(targets, true);
+  return hits.length ? hits[0] : null;
+}
+
+function roadHeightAt(x, z) {
+  const hit = raycastSurface(x, z, roadMeshes);
+  return hit ? hit.point.y : null;
+}
+
+// Sarjeta é rolável (spec 4.2): 0,30 m de cada lado, 2,5 cm abaixo do asfalto.
+// Fora dela devolvemos o chão genérico com naPista=false, para o kart poder
+// subir no meio-fio no modo passeio em vez de parar na borda do asfalto.
+//
+// O raycast contra 84 MB de malha custa ~30 ms; a 120 subpassos/s isso derruba
+// o quadro. A malha é estática, então a cota é memoizada numa grade de 25 cm.
+const ALTURA_CACHE = new Map();
+const ALTURA_PASSO = 0.25;
+function surfaceUnderCar(x, z) {
+  const chave = (Math.round(x / ALTURA_PASSO) & 0xffff) * 65536 + (Math.round(z / ALTURA_PASSO) & 0xffff);
+  const guardado = ALTURA_CACHE.get(chave);
+  if (guardado) return guardado;
+  let resultado;
+  const pista = raycastSurface(x, z, driveMeshes);
+  if (pista) resultado = { y: pista.point.y, naPista: true };
+  else {
+    const chao = raycastSurface(x, z);
+    resultado = { y: chao ? chao.point.y : null, naPista: false };
+  }
+  if (ALTURA_CACHE.size > 300000) ALTURA_CACHE.clear();
+  ALTURA_CACHE.set(chave, resultado);
+  return resultado;
+}
+
+// Escolhe o rumo com mais folga nas duas pontas (frente e câmera) para o spawn
+// do pedestre não nascer encostado em parede.
+function direcaoInicialLivre(ponto) {
+  const origem = new THREE.Vector3(ponto.x, ponto.y + 1.6, ponto.z);
+  const dir = new THREE.Vector3();
+  const folgas = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    dir.set(Math.sin(a), 0, Math.cos(a));
+    raycasterGround.set(origem, dir);
+    raycasterGround.far = 5.5;
+    const h = raycasterGround.intersectObjects(modelMesh.children, true);
+    folgas.push(h.length ? h[0].distance : 5.5);
+  }
+  let melhor = 0;
+  let melhorFolga = -1;
+  for (let i = 0; i < 8; i++) {
+    const folga = Math.min(folgas[i], folgas[(i + 4) % 8]);
+    if (folga > melhorFolga) { melhorFolga = folga; melhor = i; }
+  }
+  return melhor * Math.PI / 4;
+}
+
+function placeCarOnRoad(preferredX = SPAWN_X, preferredZ = SPAWN_Z) {
+  // Try the requested point, then a small local search. This keeps mode
+  // switches on asphalt even after the pedestrian has wandered off a street.
+  const candidates = [[preferredX, preferredZ], [SPAWN_X, SPAWN_Z]];
+  for (let radius = 6; radius <= 40; radius += 6) {
+    for (let a = 0; a < 8; a++) {
+      const angle = a * Math.PI / 4;
+      candidates.push([SPAWN_X + Math.cos(angle) * radius, SPAWN_Z + Math.sin(angle) * radius]);
+    }
+  }
+  for (const [x, z] of candidates) {
+    const y = roadHeightAt(x, z);
+    if (y !== null) {
+      car.position.set(x, y + 0.02, z);
+      return true;
+    }
+  }
+  const ground = raycastSurface(SPAWN_X, SPAWN_Z);
+  car.position.set(SPAWN_X, ground ? ground.point.y + 0.02 : SPAWN_Y_HINT, SPAWN_Z);
+  return false;
+}
+
+const modelCandidates = location.pathname.toLowerCase().includes('/saida/')
+  ? ['bairro.glb']
+  : ['saida/bairro.glb', 'bairro.glb'];
+let modelCandidateIndex = 0;
+const loadModel = () => loader.load(
+  modelCandidates[modelCandidateIndex],
+  (gltf) => {
+    modelMesh = gltf.scene;
+
+    // ── Corrige orientação: trimesh exporta Z-up, Three.js usa Y-up ──
+    // Sem essa rotação: W sobe, E/Q vai pra frente — que é exatamente o sintoma relatado
+    modelMesh.rotation.x = -Math.PI / 2;
+    roadMeshes = [];
+    driveMeshes = [];
+    modelMesh.traverse(node => {
+      if (node.isMesh) {
+        const nodeId = `${node.name || ''} ${node.geometry?.name || ''}`.toLowerCase();
+        const asfalto = nodeId.includes('vias_asfalto');
+        const sarjeta = nodeId.includes('vias_sarjetas');
+        if (asfalto) roadMeshes.push(node);
+        if (asfalto || sarjeta) driveMeshes.push(node);
+        node.castShadow    = true;
+        node.receiveShadow = true;
+        // Ajuste PBR leve para não ficar super plástico
+        if (node.material) {
+          if (Array.isArray(node.material)) {
+            node.material.forEach(m => { if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.55); });
+          } else {
+            if (node.material.roughness !== undefined) node.material.roughness = Math.max(node.material.roughness, 0.55);
+          }
+        }
+      }
+    });
+
+    scene.add(modelMesh);
+    modelMesh.updateMatrixWorld(true);
+    loadEl.classList.add('hidden');
+    startEl.classList.remove('hidden');
+
+    // O ponto lat/lon de spawn original cai dentro de uma casa; ancora o
+    // pedestre no mesmo trecho de asfalto que o kart usa e olha pelo corredor.
+    placeCarOnRoad();
+    const chao = raycastSurface(car.position.x, car.position.z);
+    playerPos.set(
+      car.position.x,
+      chao ? chao.point.y : car.position.y,
+      car.position.z
+    );
+    yaw = direcaoInicialLivre(playerPos);
+    playerFacing = yaw + Math.PI;
+    if (avatarState.ready) {
+      ze.position.copy(playerPos);
+      ze.rotation.y = playerFacing;
+    }
+    if (travelMode === 'walk') posicionarCameraApe();
+    console.info(`Kart: ${roadMeshes.length} malha/s de asfalto, ${driveMeshes.length - roadMeshes.length} de sarjeta (ambas roláveis).`);
+  },
+  (xhr) => {
+    const pct = Math.round((xhr.loaded / xhr.total) * 100);
+    progEl.style.width = pct + '%';
+  },
+  (err) => {
+    console.error('Erro ao carregar GLB:', modelCandidates[modelCandidateIndex], err);
+    modelCandidateIndex++;
+    if (modelCandidateIndex < modelCandidates.length) {
+      loadModel();
+      return;
+    }
+    document.querySelector('.load-sub').textContent = '⚠️ Não foi possível carregar saida/bairro.glb. Verifique o servidor e tente recarregar.';
+  }
+);
+loadModel();
+
+// Colisores do meio-fio: mesmo esquema de candidatos do GLB, porque a página
+// pode ser servida da raiz (visualizador.html) ou de dentro de /saida/.
+const colisorCandidatos = location.pathname.toLowerCase().includes('/saida/')
+  ? ['colisores_calcada.json']
+  : ['saida/colisores_calcada.json', 'colisores_calcada.json'];
+(async () => {
+  for (const caminho of colisorCandidatos) {
+    try {
+      const r = await fetch(caminho);
+      if (!r.ok) continue;
+      construirColisores(await r.json());
+      return;
+    } catch (e) { /* tenta o próximo candidato */ }
+  }
+  console.warn('colisores_calcada.json não carregado: o kart segue o chão, mas não há barreira de meio-fio.');
+})();
+
+
+// ── Pointer Lock (modo imersivo) ──────────────────────────────────────────────
+let isLocked = false;
+let yaw   = 0;  // rotação horizontal (em torno de Y)
+let pitch = 0;  // rotação vertical   (em torno de X)
+
+function updateModeUI() {
+  const driving = travelMode === 'drive';
+  chooseWalk.classList.toggle('active', !driving);
+  chooseDrive.classList.toggle('active', driving);
+  startTitle.textContent = driving ? 'Pilotar o Kart pelo Bairro' : 'Explorar o Bairro a Pé';
+  startSub.textContent = driving
+    ? 'Pilote o kart pelas ruas de Pedreira.'
+    : 'Use o mouse para olhar e as teclas para se mover pelas ruas reais.';
+  modeHelp.textContent = driving
+    ? 'Kart: W acelera, X freia ou dá ré, A/D esterça, Shift acelera mais e V troca de modo.'
+    : 'A pé: W/X anda, A/D desvia, Shift corre e V troca de modo.';
+  enterBtn.innerHTML = driving ? '&#127950; Entrar no kart' : '&#128694; Entrar a pé';
+  btnMode.innerHTML = driving ? '&#128694; Andar a pé' : '&#127950; Kart';
+}
+
+function virarEmDirecao(atual, alvo, fator) {
+  const d = ((alvo - atual + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return atual + d * fator;
+}
+
+function calcularCameraApe() {
+  camTarget.set(playerPos.x, playerPos.y + CAM_TARGET_Y, playerPos.z);
+  camDesired.set(
+    camTarget.x + Math.sin(yaw) * Math.cos(pitch) * CAM_DIST,
+    camTarget.y + 0.9 - Math.sin(pitch) * CAM_DIST,
+    camTarget.z + Math.cos(yaw) * Math.cos(pitch) * CAM_DIST
+  );
+}
+
+function posicionarCameraApe() {
+  calcularCameraApe();
+  camera.position.copy(camDesired);
+  camera.lookAt(camTarget);
+}
+
+function setTravelMode(nextMode) {
+  if (nextMode === travelMode) return;
+  if (nextMode === 'drive') {
+    carState.vx = 0; carState.vz = 0; carState.omega = 0;
+    carState.steering = 0;
+    carState.heading = yaw;
+    carState.ultimaVelocidade = 0;
+    placeCarOnRoad(playerPos.x, playerPos.z);
+    carState.naPista = surfaceUnderCar(car.position.x, car.position.z).naPista;
+    car.rotation.y = carState.heading;
+    car.visible = true;
+    camera.fov = 66;
+    colocarZeNoKart();
+  } else {
+    carState.vx = 0; carState.vz = 0; carState.omega = 0;
+    car.visible = false;
+    playerPos.copy(car.position);
+    yaw = carState.heading;
+    pitch = 0;
+    playerFacing = yaw + Math.PI;
+    camOcclusion = CAM_DIST;
+    if (avatarState.ready) {
+      ze.position.copy(playerPos);
+      ze.rotation.y = playerFacing;
+      ze.visible = true;
+      animarZe('Walking');
+    }
+    posicionarCameraApe();
+    camera.fov = 72;
+  }
+  travelMode = nextMode;
+  camera.updateProjectionMatrix();
+  updateModeUI();
+}
+
+chooseWalk.addEventListener('click', () => setTravelMode('walk'));
+chooseDrive.addEventListener('click', () => setTravelMode('drive'));
+btnMode.addEventListener('click', () => setTravelMode(travelMode === 'walk' ? 'drive' : 'walk'));
+updateModeUI();
+
+enterBtn.addEventListener('click', () => {
+  canvas.requestPointerLock();
+});
+btnExit.addEventListener('click', () => {
+  document.exitPointerLock();
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isLocked = document.pointerLockElement === canvas;
+  if (isLocked) {
+    startEl.classList.add('hidden');
+    crosshair.classList.add('visible');
+    hud.classList.add('visible');
+    streetLbl.classList.add('visible');       // mostra label de rua no canto
+    if (miniMap) miniMap.classList.add('visible');  // mostra GPS
+  } else {
+    startEl.classList.remove('hidden');
+    crosshair.classList.remove('visible');
+    hud.classList.remove('visible');
+    streetLbl.classList.remove('visible');    // esconde ao sair
+    if (miniMap) miniMap.classList.remove('visible');
+  }
+});
+
+
+document.addEventListener('mousemove', (e) => {
+  if (!isLocked) return;
+  // A direção do carro vem do volante (A/D); a câmera externa acompanha o veículo.
+  if (travelMode === 'drive') return;
+  const sens = 0.0018;
+  yaw   -= e.movementX * sens;
+  pitch -= e.movementY * sens;
+  // Órbita em terceira pessoa: limita a câmera para não entrar no chão nem no céu.
+  pitch = Math.max(-1.0, Math.min(0.45, pitch));
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+});
+
+// ── Movimento de Teclado ──────────────────────────────────────────────────────
+const keys = {};
+document.addEventListener('keydown', e => {
+  if (e.code === 'KeyV' && !e.repeat) {
+    setTravelMode(travelMode === 'walk' ? 'drive' : 'walk');
+    return;
+  }
+  keys[e.code] = true;
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Botão de alternar fachadas reais
+const miniMap  = document.getElementById('mini-map');
+const mmLat    = document.getElementById('mm-lat');
+const mmLon    = document.getElementById('mm-lon');
+const mmAlt    = document.getElementById('mm-alt');
+
+// Conversão de coordenadas Three.js → GPS (lat/lon reais)
+// Centro do modelo: lat=-19.5944, lon=-43.1938
+// Datum vertical: as curvas do Geoportal foram alinhadas ao SRTM com
+// deslocamento -718,664 m, então y do modelo + 718,664 = cota absoluta.
+const ALT_BASE = 718.664;
+const MODEL_CENTER_LAT = -19.5944;
+const MODEL_CENTER_LON = -43.1938;
+const MODEL_KX = 111320 * Math.cos(MODEL_CENTER_LAT * Math.PI / 180);
+const MODEL_KY = 110574;
+
+function threeToGPS(x, z) {
+  // Após rotação -PI/2 em X do modelo: three.X = modeloX, three.Z = -modeloY
+  // logo: modeloX = x, modeloY = -z
+  const modelX = x;
+  const modelY = -z;
+  const lat = MODEL_CENTER_LAT + modelY / MODEL_KY;
+  const lon = MODEL_CENTER_LON + modelX / MODEL_KX;
+  return { lat, lon };
+}
+
+// ── Velocidades de Movimento ──────────────────────────────────────────────────
+// O bairro tem raio de 700 m — velocidades altas são necessárias para explorar
+const WALK_SPEED  = 4.2;  // m/s caminhada visível com o Zé em terceira pessoa
+const RUN_SPEED   = 8.0;  // m/s com Shift = trote rápido
+const VERT_SPEED  = 12.0;  // m/s tecla E/Q = ajuste de encosta
+
+// Vetor de direção (reutilizado para não alocar)
+const moveDir   = new THREE.Vector3();
+const frontVec  = new THREE.Vector3();
+const rightVec  = new THREE.Vector3();
+const upWorld   = new THREE.Vector3(0, 1, 0);
+
+// ── Label de Rua — canto superior esquerdo ───────────────────────────────────
+const slName = document.getElementById('sl-name');
+let lastLabelTime = 0;
+function updateStreetLabel(px, pz, now) {
+  if (now - lastLabelTime < 600) return;
+  lastLabelTime = now;
+
+  // Após rotação -PI/2 em X: Three.js Z = -modelo Y → modelo Y = -pz
+  const modelX = px;
+  const modelY = -pz;
+
+  // Raio amplo (80 m) para detectar rua mesmo entre quadras
+  let best = null, bestDist = 80;
+  for (const lbl of streetLabels) {
+    if (!lbl.nome) continue;
+    const dx = lbl.x - modelX;
+    const dy = lbl.y - modelY;
+    const d  = Math.sqrt(dx * dx + dy * dy);
+    if (d < bestDist) { bestDist = d; best = lbl; }
+  }
+
+  const nome = best ? best.nome : 'Área sem nome';
+  if (slName) slName.textContent = nome;
+  hudStreet.textContent = nome + ' — Pedreira, Itabira/MG';
+}
+
+// ── Fachadas Reais do Street View ─────────────────────────────────────────────
+const clock = new THREE.Clock();
+let camOcclusion = CAM_DIST;
+let frameCount = 0;
+
+// ── FÍSICA DO KART: velocidade vetorial, passo fixo e impulso no meio-fio ────
+// Spec 4.3: m = 180 kg, I = 85 kg·m², caixa 1,62 × 2,10 m (inclui os pneus),
+// entre-eixos 1,77 m. Na malha do kart os eixos estão em z = -0,93 e +0,84, o
+// que dá 1,77 m; o código antigo usava 2,55 m (raio de curva 44% maior).
+const KART = {
+  meiaLargura: 0.81,
+  meiaLongitud: 1.05,
+  entreEixos: 1.77,
+  m: 180,
+  I: 85,
+};
+const SUBPASSO = 1 / 120;      // spec: passo fixo, máx. 8 subpassos (cobre 15 fps)
+const MAX_SUBPASSOS = 8;
+const MODO_CORRIDA = true;     // false = passeio: permite subir no meio-fio
+let acumuloFisica = 0;
+
+// Barreira física = as polilinhas da base do meio-fio que sobreviveram ao
+// recorte de junção (saida/colisores_calcada.json). Dentro delas é pista
+// (asfalto + sarjeta); atravessar exige subir o meio-fio.
+const COLISOR = { pronto: false, altura: 0.14, lado: 6.0, segmentos: [], polilinhas: [], celulas: null };
+const ESTATISTICAS = { contatos: 0, penetracaoMax: 0, paradasIndevidas: 0, subpassos: 0 };
+
+function construirColisores(doc) {
+  const segmentos = [];
+  for (const trecho of doc.segmentos || []) {
+    for (let i = 1; i < trecho.pontos.length; i++) {
+      const a = trecho.pontos[i - 1], b = trecho.pontos[i];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const comp2 = dx * dx + dz * dz;
+      if (comp2 < 1e-6) continue;
+      segmentos.push({ ax: a[0], az: a[1], dx, dz, comp2,
+                       compr: Math.sqrt(comp2), via: trecho.via, lado: trecho.lado });
+    }
+  }
+  const celulas = new Map();
+  for (let i = 0; i < segmentos.length; i++) {
+    const s = segmentos[i];
+    const ix0 = Math.floor(Math.min(s.ax, s.ax + s.dx) / COLISOR.lado);
+    const ix1 = Math.floor(Math.max(s.ax, s.ax + s.dx) / COLISOR.lado);
+    const iz0 = Math.floor(Math.min(s.az, s.az + s.dz) / COLISOR.lado);
+    const iz1 = Math.floor(Math.max(s.az, s.az + s.dz) / COLISOR.lado);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const chave = ix + ',' + iz;
+        const lista = celulas.get(chave);
+        if (lista) lista.push(i); else celulas.set(chave, [i]);
+      }
+    }
+  }
+  COLISOR.segmentos = segmentos;
+  COLISOR.polilinhas = doc.segmentos || [];
+  COLISOR.celulas = celulas;
+  COLISOR.altura = doc.altura_m || 0.14;
+  COLISOR.pronto = true;
+  console.info(`Meio-fio: ${segmentos.length} segmentos de colisor carregados.`);
+}
+
+const candidatosColisao = [];
+const cantosKart = new Float64Array(8);
+
+// Contato da caixa do kart (1,62 x 2,10 m, spec 4.3) com a linha do meio-fio.
+// A cápsula de dois círculos que o código usava põe o ponto de toque a só
+// 0,24 m do centro de gravidade: o braço de momento saía pequeno, o kart não
+// guinava para fora e ficava prensado raspando pedra até parar. Testando a
+// caixa inteira, o canto que atravessa a linha dá o braço real (até 1,05 m).
+function contatoKartOBB(fx, fz, rx, rz) {
+  if (!COLISOR.pronto || !COLISOR.celulas) return null;
+  const ox = car.position.x, oz = car.position.z;
+  const ix = Math.floor(ox / COLISOR.lado), iz = Math.floor(oz / COLISOR.lado);
+  candidatosColisao.length = 0;
+  for (let a = ix - 1; a <= ix + 1; a++) {
+    for (let b = iz - 1; b <= iz + 1; b++) {
+      const lista = COLISOR.celulas.get(a + ',' + b);
+      if (lista) for (const i of lista) if (candidatosColisao.indexOf(i) < 0) candidatosColisao.push(i);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const sL = (k & 1) ? 1 : -1, sF = (k & 2) ? 1 : -1;
+    cantosKart[k * 2] = ox + fx * KART.meiaLongitud * sF + rx * KART.meiaLargura * sL;
+    cantosKart[k * 2 + 1] = oz + fz * KART.meiaLongitud * sF + rz * KART.meiaLargura * sL;
+  }
+  let melhor = null;
+  for (const i of candidatosColisao) {
+    const s = COLISOR.segmentos[i];
+    const tx = s.dx / s.compr, tz = s.dz / s.compr;
+    let nx = -tz, nz = tx;
+    const dc = (ox - s.ax) * nx + (oz - s.az) * nz;
+    let pior = 0, px = 0, pz = 0;
+    for (let k = 0; k < 4; k++) {
+      const qx = cantosKart[k * 2] - s.ax, qz = cantosKart[k * 2 + 1] - s.az;
+      const d = qx * nx + qz * nz;
+      if (dc >= 0 ? d >= 0 : d <= 0) continue;          // ficou do lado do centro
+      const aoLong = qx * tx + qz * tz;
+      if (aoLong < -0.25 || aoLong > s.compr + 0.25) continue;
+      const prof = Math.abs(d);
+      if (prof > pior) { pior = prof; px = cantosKart[k * 2]; pz = cantosKart[k * 2 + 1]; }
+    }
+    if (pior <= 0 || (melhor && melhor.penetracao >= pior)) continue;
+    if (dc < 0) { nx = -nx; nz = -nz; }                 // normal aponta para a pista
+    melhor = { penetracao: pior, nx, nz, cx: px, cz: pz, tx, tz, via: s.via };
+  }
+  return melhor;
+}
+
+function classeImpacto(alphaDeg, vn) {
+  // alpha = ângulo entre a trajetória e o meio-fio; vn < 0 = entrando.
+  if (alphaDeg <= 8 && -vn <= 0.5) return { nome: 'roçar',  e: 0.00, mu: 0.25, limite: 0.35 };
+  if (alphaDeg <= 20)              return { nome: 'raspão', e: 0.20, mu: 0.30, limite: 1.00 };
+  if (alphaDeg <= 60 || -vn <= 5)  return { nome: 'batida', e: 0.25, mu: 0.35, limite: 2.00 };
+  return { nome: 'choque', e: 0.10, mu: 0.45, limite: 2.50 };
+}
+
+function passoKart(h, entrada) {
+  const st = carState;
+  frontVec.set(-Math.sin(st.heading), 0, -Math.cos(st.heading));
+  rightVec.crossVectors(frontVec, upWorld).normalize();
+  const fx = frontVec.x, fz = frontVec.z, rx = rightVec.x, rz = rightVec.z;
+
+  let vLong = st.vx * fx + st.vz * fz;
+  let vLat = st.vx * rx + st.vz * rz;
+
+  const naPista = st.naPista;
+  const maxF = entrada.turbo ? 28.0 : 18.0;
+  if (entrada.frente) vLong += (entrada.turbo ? 13.0 : 8.5) * h;
+  else if (entrada.re) vLong += vLong > 0 ? -18.0 * h : -6.0 * h;
+  else {
+    // Roda livre: rolagem + arrasto do ar. O modelo antigo era exp(-1,1/s), que
+    // vale 11 m/s² a 10 m/s — o kart perdía 28% da velocidade em 0,3 s só de
+    // cozinhar, e isso entrava na medida de retenção dos testes C-01..C-05.
+    const freno = 0.45 + 0.0055 * Math.abs(vLong);
+    vLong -= Math.sign(vLong) * Math.min(Math.abs(vLong), freno * h);
+  }
+  if (!naPista) {
+    // Calçada/terra: desacelera 3,5 m/s² e limita a 8 m/s (spec 4.3).
+    const atrito = Math.min(Math.abs(vLong), 3.5 * h);
+    vLong -= Math.sign(vLong) * atrito;
+  }
+  vLong = THREE.MathUtils.clamp(vLong, -7.0, naPista ? maxF : 8.0);
+  // Aderência lateral tem teto de força, como pneu de verdade: 0,45 g na pista
+  // (5,4 m/s²) e menos na calçada. Sem teto, o modelo "pneu ideal" zerava vLat
+  // em um subpasso, o que re-alinhava a velocidade com o rumo que ainda apontava
+  // para o meio-fio e gerava um impacto novo a cada subpasso.
+  const aLat = naPista ? 6.0 : 3.5;
+  vLat -= Math.sign(vLat) * Math.min(Math.abs(vLat), aLat * h);
+
+  st.vx = fx * vLong + rx * vLat;
+  st.vz = fz * vLong + rz * vLat;
+
+  st.steering += (entrada.esterco * 0.55 - st.steering) * Math.min(1, h * 7);
+  // Auto-alinhamento dos pneus: quando o impulso do meio-fio joga a velocidade
+  // para fora do rumo, o carro guina na direção em que está andando de fato.
+  // Sem isso a modelagem "pneu ideal" (vLat annihilado) empurra o kart contra a
+  // parede subpasso após subpasso e a raspagem come a velocidade toda.
+  const rumoVelocidade = Math.atan2(-st.vx, -st.vz);
+  let beta = rumoVelocidade - st.heading;
+  while (beta > Math.PI) beta -= 2 * Math.PI;
+  while (beta < -Math.PI) beta += 2 * Math.PI;
+  const autoAlinhamento = Math.sin(beta) * 2.5 * Math.min(1, Math.hypot(st.vx, st.vz) / 3);
+  const omegaAlvo = Math.tan(st.steering) * vLong / KART.entreEixos + autoAlinhamento;
+  st.omega += (omegaAlvo - st.omega) * Math.min(1, h * 12);
+  st.heading += st.omega * h;
+
+  car.position.x += st.vx * h;
+  car.position.z += st.vz * h;
+
+  if (COLISOR.pronto) {
+    const c = contatoKartOBB(fx, fz, rx, rz);
+    if (c) {
+      const rX = c.cx - car.position.x, rZ = c.cz - car.position.z;
+      // Ω × r no plano (x, z) com heading += ω·h é (ω·rZ, 0, −ω·rX). Inverter
+      // esses sinais é o que fazia o impulso do meio-fio girar o bico para dentro.
+      const pVx = st.vx + st.omega * rZ, pVz = st.vz - st.omega * rX;
+      const vn = pVx * c.nx + pVz * c.nz;
+      const vt = pVx * c.tx + pVz * c.tz;
+      const alpha = Math.atan2(-vn, Math.abs(vt)) * 180 / Math.PI;
+      ESTATISTICAS.contatos++;
+      ESTATISTICAS.penetracaoMax = Math.max(ESTATISTICAS.penetracaoMax, c.penetracao);
+      if (!MODO_CORRIDA && alpha <= 20 && Math.abs(vn) <= 1.2) {
+        car.position.x += c.nx * c.penetracao * 0.2;   // passeio: sobe o meio-fio devagar
+      } else {
+        const imp = classeImpacto(alpha, vn);
+        const rcN = rX * c.nz - rZ * c.nx;
+        const rcT = rX * c.tz - rZ * c.tx;
+        const invN = 1 / KART.m + rcN * rcN / KART.I;
+        const invT = 1 / KART.m + rcT * rcT / KART.I;
+        const jn = Math.max(0, -(1 + imp.e) * Math.min(vn, 0) / invN);
+        let jt = -vt / invT;
+        jt = THREE.MathUtils.clamp(jt, -imp.mu * jn, imp.mu * jn);
+        const ix = jn * c.nx + jt * c.tx, iz = jn * c.nz + jt * c.tz;
+        st.vx += ix / KART.m;
+        st.vz += iz / KART.m;
+        st.omega = THREE.MathUtils.clamp(st.omega + (rZ * ix - rX * iz) / KART.I,
+                                         -imp.limite, imp.limite);
+        car.position.x += c.nx * c.penetracao * 0.8;
+        car.position.z += c.nz * c.penetracao * 0.8;
+        if (imp.nome === 'roçar') {
+          // desliza colado no meio-fio: 3°/s de alinhamento à tangente
+          const sentido = (st.vx * c.tx + st.vz * c.tz) >= 0 ? 1 : -1;
+          const rumoTangente = Math.atan2(-c.tx * sentido, -c.tz * sentido);
+          let d = rumoTangente - st.heading;
+          while (d > Math.PI) d -= 2 * Math.PI;
+          while (d < -Math.PI) d += 2 * Math.PI;
+          st.heading += THREE.MathUtils.clamp(d, -0.0524 * h, 0.0524 * h);
+        }
+      }
+    }
+  }
+
+  const sup = surfaceUnderCar(car.position.x, car.position.z);
+  if (sup.y === null) return;
+  if (sup.naPista !== st.naPista) {
+    if (!sup.naPista && !MODO_CORRIDA) { st.vx *= 0.85; st.vz *= 0.85; }  // perda de 15%
+    st.naPista = sup.naPista;
+  }
+  car.position.y += (sup.y + 0.02 - car.position.y) * Math.min(1, h * 14);
+  const v = Math.hypot(st.vx, st.vz);
+  if (v < 0.02 && st.ultimaVelocidade > 1.0 && !entrada.re && !entrada.frente) ESTATISTICAS.paradasIndevidas++;
+  st.ultimaVelocidade = v;
+  ESTATISTICAS.subpassos++;
+}
+
+function simularKart(dt, entrada) {
+  acumuloFisica += dt;
+  let dados = 0;
+  while (acumuloFisica >= SUBPASSO && dados < MAX_SUBPASSOS) {
+    passoKart(SUBPASSO, entrada);
+    acumuloFisica -= SUBPASSO;
+    dados++;
+  }
+  if (dados === MAX_SUBPASSOS) acumuloFisica = 0;  // sem dívida de simulação após travar aba
+}
+
+// Gancho usado pelos testes C-01..C-07 da especificação (console/automação).
+window.kartTeste = {
+  estado: () => ({ x: car.position.x, z: car.position.z, y: car.position.y,
+                   heading: carState.heading, vx: carState.vx, vz: carState.vz,
+                   omega: carState.omega, v: Math.hypot(carState.vx, carState.vz),
+                   naPista: carState.naPista }),
+  montar: (x, z, heading, v) => {
+    const sup = surfaceUnderCar(x, z);
+    car.position.set(x, (sup.y !== null ? sup.y : 0) + 0.02, z);
+    carState.heading = heading;
+    carState.vx = -Math.sin(heading) * v;
+    carState.vz = -Math.cos(heading) * v;
+    carState.omega = 0; carState.steering = 0;
+    carState.naPista = sup.naPista;
+    acumuloFisica = 0;
+    ESTATISTICAS.contatos = 0; ESTATISTICAS.penetracaoMax = 0;
+    ESTATISTICAS.paradasIndevidas = 0; ESTATISTICAS.subpassos = 0;
+  },
+  rodar: (segundos, entrada, amostra) => {
+    const n = Math.round(segundos / SUBPASSO);
+    const historico = [];
+    for (let i = 0; i < n; i++) {
+      passoKart(SUBPASSO, entrada || { frente: false, re: false, turbo: false, esterco: 0 });
+      if (amostra && i % amostra === 0) {
+        historico.push({ t: +(i * SUBPASSO).toFixed(3), v: +Math.hypot(carState.vx, carState.vz).toFixed(3),
+                         contatos: ESTATISTICAS.contatos, heading: +carState.heading.toFixed(4) });
+      }
+    }
+    return { estado: window.kartTeste.estado(), estatisticas: { ...ESTATISTICAS }, historico };
+  },
+  colisores: () => ({ pronto: COLISOR.pronto, segmentos: COLISOR.segmentos.length }),
+  estatisticas: () => ({ ...ESTATISTICAS }),
+  dimensoes: () => ({ ...KART, subpasso: SUBPASSO, modoCorrida: MODO_CORRIDA }),
+  // Caminho do quadro real (acumulador + subpassos), para testar 60 vs 15 fps.
+  quadro: (dt, entrada) => {
+    simularKart(dt, entrada || { frente: false, re: false, turbo: false, esterco: 0 });
+    return window.kartTeste.estado();
+  },
+  // Acha o trecho de meio-fio mais longo e diz para onde aponta a normal que dá
+  // para o lado da pista. Os testes C-01..C-07 montam o cenário a partir daqui.
+  paredeLonga: (minimo) => {
+    if (!COLISOR.pronto) return null;
+    const alvo = minimo || 20;
+    for (const pl of COLISOR.polilinhas) {
+      if (!pl.pontos || pl.pontos.length < 3) continue;
+      const a = pl.pontos[0], b = pl.pontos[pl.pontos.length - 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const comp = Math.hypot(dx, dz);
+      if (comp < alvo) continue;
+      let pior = 0;
+      for (let i = 1; i < pl.pontos.length - 1; i++) {
+        const p = pl.pontos[i];
+        pior = Math.max(pior, Math.abs((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / comp);
+      }
+      if (pior > 0.25) continue;                     // não é reta
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      let nx = -dz / comp, nz = dx / comp;
+      const margem = KART.meiaLargura + 0.4;
+      if (!surfaceUnderCar(mx + nx * margem, mz + nz * margem).naPista) { nx = -nx; nz = -nz; }
+      if (!surfaceUnderCar(mx + nx * (margem + 1.5), mz + nz * (margem + 1.5)).naPista) continue;
+      return { x: mx, z: mz, comprimento: +comp.toFixed(2), desvio: +pior.toFixed(3),
+               via: pl.via, lado: pl.lado, normalX: nx, normalZ: nz,
+               tangenteX: dx / comp, tangenteZ: dz / comp };
+    }
+    return null;
+  },
+};
+
+function updateDrive(dt, now) {
+  simularKart(Math.min(dt, 0.05), {
+    frente: !!(keys['KeyW'] || keys['ArrowUp']),
+    re: !!(keys['KeyX'] || keys['ArrowDown']),
+    turbo: !!(keys['ShiftLeft'] || keys['ShiftRight']),
+    esterco: (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0),
+  });
+  car.rotation.y = carState.heading;
+  frontVec.set(-Math.sin(carState.heading), 0, -Math.cos(carState.heading));
+  rightVec.crossVectors(frontVec, upWorld).normalize();
+
+  if (avatarState.ready) {
+    animarZe('Driving');
+    ze.position.copy(DRIVE_SEAT).applyAxisAngle(upWorld, carState.heading).add(car.position);
+    ze.rotation.set(0, carState.heading + Math.PI, 0);
+    ze.visible = true;
+    avatarState.mixer.update(dt);
+  }
+
+  const desiredCamera = car.position.clone()
+    .addScaledVector(frontVec, -6.2)
+    .addScaledVector(rightVec, 0.25);
+  desiredCamera.y += 3.0;
+  camera.position.lerp(desiredCamera, Math.min(1, dt * 7));
+  const lookAt = car.position.clone().addScaledVector(frontVec, 7.0);
+  lookAt.y += 1.1;
+  camera.lookAt(lookAt);
+
+  updateStreetLabel(car.position.x, car.position.z, now);
+  const gps = threeToGPS(car.position.x, car.position.z);
+  if (mmLat) mmLat.textContent = gps.lat.toFixed(5) + '°';
+  if (mmLon) mmLon.textContent = gps.lon.toFixed(5) + '°';
+  const altM = Math.round(car.position.y + ALT_BASE);
+  if (mmAlt) mmAlt.textContent = altM + ' m';
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  frameCount++;
+  const dt  = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+
+  if (isLocked && travelMode === 'walk') {
+    const speed = keys['ShiftLeft'] || keys['ShiftRight'] ? RUN_SPEED : WALK_SPEED;
+
+    // Câmera aponta em -Z quando yaw=0, então front = (-sin, 0, -cos)
+    frontVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    rightVec.crossVectors(frontVec, upWorld).normalize();
+
+    moveDir.set(0, 0, 0);
+    if (keys['KeyW'] || keys['ArrowUp'])    moveDir.addScaledVector(frontVec,  1);
+    if (keys['KeyX'] || keys['ArrowDown'])  moveDir.addScaledVector(frontVec, -1);
+    if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.addScaledVector(rightVec, -1);
+    if (keys['KeyD'] || keys['ArrowRight']) moveDir.addScaledVector(rightVec,  1);
+
+    const moving = moveDir.lengthSq() > 0;
+    if (moving) {
+      moveDir.normalize();
+      playerPos.x += moveDir.x * speed * dt;
+      playerPos.z += moveDir.z * speed * dt;
+      // O avatar encara a direção do movimento (modelo Mixamo olha +Z).
+      playerFacing = Math.atan2(moveDir.x, moveDir.z);
+    }
+
+    // Tecla E: ajuste manual de elevação (subir / descer vista para encostas)
+    if (keys['KeyE']) playerPos.y += VERT_SPEED * dt;
+    if (keys['KeyQ']) playerPos.y -= VERT_SPEED * dt;
+
+    // ── Snap de terreno: os pés do Zé ficam no solo real ────────────────────
+    if (modelMesh) {
+      camRayOrigin.set(playerPos.x, playerPos.y + 80, playerPos.z);
+      raycasterGround.set(camRayOrigin, downVector);
+      raycasterGround.far = 200;
+      const hits = raycasterGround.intersectObjects(modelMesh.children, true);
+      if (hits.length > 0) {
+        const diff = hits[0].point.y - playerPos.y;
+        const alpha = diff > 0 ? Math.min(1, dt * 14) : Math.min(1, dt * 6);
+        playerPos.y += diff * alpha;
+      }
+    }
+
+    // ── Avatar: anda quando há direção e congela a passada ao parar ─────────
+    if (avatarState.ready) {
+      ze.position.copy(playerPos);
+      ze.rotation.y = virarEmDirecao(ze.rotation.y, playerFacing, Math.min(1, dt * 12));
+      ze.visible = true;
+      const caminhada = avatarState.acoes.Walking;
+      if (caminhada) {
+        caminhada.paused = !moving;
+        caminhada.setEffectiveTimeScale(THREE.MathUtils.clamp((speed / WALK_SPEED) * 1.35, 1, 1.9));
+      }
+      avatarState.mixer.update(dt);
+    }
+
+    // ── Câmera em terceira pessoa orbitando o peito do Zé ───────────────────
+    calcularCameraApe();
+    camDir.copy(camDesired).sub(camTarget);
+    const dist = camDir.length();
+    camDir.divideScalar(dist);
+    // Oclusão (parede/morro atrás do Zé) a cada 4 quadros: o cenário tem ~1M
+    // triângulos e um raycast por quadro já é o custo do snap de terreno.
+    if (modelMesh && (frameCount & 3) === 0) {
+      raycasterGround.set(camTarget, camDir);
+      raycasterGround.far = dist;
+      const bloqueio = raycasterGround.intersectObjects(modelMesh.children, true);
+      camOcclusion = bloqueio.length ? Math.max(1.6, bloqueio[0].distance - 0.25) : dist;
+    }
+    camOcclusion = Math.min(camOcclusion, dist);
+    camDesired.copy(camTarget).addScaledVector(camDir, camOcclusion);
+    camera.position.lerp(camDesired, Math.min(1, dt * 12));
+    camera.lookAt(camTarget);
+
+    updateStreetLabel(playerPos.x, playerPos.z, now);
+
+    const gps = threeToGPS(playerPos.x, playerPos.z);
+    if (mmLat) mmLat.textContent = gps.lat.toFixed(5) + '°';
+    if (mmLon) mmLon.textContent = gps.lon.toFixed(5) + '°';
+    const altM = Math.round(playerPos.y + ALT_BASE);
+    if (mmAlt) mmAlt.textContent = altM + ' m';
+  }
+
+  if (isLocked && travelMode === 'drive') {
+    updateDrive(dt, now);
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// ── Resize ────────────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
+

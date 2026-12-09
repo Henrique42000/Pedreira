@@ -1,0 +1,430 @@
+{
+ "building_id": "4f0b5ae7-b449-4d67-8343-6516511caa64",
+ "rua": "Rua Haiti",
+ "comprimento_aresta_m": 9.814,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_inicial_m": 24.14,
+ "declive_parede": -0.0328,
+ "vistas_no_manifesto": 2,
+ "vistas_usadas": 2,
+ "px_por_metro_pedidos": 110.0,
+ "pre_alinhamento": {
+  "b_por_pano": {
+   "5_jX1839C-cUjwuDN1PNow": {
+    "b_m": 1.95,
+    "nitidez": 16.1,
+    "n": 4,
+    "linhas_na_parede": 4
+   },
+   "FuDtHrpaf0zVrJ6khvUBhw": {
+    "b_m": 3.45,
+    "nitidez": 9.4,
+    "n": 4,
+    "linhas_na_parede": 5
+   }
+  },
+  "sigma_m": 0.25,
+  "passo_m": 0.15
+ },
+ "varredura_declive": {
+  "declive_varrido": [
+   -0.093,
+   -0.083,
+   -0.073,
+   -0.063,
+   -0.053,
+   -0.043,
+   -0.033,
+   -0.023,
+   -0.013,
+   -0.003,
+   0.007,
+   0.017,
+   0.027
+  ],
+  "curva": [
+   [
+    -0.093,
+    6.531
+   ],
+   [
+    -0.083,
+    6.365
+   ],
+   [
+    -0.073,
+    6.28
+   ],
+   [
+    -0.063,
+    6.27
+   ],
+   [
+    -0.053,
+    6.322
+   ],
+   [
+    -0.043,
+    6.431
+   ],
+   [
+    -0.033,
+    6.72
+   ],
+   [
+    -0.023,
+    7.049
+   ],
+   [
+    -0.013,
+    7.43
+   ],
+   [
+    -0.003,
+    7.833
+   ],
+   [
+    0.007,
+    8.283
+   ],
+   [
+    0.017,
+    8.768
+   ],
+   [
+    0.027,
+    9.284
+   ]
+  ],
+  "declive_melhor_m": -0.0628,
+  "declive_graus_melhor": -3.59
+ },
+ "deteccao": [
+  {
+   "vista": 0,
+   "pano_id": "5_jX1839C-cUjwuDN1PNow",
+   "dist_parede_m": 10.57,
+   "base": 1,
+   "topo": 2,
+   "linha_base": 4,
+   "linha_topo": 6,
+   "nitidez": {
+    "base": [
+     32.3
+    ],
+    "topo": [
+     39.1,
+     48.9
+    ],
+    "linha_base": [
+     15.6,
+     14.3,
+     19.1,
+     15.5
+    ],
+    "linha_topo": [
+     19.7,
+     50.8,
+     34.2,
+     45.8,
+     27.1,
+     58.5
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     24.9
+    ],
+    "topo": [
+     17.3,
+     20.5
+    ]
+   },
+   "px_metro_alvo": 41.4
+  },
+  {
+   "vista": 1,
+   "pano_id": "FuDtHrpaf0zVrJ6khvUBhw",
+   "dist_parede_m": 11.92,
+   "base": 1,
+   "topo": 2,
+   "linha_base": 5,
+   "linha_topo": 5,
+   "nitidez": {
+    "base": [
+     16.7
+    ],
+    "topo": [
+     18.8,
+     47.9
+    ],
+    "linha_base": [
+     9.8,
+     8.8,
+     14.8,
+     9.9,
+     9.0
+    ],
+    "linha_topo": [
+     22.8,
+     12.4,
+     13.8,
+     15.5,
+     10.5
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     34.0
+    ],
+    "topo": [
+     20.7,
+     3.8
+    ]
+   },
+   "px_metro_alvo": 22.2
+  }
+ ],
+ "deteccao_topo": [
+  {
+   "vista": 0,
+   "pano_id": "5_jX1839C-cUjwuDN1PNow",
+   "dist_parede_m": 10.57,
+   "base": 2,
+   "topo": 2,
+   "linha_base": 4,
+   "linha_topo": 6,
+   "nitidez": {
+    "base": [
+     30.9,
+     31.5
+    ],
+    "topo": [
+     38.9,
+     46.8
+    ],
+    "linha_base": [
+     16.5,
+     15.0,
+     19.9,
+     13.7
+    ],
+    "linha_topo": [
+     14.7,
+     32.7,
+     25.0,
+     25.2,
+     17.8,
+     37.0
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     11.4,
+     22.2
+    ],
+    "topo": [
+     23.0,
+     26.0
+    ]
+   },
+   "px_metro_alvo": 36.5
+  },
+  {
+   "vista": 1,
+   "pano_id": "FuDtHrpaf0zVrJ6khvUBhw",
+   "dist_parede_m": 11.92,
+   "base": 1,
+   "topo": 2,
+   "linha_base": 4,
+   "linha_topo": 5,
+   "nitidez": {
+    "base": [
+     16.8
+    ],
+    "topo": [
+     30.6,
+     48.2
+    ],
+    "linha_base": [
+     8.0,
+     20.2,
+     10.6,
+     8.4
+    ],
+    "linha_topo": [
+     16.4,
+     9.5,
+     12.1,
+     10.6,
+     10.2
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     35.4
+    ],
+    "topo": [
+     19.2,
+     9.7
+    ]
+   },
+   "px_metro_alvo": 23.7
+  }
+ ],
+ "calibracao": {
+  "camera_sobre_a_base_m": {
+   "5_jX1839C-cUjwuDN1PNow": 1.8778768544190152,
+   "FuDtHrpaf0zVrJ6khvUBhw": 3.045192702489447
+  },
+  "alturas_camera_m": {
+   "5_jX1839C-cUjwuDN1PNow": 2.4748768544190156,
+   "FuDtHrpaf0zVrJ6khvUBhw": 2.8331927024894483
+  },
+  "cota_base_m": 24.14,
+  "d_cota_base_m": 0.0,
+  "cota_base_incerteza_m": 0.4,
+  "altura_parede_m": 3.0726,
+  "d_altura_parede_m": 0.0823,
+  "topo_declive_m": -0.0059,
+  "altura_canto_a_m": 3.1018,
+  "altura_canto_b_m": 3.0434,
+  "declive_m": -0.0628,
+  "d_declive_m": 0.0,
+  "declive_graus_medido": -3.59,
+  "residuo_rms_m": 0.2343,
+  "residuo_rms_sigma": 5.9342,
+  "n_observacoes": 26,
+  "n_cantos_topo": 15,
+  "n_linhas": 19,
+  "n_panogramas": 2,
+  "convergiu": true,
+  "cota_absoluta": "a foto de um plano não observa nível absoluto; a cota fica a do relevo modelado, com sigma de 0.40 m",
+  "camera_fora_do_plausivel": {}
+ },
+ "calibracao_cantos_topo": {
+  "camera_sobre_a_base_m": {
+   "5_jX1839C-cUjwuDN1PNow": 1.8778768544190152,
+   "FuDtHrpaf0zVrJ6khvUBhw": 3.045192702489447
+  },
+  "alturas_camera_m": {
+   "5_jX1839C-cUjwuDN1PNow": 2.4748768544190156,
+   "FuDtHrpaf0zVrJ6khvUBhw": 2.8331927024894483
+  },
+  "cota_base_m": 24.14,
+  "d_cota_base_m": 0.0,
+  "cota_base_incerteza_m": 0.4,
+  "altura_parede_m": 3.0726,
+  "d_altura_parede_m": 0.0823,
+  "topo_declive_m": -0.0059,
+  "altura_canto_a_m": 3.1018,
+  "altura_canto_b_m": 3.0434,
+  "declive_m": -0.0628,
+  "d_declive_m": 0.0,
+  "declive_graus_medido": -3.59,
+  "residuo_rms_m": 0.2343,
+  "residuo_rms_sigma": 5.9342,
+  "n_observacoes": 26,
+  "n_cantos_topo": 15,
+  "n_linhas": 19,
+  "n_panogramas": 2,
+  "convergiu": true,
+  "cota_absoluta": "a foto de um plano não observa nível absoluto; a cota fica a do relevo modelado, com sigma de 0.40 m",
+  "camera_fora_do_plausivel": {}
+ },
+ "aviso_altura": null,
+ "ancoras": {
+  "base": 11,
+  "topo": 15,
+  "por_tipo": {
+   "base": 3,
+   "topo": 4,
+   "linha_base": 8,
+   "linha_topo": 11
+  }
+ },
+ "disparidade_fusao": {
+  "mediana": 53.0,
+  "p90": 106.2,
+  "celulas": 1440,
+  "vistas": 2,
+  "celulas_em_pares": 0,
+  "celulas_totais": 1440
+ },
+ "medicao": {
+  "base": {
+   "a": -0.07573603367428225,
+   "b": 0.6429578044710492,
+   "n": 1068,
+   "n_usados": 1068,
+   "espalhamento_m": 0.5160380193613873
+  },
+  "topo": {
+   "a": -0.022983358764928706,
+   "b": 3.151451737597748,
+   "n": 1081,
+   "n_usados": 1028,
+   "espalhamento_m": 0.20482978143887834
+  },
+  "colunas_base": 1068,
+  "colunas_topo": 1081,
+  "cobertura": 1.0,
+  "base_erro_medio_m": 0.2711,
+  "topo_inclinacao_m": 0.5185,
+  "altura_medida_coluna_m": 2.7784,
+  "altura_desvio_m": 0.6483,
+  "colunas_pareadas": 959,
+  "erro_padrao_mediana_m": 0.0262,
+  "altura_medida_m": 2.7675,
+  "colunas_altura": 972,
+  "altura_no_a_m": 2.5085,
+  "altura_no_b_m": 3.027,
+  "altura_max_m": 3.0006
+ },
+ "resolucao_px_por_metro": {
+  "mediana": 40.3,
+  "p10": 29.6,
+  "minimo": 26.9,
+  "cells_cobertas": 1152,
+  "cells": 1152,
+  "frag_coberta": 1.0
+ },
+ "retificacao": {
+  "nx": 1081,
+  "ny": 583,
+  "px_por_metro": 110.0,
+  "cobertura_final": 1.0,
+  "peso_medio": 0.6247,
+  "largura_px": 1081,
+  "altura_px": 333,
+  "cobertura_recorte": 1.0,
+  "v_base_no_canvas_m": 0.6,
+  "v_topo_no_canvas_m": 3.6269727492022463
+ },
+ "nivel": "C",
+ "aprovado": false,
+ "motivos": [
+  "o plano não encaixa nas âncoras: resíduo 0.23 m > 0.15 m (5.9 sigma do detector de 2 cm)",
+  "as duas medições da altura divergem: contorno 2.77 m vs cantos 3.07 m",
+  "o plano não é uma superfície: as vistas discordam sobre o que está nele em 53/255 de RGB (acima de 45 o canvas é fantasma de tela, carro ou morro no fundo)"
+ ],
+ "ressalvas": [
+  "altura com incerteza de ±0.65 m: o vão oscila de uma coluna para a outra (testeira ondulada, vegetação no pé da parede ou muro vizinho no fundo)",
+  "a linha do chão detectada no contorno está +0.27 m da que as âncoras calibraram (o plano sobe ou desce isso; a cota absoluta já vale ±0.40 m do relevo)"
+ ],
+ "parede_final": {
+  "cota_base_m": 24.14,
+  "cota_topo_m": 26.907,
+  "altura_m": 2.767,
+  "altura_no_a_m": 2.5085,
+  "altura_no_b_m": 3.027,
+  "incerteza_altura_m": 0.0262,
+  "rugosidade_topo_m": 0.6483,
+  "declive_m": -0.0628,
+  "altura_por_cantos_m": 3.073,
+  "largura_m": 9.814,
+  "banda_textura_m": 3.027,
+  "nivel": "C",
+  "arquivo_textura": "fachada.png"
+ }
+}

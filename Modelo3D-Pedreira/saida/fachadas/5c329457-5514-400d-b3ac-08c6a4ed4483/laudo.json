@@ -1,0 +1,375 @@
+{
+ "building_id": "5c329457-5514-400d-b3ac-08c6a4ed4483",
+ "rua": "Rua Juriti",
+ "comprimento_aresta_m": 10.144,
+ "altura_parede_suposta_m": 3.2,
+ "cota_base_inicial_m": 26.616,
+ "declive_parede": 0.1298,
+ "vistas_no_manifesto": 2,
+ "vistas_usadas": 2,
+ "px_por_metro_pedidos": 110.0,
+ "pre_alinhamento": {
+  "b_por_pano": {
+   "pDfhU3h3jGusBQiAO47WVg": null,
+   "KFiq3QBBMi7WslqPJnUzIg": {
+    "b_m": 6.0,
+    "nitidez": 21.2,
+    "n": 2,
+    "linhas_na_parede": 2
+   }
+  },
+  "sigma_m": 0.25,
+  "passo_m": 0.15
+ },
+ "varredura_declive": {
+  "declive_varrido": [
+   0.07,
+   0.08,
+   0.09,
+   0.1,
+   0.11,
+   0.12,
+   0.13,
+   0.14,
+   0.15,
+   0.16,
+   0.17,
+   0.18,
+   0.19
+  ],
+  "curva": [
+   [
+    0.07,
+    6.96
+   ],
+   [
+    0.08,
+    6.94
+   ],
+   [
+    0.09,
+    6.998
+   ],
+   [
+    0.1,
+    7.135
+   ],
+   [
+    0.11,
+    7.366
+   ],
+   [
+    0.12,
+    7.754
+   ],
+   [
+    0.13,
+    7.99
+   ],
+   [
+    0.14,
+    8.326
+   ],
+   [
+    0.15,
+    8.75
+   ],
+   [
+    0.16,
+    9.251
+   ],
+   [
+    0.17,
+    9.815
+   ],
+   [
+    0.18,
+    10.434
+   ],
+   [
+    0.19,
+    11.098
+   ]
+  ],
+  "declive_melhor_m": 0.0798,
+  "declive_graus_melhor": 4.56
+ },
+ "deteccao": [
+  {
+   "vista": 0,
+   "pano_id": "pDfhU3h3jGusBQiAO47WVg",
+   "dist_parede_m": 13.72,
+   "base": 0,
+   "topo": 1,
+   "linha_base": 0,
+   "linha_topo": 0,
+   "nitidez": {
+    "topo": [
+     10.1
+    ]
+   },
+   "desvio_px": {
+    "topo": [
+     27.0
+    ]
+   },
+   "px_metro_alvo": 40.9
+  },
+  {
+   "vista": 1,
+   "pano_id": "KFiq3QBBMi7WslqPJnUzIg",
+   "dist_parede_m": 20.59,
+   "base": 1,
+   "topo": 1,
+   "linha_base": 2,
+   "linha_topo": 0,
+   "nitidez": {
+    "base": [
+     7.3
+    ],
+    "topo": [
+     24.6
+    ],
+    "linha_base": [
+     12.8,
+     29.6
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     20.5
+    ],
+    "topo": [
+     9.2
+    ]
+   },
+   "px_metro_alvo": 23.8
+  }
+ ],
+ "deteccao_topo": [
+  {
+   "vista": 0,
+   "pano_id": "pDfhU3h3jGusBQiAO47WVg",
+   "dist_parede_m": 13.72,
+   "base": 0,
+   "topo": 2,
+   "linha_base": 0,
+   "linha_topo": 0,
+   "nitidez": {
+    "topo": [
+     7.0,
+     7.5
+    ]
+   },
+   "desvio_px": {
+    "topo": [
+     26.0,
+     28.9
+    ]
+   },
+   "px_metro_alvo": 49.6
+  },
+  {
+   "vista": 1,
+   "pano_id": "KFiq3QBBMi7WslqPJnUzIg",
+   "dist_parede_m": 20.59,
+   "base": 2,
+   "topo": 2,
+   "linha_base": 2,
+   "linha_topo": 1,
+   "nitidez": {
+    "base": [
+     7.4,
+     24.0
+    ],
+    "topo": [
+     7.4,
+     25.3
+    ],
+    "linha_base": [
+     9.3,
+     16.4
+    ],
+    "linha_topo": [
+     8.3
+    ]
+   },
+   "desvio_px": {
+    "base": [
+     21.2,
+     4.2
+    ],
+    "topo": [
+     29.3,
+     3.0
+    ]
+   },
+   "px_metro_alvo": 23.7
+  }
+ ],
+ "calibracao": {
+  "camera_sobre_a_base_m": {
+   "pDfhU3h3jGusBQiAO47WVg": 2.182720987862979,
+   "KFiq3QBBMi7WslqPJnUzIg": 5.763131409701595
+  },
+  "alturas_camera_m": {
+   "pDfhU3h3jGusBQiAO47WVg": 2.7087209878629785,
+   "KFiq3QBBMi7WslqPJnUzIg": 7.442131409701592
+  },
+  "cota_base_m": 26.616,
+  "d_cota_base_m": 0.0,
+  "cota_base_incerteza_m": 0.4,
+  "altura_parede_m": 3.544,
+  "d_altura_parede_m": -0.0476,
+  "topo_declive_m": 0.0444,
+  "altura_canto_a_m": 3.3199,
+  "altura_canto_b_m": 3.7681,
+  "declive_m": 0.0798,
+  "d_declive_m": 0.0,
+  "declive_graus_medido": 4.56,
+  "residuo_rms_m": 0.3651,
+  "residuo_rms_sigma": 9.2726,
+  "n_observacoes": 9,
+  "n_cantos_topo": 5,
+  "n_linhas": 3,
+  "n_panogramas": 2,
+  "convergiu": true,
+  "cota_absoluta": "a foto de um plano não observa nível absoluto; a cota fica a do relevo modelado, com sigma de 0.40 m",
+  "camera_fora_do_plausivel": {
+   "KFiq3QBBMi7WslqPJnUzIg": 7.44
+  }
+ },
+ "calibracao_cantos_topo": {
+  "camera_sobre_a_base_m": {
+   "pDfhU3h3jGusBQiAO47WVg": 2.182720987862979,
+   "KFiq3QBBMi7WslqPJnUzIg": 5.763131409701595
+  },
+  "alturas_camera_m": {
+   "pDfhU3h3jGusBQiAO47WVg": 2.7087209878629785,
+   "KFiq3QBBMi7WslqPJnUzIg": 7.442131409701592
+  },
+  "cota_base_m": 26.616,
+  "d_cota_base_m": 0.0,
+  "cota_base_incerteza_m": 0.4,
+  "altura_parede_m": 3.544,
+  "d_altura_parede_m": -0.0476,
+  "topo_declive_m": 0.0444,
+  "altura_canto_a_m": 3.3199,
+  "altura_canto_b_m": 3.7681,
+  "declive_m": 0.0798,
+  "d_declive_m": 0.0,
+  "declive_graus_medido": 4.56,
+  "residuo_rms_m": 0.3651,
+  "residuo_rms_sigma": 9.2726,
+  "n_observacoes": 9,
+  "n_cantos_topo": 5,
+  "n_linhas": 3,
+  "n_panogramas": 2,
+  "convergiu": true,
+  "cota_absoluta": "a foto de um plano não observa nível absoluto; a cota fica a do relevo modelado, com sigma de 0.40 m",
+  "camera_fora_do_plausivel": {
+   "KFiq3QBBMi7WslqPJnUzIg": 7.44
+  }
+ },
+ "aviso_altura": null,
+ "ancoras": {
+  "base": 3,
+  "topo": 5,
+  "por_tipo": {
+   "base": 2,
+   "topo": 4,
+   "linha_base": 2,
+   "linha_topo": 1
+  }
+ },
+ "disparidade_fusao": {
+  "mediana": 9.2,
+  "p90": 48.6,
+  "celulas": 1440,
+  "vistas": 2,
+  "celulas_em_pares": 0,
+  "celulas_totais": 1440
+ },
+ "medicao": {
+  "base": {
+   "a": -0.02847234363711582,
+   "b": 0.48555478826440623,
+   "n": 1110,
+   "n_usados": 1110,
+   "espalhamento_m": 0.5535205600122474
+  },
+  "topo": {
+   "a": 0.04693539634661661,
+   "b": 3.315259855589949,
+   "n": 1107,
+   "n_usados": 1107,
+   "espalhamento_m": 0.6144724252161157
+  },
+  "colunas_base": 1110,
+  "colunas_topo": 1107,
+  "cobertura": 1.0,
+  "base_erro_medio_m": 0.3419,
+  "topo_inclinacao_m": 0.761,
+  "altura_medida_coluna_m": 3.1757,
+  "altura_desvio_m": 0.8229,
+  "colunas_pareadas": 996,
+  "erro_padrao_mediana_m": 0.0326,
+  "altura_medida_m": 3.2102,
+  "colunas_altura": 998,
+  "altura_no_a_m": 2.8297,
+  "altura_no_b_m": 3.5907,
+  "altura_max_m": 3.5523
+ },
+ "resolucao_px_por_metro": {
+  "mediana": 48.6,
+  "p10": 42.8,
+  "minimo": 41.6,
+  "cells_cobertas": 1152,
+  "cells": 1152,
+  "frag_coberta": 1.0
+ },
+ "retificacao": {
+  "nx": 1110,
+  "ny": 657,
+  "px_por_metro": 110.0,
+  "cobertura_final": 1.0,
+  "peso_medio": 0.7394,
+  "largura_px": 1110,
+  "altura_px": 396,
+  "cobertura_recorte": 1.0,
+  "v_base_no_canvas_m": 0.6,
+  "v_topo_no_canvas_m": 4.190686054031252
+ },
+ "aviso_relevo": {
+  "camera_sobre_o_relevo_modelado_m": {
+   "KFiq3QBBMi7WslqPJnUzIg": 7.44
+  },
+  "texto": "a altura de câmera que sobra do relevo modelado no pano é absurda; a geometria da fachada não depende dela (só de b = z_cam - z_base), mas a **cota absoluta** escrita no GLB depende do relevo, que está errado aí"
+ },
+ "nivel": "C",
+ "aprovado": false,
+ "motivos": [
+  "o plano não encaixa nas âncoras: resíduo 0.37 m > 0.15 m (9.3 sigma do detector de 2 cm)",
+  "as duas linhas não delimitam a mesma parede: o vão oscila 0.82 m coluna a coluna",
+  "base detectada a +0.34 m da calibrada (folga 0.30 m a 49 px/m)",
+  "as duas medições da altura divergem: contorno 3.21 m vs cantos 3.54 m"
+ ],
+ "ressalvas": [
+  "relevo modelado errado no pé da parede (ver aviso_relevo): a cota absoluta escrita no GLB não é confiável, a altura relativa é"
+ ],
+ "parede_final": {
+  "cota_base_m": 26.616,
+  "cota_topo_m": 29.826,
+  "altura_m": 3.21,
+  "altura_no_a_m": 2.8297,
+  "altura_no_b_m": 3.5907,
+  "incerteza_altura_m": 0.0326,
+  "rugosidade_topo_m": 0.8229,
+  "declive_m": 0.0798,
+  "altura_por_cantos_m": 3.544,
+  "largura_m": 10.144,
+  "banda_textura_m": 3.591,
+  "nivel": "C",
+  "arquivo_textura": "fachada.png"
+ }
+}

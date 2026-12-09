@@ -1,0 +1,28 @@
+{
+  "model": "HOTOSM DINOv3-S Buildings ONNX",
+  "source": "Geoportal Itabira Ortofoto 2020 urban + Esri World Imagery 2023 no-data gaps",
+  "bbox_wgs84": {
+    "west": -43.20047470905934,
+    "south": -19.6007306021307,
+    "east": -43.18712529094066,
+    "north": -19.5880693978693
+  },
+  "input_pixels": [
+    5120,
+    5120
+  ],
+  "input_resolution_ground_m_per_pixel_approx": 0.2734375,
+  "threshold": 0.4371,
+  "window_px": 256,
+  "stride_px": 256,
+  "windows": 400,
+  "connected_components": 1373,
+  "components_area_ge_9_px": 1198,
+  "inference_seconds": 321.2,
+  "files": [
+    "pedreira_telhas_dino2020_vermelho.png",
+    "comparacao_telhas_dino2020_overture.png"
+  ],
+  "note": "Prediction remains an auxiliary roof mask; Overture footprints are retained where the model misses or merges adjacent roofs.",
+  "probability_intermediate_saved": false
+}

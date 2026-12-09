@@ -1,0 +1,178 @@
+{
+  "data_reconstrucao": "2026-10-28",
+  "modelo": "saida/bairro.glb",
+  "tamanho_bytes": 84028000,
+  "bbox_wgs84": {
+    "west": -43.20047470905934,
+    "south": -19.6007306021307,
+    "east": -43.18712529094066,
+    "north": -19.5880693978693
+  },
+  "imagem_aerea_modelo": "saida/satelite.png",
+  "raster_modelo_px": [
+    5120,
+    5120
+  ],
+  "resolucao_raster_final_aprox_m_pixel": 0.2734375,
+  "nota_resolucao": "amostragem/resolucao do raster de trabalho; GSD nativo da ortofoto municipal nao foi publicado no servico consultado",
+  "estatisticas": {
+    "edificacoes_reais": 1521,
+    "arvores_satelite": 550,
+    "postes_cemig": 374,
+    "campo_futebol": true,
+    "telhados_laje_plana": 1353,
+    "telhados_telha_inclinada": 168,
+    "caixas_dagua_modeladas_em_3d": 79,
+    "areas_esportivas_niveladas": 6
+  },
+  "dados_base": {
+    "pegadas_edificacoes": "saida/overture_buildings.geojson",
+    "ruas": "saida/osm_cache.json",
+    "elevacao": "Curvas de n?vel do Geoportal amostradas e interpoladas localmente; SRTM30m do OpenTopoData como preenchimento",
+    "streetview_manifest": "saida/streetview_house_materials.json",
+    "indice_imagens_coordenadas": "saida/referencias_satelite/streetview_imagens_coordenadas.json",
+    "deteccao_telhas": "saida/referencias_satelite/modelos/hotosm_execucao_ortofoto2020.json"
+  },
+  "arquivos_referencia": [
+    "saida/satelite.png",
+    "saida/referencias_satelite/pedreira_telhas_dino2020_vermelho.png",
+    "saida/referencias_satelite/comparacao_telhas_dino2020_overture.png",
+    "saida/referencias_satelite/ortofoto_itabira_2020_mosaico.json",
+    "saida/referencias_satelite/imagens_usadas.json",
+    "saida/referencias_satelite/impressoes_geoportal/geoportal_ortofoto2020_area_impressao_z21.png",
+    "saida/referencias_satelite/impressoes_geoportal/geoportal_printouts_georeferenciados_z21.json",
+    "saida/referencias_satelite/impressoes_geoportal/geoportal_impressao1_pagina.png",
+    "saida/referencias_satelite/impressoes_geoportal/geoportal_impressao2_pagina.png",
+    "saida/referencias_satelite/area_pedreira_ruas_classificadas.png",
+    "saida/referencias_satelite/area_pedreira_mapa_editavel.png",
+    "saida/referencias_satelite/ruas_area_marcacao.geojson",
+    "criar_mapa_relevo_editavel.py",
+    "saida/referencias_satelite/geoportal_leg_rel_curva_nivel_curva_nivel_pedreira.geojson",
+    "saida/fonte_relevo_terreno.json",
+    "saida/mapa_aereo_identificacao_ruas_casas_relevo.png",
+    "saida/perfis_viarios_auditoria.json"
+  ],
+  "sha256_glb": "6433556911e73033aca072189182408ccd79004fb6cb76f293988dd1f538a3f7",
+  "camada_de_detalhe_local": {
+    "malha": "orto_municipal_z21_detalhe",
+    "imagem": "saida/referencias_satelite/impressoes_geoportal/geoportal_ortofoto2020_area_impressao_z21.png",
+    "coordenadas": "saida/referencias_satelite/impressoes_geoportal/geoportal_printouts_georeferenciados_z21.json",
+    "tiles_z21": 169,
+    "raster_px": [
+      3328,
+      3328
+    ],
+    "faixa": "a vista do PDF em escala 1:1185; PDF 1:564 est? contido dentro da mesma regi?o"
+  },
+  "correcoes_geometricas": {
+    "edificacoes_recortadas_para_nao_invadir_asfalto": 170,
+    "area_de_pegadas_retirada_do_asfalto_m2": 985.32,
+    "edificacoes_apos_recorte": 1520,
+    "regra": "Recorte da pegada e beiral na faixa de asfalto mais folga de 0,30 m; cal?adas mantidas.",
+    "fundacoes": "Paredes de conten??o em concreto divididas em segmentos de at? 1,25 m, acompanhando a inclina??o dos lotes.",
+    "casas": "Base das paredes elevada at? 0,12 m abaixo do ponto mais alto amostrado no lote para evitar paredes enterradas.",
+    "escadas_automaticas": "Removidas; sem levantamento da soleira e do passeio, n?o eram posicion?veis com seguran?a e algumas avan?avam at? a pista.",
+    "cruzamentos": "Faces de cal?adas e sarjetas s?o removidas quando seus centros caem sobre o asfalto de uma via que cruza, eliminando a continua??o do meio-fio por dentro da pista.",
+    "terreno_asfalto": "Malhas de rua amostradas sobre a mesma triangula??o do terreno; c?lulas TIN atravessadas pelo asfalto t?m os v?rtices rebaixados at? 0,06 m abaixo da cota m?nima amostrada do pavimento, evitando relevo acima da pista.",
+    "detalhes_fachada": "Caixilhos, vidros e soleiras foram reposicionados para penetrar ou encostar na parede, removendo frestas vis?veis de elementos flutuantes.",
+    "superficies_planas": "Seis pol?gonos municipais de campo/quadra nivelados sobre o terreno derivado das curvas; varia??o removida na quadra do bairro: 0,833 m; transi??o de 7 m; corte de asfalto priorit?rio.",
+    "transicao_areas_planas": "Transi??o de terreno em faixa de 7 m ao redor de cada ?rea; o corte de asfalto continua priorit?rio.",
+    "vertices_tin_rebaixados_sob_asfalto": 12148,
+    "transicao_relevo_ruas": "Curva smoothstep quintica em faixa de 50 m entre trechos planos marcados e o terreno derivado das curvas; faixas verdes preservam inclina??o.",
+    "terreno": "Malha 400x400 gerada com curvas de n?vel municipais onde h? suporte; interpola??o local por dist?ncia inversa ponderada evita picos de triangula??o entre linhas; SRTM30m preenche ?reas sem curvas; escala vertical 1,0; tr?s outliers altim?tricos rejeitados.",
+    "perfis_viarios": "Perfis dos 107 segmentos suavizados; BR MG-462 limitada a 2% e residenciais/n?o classificadas a 8%. Marca??es manuais temporariamente desativadas; ?reas oficiais de quadras/campos continuam niveladas."
+  },
+  "texturas_e_coberturas": {
+    "telhados": "Forma do telhado classificada pela cor de pixels dentro da pegada na ortofoto: laje plana para superficies de concreto e geometria inclinada onde ha indicio de telha ceramica; ortofoto aplicada as malhas.",
+    "fachadas": "Geometria volumetrica com acabamentos de reboco, bloco aparente e tijolo classificados pelas fotos Street View; a camera registrada orienta a face da fachada, com portas, janelas, portoes e degraus modelados em relevo. As fotos nao sao usadas como paineis.",
+    "caixas_dagua_3d": 79
+  },
+  "grade_terreno_vertices_por_eixo": 400,
+  "casa_referencia_detalhada": {
+    "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
+    "centro_wgs84": {
+      "lat": -19.592649670107154,
+      "lon": -43.19573920425605
+    },
+    "dimensoes_modeladas_m": [
+      9.75,
+      6.63
+    ],
+    "area_pegada_apos_recuo_m2": 110.52,
+    "origem_posicionamento": "limite vermelho desenhado pelo usu?rio em area_pedreira_marcada_usuario_2026-10-27.png",
+    "override_geometria": "saida/ajustes_manuais_edificacoes.geojson",
+    "conferencia_visual": "saida/referencias_satelite/validacao_casa_local_2026-10-27.png",
+    "nota": "A geometria foi alinhada à borda frontal e recortada para não invadir a faixa de asfalto. Dimensões aproximadas pela imagem aérea e Street View, sem levantamento cadastral.",
+    "orientacao_fachada_exterior_graus_azimute": 340.6,
+    "orientacao_metodo": "Borda da pegada final mais próxima do panorama FBQRZM962dJDulUsIC3pPg, com o portão social e o portão bege preservados.",
+    "vistas_street_view": [
+      "X45NYXK4HKMxhsR8QpeB2w",
+      "dSGQyJrg-70LLrDJjC-dQA",
+      "FBQRZM962dJDulUsIC3pPg"
+    ],
+    "centro_origem": "centróide da pegada final, recortada da faixa de asfalto e aplicada ao GLB",
+    "vistas_api": "saida/referencias_satelite/casa_referencia_travessa_pardal/google_api/vistas_api.json"
+  },
+  "relevo_marcado_pelo_usuario": {
+    "imagem": "saida/referencias_satelite/area_pedreira_marcada_usuario_2026-10-27.png",
+    "linhas_georreferenciadas": "saida/referencias_satelite/marcacao_usuario_relevo.geojson",
+    "resultado": "saida/relevo_ajustes_usuario.json",
+    "trechos_azuis_nivelados": 20,
+    "trechos_verdes_preservados": 21,
+    "transicao_lateral_m": 50.0,
+    "nota": "Azul indica somente os trechos planos marcados e verde os trechos inclinados. As cotas azuis entram e saem com smoothstep quintico em faixa de 50 m; os corredores verdes mantêm a inclinacao original e recebem apenas a transicao vertical gradual nas bordas.",
+    "imagem_mapa_classificado": "saida/referencias_satelite/area_pedreira_ruas_classificadas.png",
+    "modelo_editavel_png": "saida/referencias_satelite/area_pedreira_mapa_editavel.png",
+    "camada_vetorial_editavel": "saida/referencias_satelite/ruas_area_marcacao.geojson",
+    "corredores_planos_agrupados_no_modelo": 14,
+    "transicao_m": 50.0
+  },
+  "street_view_orientacao_casa": {
+    "fachada_principal_azimute_exterior_aproximado_graus": 340.6,
+    "base": [
+      "X45NYXK4HKMxhsR8QpeB2w",
+      "dSGQyJrg-70LLrDJjC-dQA",
+      "FBQRZM962dJDulUsIC3pPg"
+    ],
+    "interpreta??o": "A vista proxima FBQRZM962dJDulUsIC3pPg mostra a garagem bege e a parede azul; a camera a noroeste indica a fachada voltada aproximadamente para noroeste. A vista com a inscricao NAO JOGUE LIXO mostra o muro do lado oposto do imovel.",
+    "metodo": "Normal à borda frontal da pegada final mais próxima do panorama da Travessa Pardal."
+  },
+  "street_view_api_google": {
+    "metadados": "saida/referencias_satelite/casa_referencia_travessa_pardal/google_api/vistas_api.json",
+    "panoramas_consultados": 3,
+    "status": "OK nos tres panoramas",
+    "data_captura": "2025-08",
+    "imagens": [
+      "saida/referencias_satelite/casa_referencia_travessa_pardal/google_api/google_streetview_1_X45NYXK4HKMxhsR8QpeB2w.jpg",
+      "saida/referencias_satelite/casa_referencia_travessa_pardal/google_api/google_streetview_2_dSGQyJrg-70LLrDJjC-dQA.jpg",
+      "saida/referencias_satelite/casa_referencia_travessa_pardal/google_api/google_streetview_3_FBQRZM962dJDulUsIC3pPg.jpg"
+    ]
+  },
+  "relevo_geoportal": {
+    "curvas": "saida/referencias_satelite/geoportal_leg_rel_curva_nivel_curva_nivel_pedreira.geojson",
+    "preenchimento": "saida/elevacao.json",
+    "metodo": "Curvas amostradas a cada 4 m; interpola??o local por dist?ncia inversa ponderada dos 12 pontos pr?ximos. Peso completo at? 55 m das curvas e transi??o de 35 m ao SRTM. Tr?s fei??es isoladas com discrep?ncia vertical superior a 60 m frente ao SRTM foram rejeitadas.",
+    "pontos_curvas_usados": 91282,
+    "outliers_rejeitados": 3,
+    "deslocamento_vertical_de_alinhamento_m": -718.66,
+    "escala_vertical": 1.0,
+    "quadra_bairro_variacao_antes_do_nivelamento_m": 0.833,
+    "datum_vertical_confirmado": false,
+    "auditoria": "saida/fonte_relevo_terreno.json"
+  },
+  "perfis_viarios": {
+    "auditoria": "saida/perfis_viarios_auditoria.json",
+    "segmentos": 107,
+    "metodo": "Suaviza??o longitudinal baseada na classe vi?ria e limita??o de inclina??o ap?s interpolar as curvas Geoportal.",
+    "limites_inclinacao_pct": {
+      "BR_MG462_primary": 2.0,
+      "residencial_e_nao_classificada": 8.0,
+      "secundaria": 6.0,
+      "terciaria": 7.0
+    },
+    "BR_desnivel_modelado_m": 19.36,
+    "BR_desnivel_original_amostrado_m": 59.18,
+    "marcacoes_manuais_ativas": false,
+    "quadras_campos_geoportal_mantidos_planos": 6
+  }
+}

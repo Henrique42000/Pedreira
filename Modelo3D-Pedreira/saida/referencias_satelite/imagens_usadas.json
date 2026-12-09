@@ -1,0 +1,86 @@
+{
+  "imagem": "saida/satelite.png",
+  "aplicacao": "Textura georreferenciada usada na malha do terreno no bairro.glb; raster composto municipal 2020 + Esri 2023.",
+  "imagem_modelo": "saida/satelite.png",
+  "fontes": [
+    {
+      "ano": 2020,
+      "fonte": "Geoportal da Prefeitura de Itabira, WMTS Itabira:mosaico_urbano",
+      "arquivo": "pedreira_ortofoto_municipal_2020.png",
+      "arquivo_composto": "saida/satelite.png",
+      "resolucao_raster_m_por_pixel_aprox": 0.2734375,
+      "tiles_com_dados": 1517,
+      "tiles_total": 1600
+    },
+    {
+      "ano": 2023,
+      "fonte": "Esri World Imagery",
+      "arquivo": "pedreira_satelite_nivel18.png",
+      "data_imagem": "2023-11-12",
+      "resolucao_tiles_no_terreno_m_por_pixel_aprox": 0.56,
+      "uso": "preenchimento transparente onde a ortofoto municipal nao tem dados"
+    },
+    {
+      "ano": 2020,
+      "fonte": "Geoportal da Prefeitura de Itabira WMTS Itabira:mosaico_urbano, z21, trecho registrado com os PDFs",
+      "arquivo": "saida/referencias_satelite/impressoes_geoportal/geoportal_ortofoto2020_area_impressao_z21.png",
+      "tiles_com_dados": 169,
+      "bbox_wgs84_estimado": {
+        "west": -43.19815437746846,
+        "south": -19.596465018413394,
+        "east": -43.196138224257616,
+        "north": -19.59440944630098
+      },
+      "resolucao_tile_webmercator_m_por_pixel": 0.07464553543474244,
+      "uso": "camada de detalhe local na superf?cie do GLB, alinhada ao terreno e sob as vias/casas 3D",
+      "arquivo_composto": "saida/satelite.png"
+    }
+  ],
+  "bbox_wgs84": {
+    "west": -43.20047470905934,
+    "south": -19.6007306021307,
+    "east": -43.18712529094066,
+    "north": -19.5880693978693
+  },
+  "raster_pixels": [
+    5120,
+    5120
+  ],
+  "casas": "saida/overture_buildings.geojson; 1.524 pegadas Microsoft ML Buildings version 2026-08-11",
+  "ruas": "saida/osm_cache.json; OpenStreetMap",
+  "street_view": {
+    "inventario": "saida/sv_map.json",
+    "fotos": 239,
+    "indice_coordenadas": "saida/referencias_satelite/streetview_imagens_coordenadas.json",
+    "uso": "239 fotos usadas como referencia de acabamento e direcao da fachada; informam classes de reboco, bloco e tijolo e a orientacao das fachadas 3D. Portas, janelas, portoes e degraus sao geometria modelada; fotografias nao sao coladas no modelo.",
+    "materiais_fachadas": "saida/streetview_house_materials.json"
+  },
+  "deteccao_de_telhados": {
+    "modelo": "HOTOSM DINOv3-S Buildings ONNX",
+    "imagem_entrada": "saida/satelite.png",
+    "bbox_wgs84": {
+      "west": -43.20047470905934,
+      "south": -19.6007306021307,
+      "east": -43.18712529094066,
+      "north": -19.5880693978693
+    },
+    "arquivo_mascara": "saida/referencias_satelite/pedreira_telhas_dino2020_vermelho.png",
+    "comparacao_com_pegadas": "saida/referencias_satelite/comparacao_telhas_dino2020_overture.png",
+    "manifesto_execucao": "saida/referencias_satelite/modelos/hotosm_execucao_ortofoto2020.json",
+    "papel": "auditoria visual auxiliar; inventario continua com as pegadas Microsoft ML Buildings/Overture",
+    "nota_cache": "Matrizes probabil?sticas intermedi?rias n?o s?o arquivadas; m?scara, compara??o, GeoJSON e manifesto permanecem."
+  },
+  "mapas_impressos_usuario": {
+    "paginas_extraidas": [
+      "saida/referencias_satelite/impressoes_geoportal/geoportal_impressao1_pagina.png",
+      "saida/referencias_satelite/impressoes_geoportal/geoportal_impressao2_pagina.png"
+    ],
+    "coordenadas_e_tiles": "saida/referencias_satelite/impressoes_geoportal/geoportal_printouts_georeferenciados_z21.json",
+    "nota": "impress?es do Geoportal sem georreferenciamento embutido; posi??es estimadas pela correspond?ncia visual de fei??es com o mosaico do projeto",
+    "originais_pdf": "documentacao/referencias/impressoes_geoportal/"
+  },
+  "classificacao_coberturas": {
+    "arquivo": "saida/roof_types.json",
+    "metodo": "pixels vermelhos/terracota dentro da pegada indicam telha inclinada; demais coberturas modeladas como laje plana; marcas azuis da imagem aerea podem gerar caixa-dagua cilindrica 3D."
+  }
+}

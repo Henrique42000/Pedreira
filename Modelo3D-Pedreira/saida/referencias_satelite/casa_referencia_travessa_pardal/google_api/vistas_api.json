@@ -1,0 +1,53 @@
+[
+  {
+    "requested_pano_id": "X45NYXK4HKMxhsR8QpeB2w",
+    "status": "OK",
+    "pano_id": "X45NYXK4HKMxhsR8QpeB2w",
+    "date": "2025-08",
+    "location": {
+      "lat": -19.59259066923194,
+      "lng": -43.19589280315203
+    },
+    "image_status": "baixada",
+    "file": "google_streetview_1_X45NYXK4HKMxhsR8QpeB2w.jpg",
+    "bytes": 61183,
+    "heading": 114.31,
+    "pitch": 4,
+    "fov": 90,
+    "size": "640x480"
+  },
+  {
+    "requested_pano_id": "dSGQyJrg-70LLrDJjC-dQA",
+    "status": "OK",
+    "pano_id": "dSGQyJrg-70LLrDJjC-dQA",
+    "date": "2025-08",
+    "location": {
+      "lat": -19.59268941003988,
+      "lng": -43.19585084320961
+    },
+    "image_status": "baixada",
+    "file": "google_streetview_2_dSGQyJrg-70LLrDJjC-dQA.jpg",
+    "bytes": 71792,
+    "heading": 74.15,
+    "pitch": 4,
+    "fov": 90,
+    "size": "640x480"
+  },
+  {
+    "requested_pano_id": "FBQRZM962dJDulUsIC3pPg",
+    "status": "OK",
+    "pano_id": "FBQRZM962dJDulUsIC3pPg",
+    "date": "2025-08",
+    "location": {
+      "lat": -19.59259759946505,
+      "lng": -43.19577246371641
+    },
+    "image_status": "baixada",
+    "file": "google_streetview_3_FBQRZM962dJDulUsIC3pPg.jpg",
+    "bytes": 59848,
+    "heading": 106.31,
+    "pitch": 4,
+    "fov": 90,
+    "size": "640x480"
+  }
+]

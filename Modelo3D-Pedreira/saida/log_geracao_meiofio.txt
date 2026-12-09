@@ -1,0 +1,66 @@
+[+] Elevação topográfica real carregada do cache local.
+[+] Curvas Geoportal: 91,282 pontos; cotas alinhadas ao SRTM por -718.66 m.
+[+] Dados vetoriais do OpenStreetMap (ruas e campos) carregados do cache local.
+[+] 107 elementos vetoriais carregados.
+[+] Ortofoto de satélite real carregada do cache local (2048x2048).
+[*] Calculando escavação e corte/aterro das vias reais de Pedreira...
+[+] Cruzamentos: 173; ajustes locais 146; maior correcao 0.57 m.
+[+] Superfícies esportivas niveladas: 6 (campo/quadras municipais 1:1000).
+[+] Corte viário reaplicado após nivelar campos/quadras: 9226 vértices do terreno.
+[+] Terreno mapeado com ortofoto de satélite real de alta fidelidade.
+[*] Modelando ruas reais de Pedreira (asfalto, meio-fio e calçadas)...
+[+] Terreno rebaixado sob o asfalto: 13979 vértices TIN ajustados.
+[+] Campo de Futebol da Pedreira localizado em (21.7, 631.1)
+[+] Quadra oficial do Geoportal modelada: QUADRA DE ESPORTES DO BAIRRO PEDREIRA
+[+] Pegadas manuais do usu?rio carregadas: 1
+[*] Processando saida\overture_buildings_modelados.geojson para modelagem de casas reais...
+[+] Casa de referência af70e86f-f306-46cd-a3ae-afa83517e829 modelada em 3D detalhado: 9.7 x 6.8 m, 2 pavimentos.
+[+] 1518 casas reais modeladas, incluindo a residência de referência.
+[*] Detectando vegetação real a partir da ortofoto de satélite (ExG > 30)...
+[+] 550 árvores posicionadas estritamente em áreas verdes reais do satélite.
+[*] Instalando postes de energia CEMIG em alinhamento real na calçada...
+[+] 374 postes de iluminação (com luminária) instalados.
+[*] Instalando iluminação viária da BR (postes de 8m)...
+[+] 26 postes de iluminação da BR instalados.
+[*] Integrando malhas com materiais PBR...
+[+] Junções viárias: 2114 triângulos de calçadas, 4445 de meio-fio e 2253 de sarjetas recortados nas bocas dos cruzamentos.
+  ✓ vias_asfalto          :   51560 triângulos
+  ✓ vias_calcadas         :   44770 triângulos
+  ✓ vias_meio_fio         :   89323 triângulos
+  ✓ vias_sarjetas         :   44631 triângulos
+  ✓ sinalizacao_faixas    :   25540 triângulos
+  ✓ sinalizacao_bordo     :    4676 triângulos
+  ✓ campo_futebol         :       4 triângulos
+  ✓ campo_linhas          :     288 triângulos
+  ✓ campo_traves          :     144 triângulos
+  ✓ quadras_esportivas    :       2 triângulos
+  ✓ quadras_contornos     :     832 triângulos
+  ✓ predios_paredes       :   22280 triângulos
+  ✓ predios_fundacoes     :   68950 triângulos
+  ✓ predios_telhados      :    1105 triângulos
+  ✓ predios_lajes         :   19592 triângulos
+  ✓ predios_caixas_dagua  :    4864 triângulos
+  ✓ casa_referencia_paredes:     212 triângulos
+  ✓ casa_referencia_azul  :     108 triângulos
+  ✓ casa_referencia_concreto:     584 triângulos
+  ✓ casa_referencia_pilares:     120 triângulos
+  ✓ casa_referencia_portoes:      12 triângulos
+  ✓ casa_referencia_portao_pedestre:      12 triângulos
+  ✓ casa_referencia_vidros:      36 triângulos
+  ✓ casa_referencia_esquadrias:      24 triângulos
+  ✓ casa_referencia_cobertura:      28 triângulos
+  ✓ casa_referencia_muro  :     120 triângulos
+  ✓ casa_referencia_letras_muro:      12 triângulos
+  ✓ arvores_troncos       :   13200 triângulos
+  ✓ arvores_copas         :   44000 triângulos
+  ✓ postes_iluminacao     :   22400 triângulos
+[*] Coberturas pela ortofoto: planas=1346 | telha inclinada=172 | caixas d'agua 3D=76
+
+[*] Exportando modelo binário GLTF 2.0 (.glb)...
+Ortofoto municipal z21 georreferenciada e aplicada ao trecho dos PDFs.
+Asfalto texturizado em todas as ruas | casas com fachada 3D detalhada: 1197 | grupos de detalhes: 9
+Materiais embutidos e modelo salvo: C:\Users\Henrique\Documents\Pedreira\Modelo3D-Pedreira\saida\bairro.glb
+
+[+] Modelo 3D da Pedreira (Itabira/MG) Gerado com Fidelidade Real!
+    - Arquivo GLB: ./saida\bairro.glb (84040 KB)
+    - Desnível topográfico real: 168 m

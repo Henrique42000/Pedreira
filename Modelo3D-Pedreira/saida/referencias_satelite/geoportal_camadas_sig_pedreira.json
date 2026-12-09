@@ -1,0 +1,69 @@
+{
+  "fonte": "Geoportal da Prefeitura Municipal de Itabira",
+  "pagina_inicial": "https://geoportal.itabira.mg.gov.br/",
+  "pagina_camadas_sig": "https://geoportal.itabira.mg.gov.br/downloads/camadas-em-sig-do-mapa",
+  "servico": "GeoServer WFS p?blico, GetFeature, GeoJSON",
+  "base_servico": "https://sit.itabira.mg.gov.br/geoserver/ows",
+  "data_consulta": "2026-10-27",
+  "bbox_consulta_wgs84": [
+    -43.2006,
+    -19.6008,
+    -43.187,
+    -19.588
+  ],
+  "crs_saida": "EPSG:31983 (SIRGAS 2000 / UTM zone 23S)",
+  "nota": "Recortes por bbox da ?rea do modelo. Respostas WFS foram armazenadas como GeoJSON para an?lise. Datas de produ??o/atualiza??o e licen?a de reutiliza??o das camadas n?o foram identificadas nos metadados WMS consultados; confirmar no PDF de metadados/Prefeitura antes de redistribuir o GLB derivado.",
+  "camadas": [
+    {
+      "tema": "edificacoes_1_1000",
+      "arquivo": "saida/referencias_satelite/geoportal_edgv_1000_edificacao_poligono_pedreira.geojson",
+      "feature_count": 2949,
+      "bytes": 1741235,
+      "detalhe": "ED_EDIFICACAO=2828; ED_CONSTRUCAO_FUNDACAO_RUINA=121"
+    },
+    {
+      "tema": "arruamento_1_1000",
+      "arquivo": "saida/referencias_satelite/geoportal_edgv_1000_trecho_arruamento_linha_pedreira.geojson",
+      "feature_count": 140,
+      "bytes": 169958,
+      "detalhe": null
+    },
+    {
+      "tema": "sistema_viario_1_1000",
+      "arquivo": "saida/referencias_satelite/geoportal_edgv_1000_sistema_viario_poligono_pedreira.geojson",
+      "feature_count": 256,
+      "bytes": 251648,
+      "detalhe": "ST_SISTEMA_VIARIO=163; GE_CRUZAMENTO=93"
+    },
+    {
+      "tema": "curvas_nivel_legado",
+      "arquivo": "saida/referencias_satelite/geoportal_leg_rel_curva_nivel_curva_nivel_pedreira.geojson",
+      "feature_count": 3516,
+      "bytes": 4101526,
+      "detalhe": "cvr_cota: 718?937 m; grupo Base Cartogr?fica - Legado"
+    },
+    {
+      "tema": "campos_e_quadras_1_1000",
+      "arquivo": "saida/referencias_satelite/geoportal_edgv_1000_campo_quadra_poligono_pedreira.geojson",
+      "feature_count": 6,
+      "bytes": 3162,
+      "detalhe": "1 campo de futebol municipal e 5 quadras esportivas; baixados em EPSG:31983 para preservar precis?o m?trica"
+    }
+  ],
+  "comparacao_edificacoes": {
+    "metodo": "Para cada uma das 1.524 pegadas Overture, calculado o maior IoU com uma fei??o ED_EDIFICACAO municipal ap?s projetar as coordenadas para EPSG:31983.",
+    "municipal_edificacoes": 2828,
+    "overture_pegadas_avaliadas": 1524,
+    "melhor_iou_maior_igual_0_50": 697,
+    "melhor_iou_maior_igual_0_25": 1214,
+    "melhor_iou_menor_0_10": 171,
+    "cautela": "A rela??o n?o ? necessariamente 1:1: a camada municipal pode dividir uma constru??o em partes/benfeitorias e as duas fontes podem ter datas ou regras de desenho distintas. IoU ? triagem de diferen?as, n?o certifica??o de acur?cia."
+  },
+  "catalogo_relevo": "Na busca do cat?logo vis?vel por termos LiDAR, MDE, MDT, modelo digital, ponto cotado, altimetria e curva, foi localizada a camada Curvas de N?vel legada; n?o foi identificada camada explicitamente chamada LiDAR/MDT/MDE. Isso n?o prova que dados n?o publicados ou fora do cat?logo n?o existam.",
+  "areas_planas": {
+    "arquivo": "saida/areas_planas_niveladas.json",
+    "areas_niveladas": 6,
+    "maximo_relevo_removido_m": 16.255,
+    "metodo": "plat? no terreno com transi??o perif?rica de 7 m; asfalto tem prioridade nas sobreposi??es"
+  }
+}

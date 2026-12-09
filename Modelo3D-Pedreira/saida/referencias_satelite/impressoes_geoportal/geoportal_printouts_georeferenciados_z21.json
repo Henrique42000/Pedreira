@@ -1,0 +1,168 @@
+{
+  "source": "Geoportal Prefeitura de Itabira WMTS Itabira:mosaico_urbano, orthophoto layer labeled 2020",
+  "service": "https://sit.itabira.mg.gov.br/geoserver/gwc/service/wmts",
+  "imagery_year": 2020,
+  "zoom": 21,
+  "tile_matrix": "EPSG:900913",
+  "tile_count_requested": 169,
+  "tile_count_data": 169,
+  "tile_status_counts": {
+    "saved": 169
+  },
+  "tile_range": {
+    "x_min": 796928,
+    "x_max": 796940,
+    "y_min": 1165014,
+    "y_max": 1165026
+  },
+  "tile_files_folder": "saida/referencias_satelite/impressoes_geoportal/geoportal_ortofoto2020_z21_tiles",
+  "patch_image": "saida/referencias_satelite/impressoes_geoportal/geoportal_ortofoto2020_area_impressao_z21.png",
+  "patch_raster_pixels": [
+    3328,
+    3328
+  ],
+  "patch_bounds_wgs84_estimated": {
+    "west": -43.19815437746846,
+    "south": -19.596465018413394,
+    "east": -43.196138224257616,
+    "north": -19.59440944630098
+  },
+  "tile_mosaic_bounds_web_mercator_m": {
+    "west": -4808806.323477009,
+    "east": -4808557.903135082,
+    "north": -2225043.6748673394,
+    "south": -2225292.0952092633
+  },
+  "web_mercator_pixel_size_m": 0.07464553543474244,
+  "printout_registration": [
+    {
+      "pdf": "documentacao/referencias/impressoes_geoportal/Imagem para Impressão.pdf",
+      "pdf_sha256": "836f4a833d3930b2e2ccabb1cce38a91be5df16f0d7036b5352f19c53936add7",
+      "print_date": "2026-10-26",
+      "embedded_raster_pixels": [
+        714,
+        1010
+      ],
+      "map_crop_pixels_xyxy": [
+        90,
+        165,
+        690,
+        810
+      ],
+      "page_scale_label": "1:564",
+      "crs_label": "WGS84 PseudoMercator (as printed)",
+      "model": "similarity fit from ORB feature matches and RANSAC; registration estimated against the project orthophoto composite",
+      "feature_matches": 33,
+      "ransac_inliers": 10,
+      "median_inlier_residual_in_half_raster_pixels": 0.4846265118512154,
+      "source_to_model_transform": {
+        "scale": 0.28208589151955743,
+        "rotation_rad": 0.0006070599338078227,
+        "translation_half_raster_xy": [
+          525.7508679599432,
+          1338.7601655968156
+        ],
+        "translation_full_raster_xy": [
+          1051.5017359198864,
+          2677.520331193631
+        ]
+      },
+      "crop_corner_model_raster_pixels_xy": [
+        [
+          1051.5017359198864,
+          2677.520331193631
+        ],
+        [
+          1390.004743370483,
+          2677.7258228321707
+        ],
+        [
+          1389.7838398590534,
+          3041.616555841562
+        ],
+        [
+          1051.2808324084565,
+          3041.4110642030228
+        ]
+      ],
+      "reference_image": "saida/satelite.png"
+    },
+    {
+      "pdf": "documentacao/referencias/impressoes_geoportal/Imagem para Impressão2.pdf",
+      "pdf_sha256": "796f3d893c3aa485404f395a1c88fc4dd9caa1da1615abde8347b41e3052d909",
+      "print_date": "2026-10-26",
+      "embedded_raster_pixels": [
+        714,
+        1010
+      ],
+      "map_crop_pixels_xyxy": [
+        90,
+        165,
+        690,
+        810
+      ],
+      "page_scale_label": "1:1185",
+      "crs_label": "WGS84 PseudoMercator (as printed)",
+      "model": "similarity fit from ORB feature matches and RANSAC; registration estimated against the project orthophoto composite",
+      "feature_matches": 118,
+      "ransac_inliers": 94,
+      "median_inlier_residual_in_half_raster_pixels": 0.6867720009331276,
+      "source_to_model_transform": {
+        "scale": 0.5965369590616267,
+        "rotation_rad": -0.00019023916454889624,
+        "translation_half_raster_xy": [
+          459.28669036113735,
+          1297.3714385192957
+        ],
+        "translation_full_raster_xy": [
+          918.5733807222747,
+          2594.7428770385914
+        ]
+      },
+      "crop_corner_model_raster_pixels_xy": [
+        [
+          918.5733807222747,
+          2594.7428770385914
+        ],
+        [
+          1634.4177186426869,
+          2594.6066954081557
+        ],
+        [
+          1634.5641138954056,
+          3364.1393586725985
+        ],
+        [
+          918.7197759749932,
+          3364.2755403030346
+        ]
+      ],
+      "reference_image": "saida/satelite.png"
+    }
+  ],
+  "pdf2_crop_bbox_wgs84_estimated": {
+    "west": -43.19807970512732,
+    "south": -19.596388886112933,
+    "east": -43.19621289659876,
+    "north": -19.59448557860144
+  },
+  "pdf2_corner_coordinates_wgs84": [
+    {
+      "longitude": -43.19807970512732,
+      "latitude": -19.59448591536383
+    },
+    {
+      "longitude": -43.196213278296305,
+      "latitude": -19.59448557860144
+    },
+    {
+      "longitude": -43.19621289659876,
+      "latitude": -19.596388549350543
+    },
+    {
+      "longitude": -43.19807932342977,
+      "latitude": -19.596388886112933
+    }
+  ],
+  "limits": "PDFs are printouts without embedded georeferencing; coordinates are estimated by visual feature registration against the project ortho. WMTS z21 tile coordinates are exact in the recorded EPSG:900913 tile matrix."
+}

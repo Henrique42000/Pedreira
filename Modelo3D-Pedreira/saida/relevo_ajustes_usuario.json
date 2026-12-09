@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "source_lines": "saida\\referencias_satelite\\marcacao_usuario_relevo.geojson",
+  "note": "Marcações manuais azul/verde temporariamente ignoradas; relevo segue curvas do Geoportal e polígonos oficiais de quadras/campos.",
+  "blue_corridors_applied": 0,
+  "green_corridors_preserved": 0,
+  "grid_nodes_adjusted": 0,
+  "segments": []
+}

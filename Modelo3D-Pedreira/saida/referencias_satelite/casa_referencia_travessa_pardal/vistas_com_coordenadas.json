@@ -1,0 +1,103 @@
+{
+  "bairro": "Pedreira, Itabira/MG",
+  "data_registro": "2026-10-27",
+  "fonte": "Google Street View; links e identificação das fachadas fornecidos pelo usuário",
+  "resolucao_imagens_px": [
+    900,
+    600
+  ],
+  "nota": "O usu?rio confirmou que as tr?s vistas mostram a mesma casa. Depois, marcou a posi??o correta em vermelho na imagem a?rea; a pegada foi movida para esse local e est? registrada no ajuste manual GeoJSON.",
+  "casa_modelada_provisoriamente": {
+    "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
+    "arquivo_glb": "saida/bairro.glb",
+    "imagem_de_fachada_existente": "saida/sv_textures/af70e86f-f306-46cd-a3ae-afa83517e829.jpg",
+    "footprint_aproximado_m": [
+      9.75,
+      6.63
+    ],
+    "pavimentos": 2,
+    "elementos_recriados": [
+      "volume de dois pavimentos",
+      "parede azul",
+      "pilares azul-claro",
+      "janelas grandes envidraçadas no pavimento superior",
+      "portão de garagem bege",
+      "portão social independente",
+      "muro de blocos acompanhando o terreno com inscrião em relevo"
+    ],
+    "metodo": "geometria 3D procedural dedicada, incorporada ao GLB; imagens usadas como referência visual e não como painéis ou texturas de fachada",
+    "aproximacao": "Dimensões e elementos inferidos das imagens de rua e da pegada aérea; sem levantamento cadastral ou medição da casa.",
+    "localizacao_corrigida_wgs84": {
+      "lat": -19.59264967,
+      "lon": -43.1957392
+    },
+    "pegada_aproximada_m": [
+      9.75,
+      6.63
+    ],
+    "area_apos_recuo_de_rua_m2": 110.52,
+    "imagem_aerea_marcada": "saida/referencias_satelite/area_pedreira_marcada_usuario_2026-10-27.png",
+    "ajuste_da_pegada": "saida/ajustes_manuais_edificacoes.geojson",
+    "nota_localizacao": "Centro calculado no contorno vermelho marcado pelo usuario e aplicado a casa 3D.",
+    "orientacao_fachada_azimute_externo_aproximado_graus": 340.6,
+    "metodo_orientacao": "Normal à borda da pegada final mais próxima do panorama 3; os dois portões foram conferidos no GLB."
+  },
+  "vistas": [
+    {
+      "ordem": 1,
+      "rotulo": "Vista da Rua Periquito, 144",
+      "lat": -19.592601,
+      "lon": -43.1959021,
+      "yaw_graus": 114.31049653201134,
+      "pitch_graus": 4.629870358441394,
+      "pano_id": "X45NYXK4HKMxhsR8QpeB2w",
+      "imagem": "streetview_X45NYXK4HKMxhsR8QpeB2w_yaw114.jpg",
+      "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
+      "id_indice_automatico_anterior": "22f1dd40-c7a2-4db2-ae47-d61d33dfe019",
+      "descricao": "Vista obliqua do lado oeste/noroeste, com as grandes janelas superiores e o volume da casa ao fundo.",
+      "url_mapa": "https://www.google.com/maps/@-19.592601,-43.1959021,819a,75y,114.31049653201134h,85t/data=!3m7!1e1!3m5!1sX45NYXK4HKMxhsR8QpeB2w!2e0",
+      "resolucao_px": [
+        900,
+        600
+      ]
+    },
+    {
+      "ordem": 2,
+      "rotulo": "Vista da Rua Periquito, 146",
+      "lat": -19.5926917,
+      "lon": -43.1958593,
+      "yaw_graus": 74.14715516586972,
+      "pitch_graus": 3.7382353015567986,
+      "pano_id": "dSGQyJrg-70LLrDJjC-dQA",
+      "imagem": "streetview_dSGQyJrg-70LLrDJjC-dQA_yaw74.jpg",
+      "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
+      "id_indice_automatico_anterior": "557c6d55-a58a-4d50-bfab-db7cf3522ccf",
+      "descricao": "Vista do muro de blocos no lado oposto do imovel; a inscricao NAO JOGUE LIXO confirma a mesma casa.",
+      "url_mapa": "https://www.google.com/maps/@-19.5926917,-43.1958593,819a,75y,74.14715516586972h,85t/data=!3m7!1e1!3m5!1sdSGQyJrg-70LLrDJjC-dQA!2e0",
+      "resolucao_px": [
+        900,
+        600
+      ]
+    },
+    {
+      "ordem": 3,
+      "rotulo": "Vista da Travessa Pardal, 39",
+      "lat": -19.5925986,
+      "lon": -43.1957721,
+      "yaw_graus": 106.3050421983371,
+      "pitch_graus": 4.849671894654762,
+      "pano_id": "FBQRZM962dJDulUsIC3pPg",
+      "imagem": "streetview_FBQRZM962dJDulUsIC3pPg_yaw106.jpg",
+      "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
+      "id_indice_automatico_anterior": "af70e86f-f306-46cd-a3ae-afa83517e829",
+      "descricao": "Vista proxima do acesso inferior: portao social, garagem bege, parede azul, pilares claros e varanda com grandes vidros. A camera esta a noroeste da fachada.",
+      "url_mapa": "https://www.google.com/maps/@-19.5925986,-43.1957721,819a,75y,106.3050421983371h,85t/data=!3m7!1e1!3m5!1sFBQRZM962dJDulUsIC3pPg!2e0",
+      "resolucao_px": [
+        900,
+        600
+      ],
+      "azimute_fachada_exterior_estimado_graus": 340.6
+    }
+  ],
+  "metodo_modelagem_atualizado": "Fachada alinhada à borda frontal voltada para o panorama; volumes, parede azul, pilares, vidros, portão bege e portão social são geometria 3D."
+}

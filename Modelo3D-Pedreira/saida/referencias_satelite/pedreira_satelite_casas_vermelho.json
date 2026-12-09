@@ -1,0 +1,18 @@
+{
+  "imagem": "pedreira_satelite_casas_vermelho.png",
+  "fonte_imagem": "pedreira_satelite_nivel18.png",
+  "fonte_pegadas": "saida/overture_buildings.geojson",
+  "numero_pegadas_contornadas": 1524,
+  "bbox_wgs84": {
+    "latitude_min": -19.60068817822494,
+    "latitude_max": -19.588111821775062,
+    "longitude_min": -43.20047470905934,
+    "longitude_max": -43.18712529094066
+  },
+  "centro_wgs84": {
+    "latitude": -19.5944,
+    "longitude": -43.1938
+  },
+  "data_imagem": "2023-11-12",
+  "cores": "contornos das pegadas em vermelho puro (RGB 255,0,0)"
+}
