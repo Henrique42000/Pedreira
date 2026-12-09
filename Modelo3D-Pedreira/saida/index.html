@@ -649,75 +649,453 @@ function placeCarOnRoad(preferredX = SPAWN_X, preferredZ = SPAWN_Z) {
   return false;
 }
 
+function finalizeLoadedModel(rootScene) {
+  modelMesh = rootScene;
+
+  // ── Corrige orientação: trimesh exporta Z-up, Three.js usa Y-up ──
+  // Sem essa rotação: W sobe, E/Q vai pra frente — que é exatamente o sintoma relatado
+  modelMesh.rotation.x = -Math.PI / 2;
+  roadMeshes = [];
+  modelMesh.traverse(node => {
+    if (node.isMesh) {
+      const nodeId = `${node.name || ''} ${node.geometry?.name || ''}`.toLowerCase();
+      if (nodeId.includes('vias_asfalto')) roadMeshes.push(node);
+      node.castShadow    = true;
+      node.receiveShadow = true;
+      // Ajuste PBR leve para não ficar super plástico
+      if (node.material) {
+        if (Array.isArray(node.material)) {
+          node.material.forEach(m => { if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.55); });
+        } else {
+          if (node.material.roughness !== undefined) node.material.roughness = Math.max(node.material.roughness, 0.55);
+        }
+      }
+    }
+  });
+
+  scene.add(modelMesh);
+  modelMesh.updateMatrixWorld(true);
+  loadEl.classList.add('hidden');
+  startEl.classList.remove('hidden');
+
+  // Snap inicial: encosta a câmera no chão logo que o modelo carrega
+  const snapOrigin = new THREE.Vector3(SPAWN_X, SPAWN_Y_HINT + 200, SPAWN_Z);
+  raycasterGround.set(snapOrigin, new THREE.Vector3(0, -1, 0));
+  raycasterGround.far = 500;
+  const initHits = raycasterGround.intersectObjects(modelMesh.children, true);
+  if (initHits.length > 0) {
+    camera.position.y = initHits[0].point.y + EYE_HEIGHT;
+  } else {
+    camera.position.y = SPAWN_Y_HINT + EYE_HEIGHT; // fallback
+  }
+  placeCarOnRoad();
+  console.info(`Kart: ${roadMeshes.length ? 'asfalto encontrado' : 'asfalto não identificado; usando terreno'} (${roadMeshes.length} malha/s).`);
+}
+
+async function buildNeighborhoodFromData(basePath) {
+  const loadSubEl = document.querySelector('.load-sub');
+  if (loadSubEl) loadSubEl.textContent = 'Gerando relevo, vias e edificações reais...';
+  progEl.style.width = '20%';
+
+  const [elevRes, osmRes, bldRes] = await Promise.all([
+    fetch(basePath + 'elevacao.json').then(r => { if (!r.ok) throw new Error('elevacao.json'); return r.json(); }),
+    fetch(basePath + 'osm_cache.json').then(r => { if (!r.ok) throw new Error('osm_cache.json'); return r.json(); }),
+    fetch(basePath + 'overture_buildings_modelados.geojson').then(r => { if (!r.ok) throw new Error('overture_buildings_modelados.geojson'); return r.json(); }),
+  ]);
+  progEl.style.width = '55%';
+
+  const [lat0, lon0, R, N] = elevRes.chave || [CENTER_LAT_SPAWN, CENTER_LON_SPAWN, 700, 40];
+  const minC = -R * 1.05;
+  const maxC = R * 1.05;
+  const zGrid = elevRes.z;
+  const zmin = 722.6;
+  const kx = 111320 * Math.cos(lat0 * Math.PI / 180);
+  const ky = 110574;
+
+  const toXY = (lat, lon) => [(lon - lon0) * kx, (lat - lat0) * ky];
+  const sampleElev = (x, y) => {
+    const u = Math.max(0, Math.min(N - 1, ((x - minC) / (maxC - minC)) * (N - 1)));
+    const v = Math.max(0, Math.min(N - 1, ((y - minC) / (maxC - minC)) * (N - 1)));
+    const i0 = Math.floor(v), i1 = Math.min(N - 1, i0 + 1);
+    const j0 = Math.floor(u), j1 = Math.min(N - 1, j0 + 1);
+    const fy = v - i0, fx = u - j0;
+    const zAbs = (1 - fy) * ((1 - fx) * zGrid[i0][j0] + fx * zGrid[i0][j1]) +
+                 fy * ((1 - fx) * zGrid[i1][j0] + fx * zGrid[i1][j1]);
+    return zAbs - zmin;
+  };
+
+  const makeNonIndexedGeo = (positions) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const pushTri = (arr, a, b, c) => {
+    arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const pushQuad = (arr, a, b, c, d) => {
+    pushTri(arr, a, b, c);
+    pushTri(arr, a, c, d);
+  };
+
+  const group = new THREE.Group();
+  group.name = 'pedreira_reconstruido';
+
+  // 1. Terreno topográfico + saia do diorama
+  const segs = 90;
+  const step = (maxC - minC) / segs;
+  const terrPos = [];
+  const terrCol = [];
+  const zVals = Array.from({ length: segs + 1 }, (_, iy) => {
+    const y = minC + iy * step;
+    return Array.from({ length: segs + 1 }, (_, ix) => sampleElev(minC + ix * step, y));
+  });
+  const pushCol = (c, zRel, slope) => {
+    const t = THREE.MathUtils.clamp((zRel - 10) / 140, 0, 1);
+    const r = THREE.MathUtils.lerp(0.28, 0.42, t) + slope * 0.14;
+    const g = THREE.MathUtils.lerp(0.49, 0.56, t) - slope * 0.08;
+    const b = THREE.MathUtils.lerp(0.21, 0.25, t) + slope * 0.06;
+    c.push(r, g, b);
+  };
+  for (let iy = 0; iy < segs; iy++) {
+    const y0 = minC + iy * step, y1 = y0 + step;
+    for (let ix = 0; ix < segs; ix++) {
+      const x0 = minC + ix * step, x1 = x0 + step;
+      const z00 = zVals[iy][ix], z10 = zVals[iy][ix + 1];
+      const z01 = zVals[iy + 1][ix], z11 = zVals[iy + 1][ix + 1];
+      const slope = Math.min(1, Math.hypot(z10 - z00, z01 - z00) / step * 0.65);
+      const p00 = [x0, y0, z00], p10 = [x1, y0, z10], p11 = [x1, y1, z11], p01 = [x0, y1, z01];
+      pushQuad(terrPos, p00, p10, p11, p01);
+      for (const z of [z00, z10, z11, z00, z11, z01]) pushCol(terrCol, z, slope);
+    }
+  }
+  const terrGeo = new THREE.BufferGeometry();
+  terrGeo.setAttribute('position', new THREE.Float32BufferAttribute(terrPos, 3));
+  terrGeo.setAttribute('color', new THREE.Float32BufferAttribute(terrCol, 3));
+  terrGeo.computeVertexNormals();
+  const terrMesh = new THREE.Mesh(
+    terrGeo,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.01, side: THREE.DoubleSide })
+  );
+  terrMesh.name = 'terreno';
+  group.add(terrMesh);
+
+  // Saia escura de diorama nas bordas
+  const skirtPos = [];
+  const skirtBottom = -15;
+  for (let i = 0; i < segs; i++) {
+    const c0 = minC + i * step, c1 = c0 + step;
+    pushQuad(skirtPos, [c0, minC, skirtBottom], [c1, minC, skirtBottom], [c1, minC, zVals[0][i + 1]], [c0, minC, zVals[0][i]]);
+    pushQuad(skirtPos, [c1, maxC, skirtBottom], [c0, maxC, skirtBottom], [c0, maxC, zVals[segs][i]], [c1, maxC, zVals[segs][i + 1]]);
+    pushQuad(skirtPos, [minC, c1, skirtBottom], [minC, c0, skirtBottom], [minC, c0, zVals[i][0]], [minC, c1, zVals[i + 1][0]]);
+    pushQuad(skirtPos, [maxC, c0, skirtBottom], [maxC, c1, skirtBottom], [maxC, c1, zVals[i + 1][segs]], [maxC, c0, zVals[i][segs]]);
+  }
+  const skirtMesh = new THREE.Mesh(
+    makeNonIndexedGeo(skirtPos),
+    new THREE.MeshStandardMaterial({ color: 0x242830, roughness: 0.95, side: THREE.DoubleSide })
+  );
+  skirtMesh.name = 'saia_diorama';
+  group.add(skirtMesh);
+
+  progEl.style.width = '72%';
+
+  // 2. Vias reais do OpenStreetMap (asfalto, calçadas, faixas e campo de futebol)
+  const LARGURA = {
+    motorway: 12.5, trunk: 12.0, primary: 11.0, secondary: 8.8, tertiary: 8.0,
+    residential: 7.0, unclassified: 6.2, living_street: 5.2, service: 4.5,
+    track: 3.5, pedestrian: 3.2, footway: 2.0, path: 1.8, steps: 2.0, cycleway: 2.2,
+  };
+  const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service', 'track']);
+  const asphaltPos = [];
+  const sidewalkPos = [];
+  const pedPos = [];
+  const stripePos = [];
+  const pitchPos = [];
+  const pitchLinePos = [];
+
+  const appendRibbon = (target, ptsXY, halfWidth, zOffset) => {
+    if (ptsXY.length < 2) return;
+    const dense = [];
+    for (let i = 0; i < ptsXY.length - 1; i++) {
+      const [ax, ay] = ptsXY[i];
+      const [bx, by] = ptsXY[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      const sub = Math.max(1, Math.ceil(len / 8));
+      for (let s = 0; s < sub; s++) {
+        const t = s / sub;
+        dense.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+      }
+    }
+    dense.push(ptsXY[ptsXY.length - 1]);
+
+    const leftPts = [];
+    const rightPts = [];
+    for (let i = 0; i < dense.length; i++) {
+      const pPrev = dense[Math.max(0, i - 1)];
+      const pNext = dense[Math.min(dense.length - 1, i + 1)];
+      let dx = pNext[0] - pPrev[0];
+      let dy = pNext[1] - pPrev[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      const nx = -dy, ny = dx;
+      const lx = dense[i][0] + nx * halfWidth;
+      const ly = dense[i][1] + ny * halfWidth;
+      const rx = dense[i][0] - nx * halfWidth;
+      const ry = dense[i][1] - ny * halfWidth;
+      const zCenter = sampleElev(dense[i][0], dense[i][1]);
+      const lz = Math.max(zCenter, sampleElev(lx, ly)) + zOffset;
+      const rz = Math.max(zCenter, sampleElev(rx, ry)) + zOffset;
+      leftPts.push([lx, ly, lz]);
+      rightPts.push([rx, ry, rz]);
+    }
+    for (let i = 0; i < dense.length - 1; i++) {
+      pushQuad(target, leftPts[i], rightPts[i], rightPts[i + 1], leftPts[i + 1]);
+    }
+  };
+
+  for (const el of osmRes) {
+    if (el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
+    const tags = el.tags || {};
+    const ptsXY = el.geometry.map(p => toXY(p.lat, p.lon));
+
+    if (tags.highway) {
+      const hw = tags.highway;
+      const w = LARGURA[hw] || 6.0;
+      if (DRIVABLE.has(hw)) {
+        const asphaltHalf = Math.max(1.8, w * 0.5 - 1.1);
+        appendRibbon(sidewalkPos, ptsXY, w * 0.5 + 0.3, 0.14);
+        appendRibbon(asphaltPos, ptsXY, asphaltHalf, 0.24);
+        if (hw === 'primary' || hw === 'secondary' || hw === 'tertiary' || hw === 'residential') {
+          appendRibbon(stripePos, ptsXY, 0.11, 0.27);
+        }
+      } else {
+        appendRibbon(pedPos, ptsXY, w * 0.5, 0.16);
+      }
+    } else if (tags.leisure === 'pitch' && ptsXY.length >= 4) {
+      const ring = ptsXY.map(([x, y]) => new THREE.Vector2(x, y));
+      if (ring[0].distanceTo(ring[ring.length - 1]) < 1e-3) ring.pop();
+      if (ring.length >= 3) {
+        const tris = THREE.ShapeUtils.triangulateShape(ring, []);
+        const cz = ring.reduce((s, p) => s + sampleElev(p.x, p.y), 0) / ring.length;
+        for (const [ia, ib, ic] of tris) {
+          const pa = ring[ia], pb = ring[ib], pc = ring[ic];
+          pushTri(pitchPos, [pa.x, pa.y, cz + 0.15], [pb.x, pb.y, cz + 0.15], [pc.x, pc.y, cz + 0.15]);
+        }
+        appendRibbon(pitchLinePos, [...ptsXY, ptsXY[0]], 0.18, 0.20);
+      }
+    }
+  }
+
+  if (sidewalkPos.length) {
+    const swMesh = new THREE.Mesh(
+      makeNonIndexedGeo(sidewalkPos),
+      new THREE.MeshStandardMaterial({ color: 0xc4c2ba, roughness: 0.92, side: THREE.DoubleSide })
+    );
+    swMesh.name = 'vias_calcadas';
+    group.add(swMesh);
+  }
+  if (asphaltPos.length) {
+    const roadMesh = new THREE.Mesh(
+      makeNonIndexedGeo(asphaltPos),
+      new THREE.MeshStandardMaterial({
+        color: 0x282b30, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      })
+    );
+    roadMesh.name = 'vias_asfalto';
+    group.add(roadMesh);
+  }
+  if (pedPos.length) {
+    const pedMesh = new THREE.Mesh(
+      makeNonIndexedGeo(pedPos),
+      new THREE.MeshStandardMaterial({ color: 0xb9a88c, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    pedMesh.name = 'vias_pedestres';
+    group.add(pedMesh);
+  }
+  if (stripePos.length) {
+    const stripeMesh = new THREE.Mesh(
+      makeNonIndexedGeo(stripePos),
+      new THREE.MeshStandardMaterial({ color: 0xf5da37, roughness: 0.6, side: THREE.DoubleSide })
+    );
+    stripeMesh.name = 'sinalizacao_faixas';
+    group.add(stripeMesh);
+  }
+  if (pitchPos.length) {
+    const pitchMesh = new THREE.Mesh(
+      makeNonIndexedGeo(pitchPos),
+      new THREE.MeshStandardMaterial({ color: 0x348a32, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    pitchMesh.name = 'campo_futebol';
+    group.add(pitchMesh);
+  }
+  if (pitchLinePos.length) {
+    const plMesh = new THREE.Mesh(
+      makeNonIndexedGeo(pitchLinePos),
+      new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.65, side: THREE.DoubleSide })
+    );
+    plMesh.name = 'campo_linhas';
+    group.add(plMesh);
+  }
+
+  progEl.style.width = '86%';
+
+  // 3. Edificações reais (1.517 polígonos do Overture Maps / satélite)
+  const wallPos = [];
+  const slabRoofPos = [];
+  const tileRoofPos = [];
+
+  for (let idx = 0; idx < (bldRes.features || []).length; idx++) {
+    const feat = bldRes.features[idx];
+    const geom = feat.geometry;
+    if (!geom || geom.type !== 'Polygon' || !geom.coordinates?.length) continue;
+    const rawRing = geom.coordinates[0];
+    if (rawRing.length < 4) continue;
+
+    const ring2D = [];
+    for (let i = 0; i < rawRing.length - 1; i++) {
+      const [mx, my] = toXY(rawRing[i][1], rawRing[i][0]);
+      if (ring2D.length === 0 || Math.hypot(mx - ring2D[ring2D.length - 1].x, my - ring2D[ring2D.length - 1].y) > 0.15) {
+        ring2D.push(new THREE.Vector2(mx, my));
+      }
+    }
+    if (ring2D.length < 3) continue;
+
+    // Mantém dentro da área do modelo
+    const cx = ring2D.reduce((s, p) => s + p.x, 0) / ring2D.length;
+    const cy = ring2D.reduce((s, p) => s + p.y, 0) / ring2D.length;
+    if (Math.abs(cx) > maxC - 8 || Math.abs(cy) > maxC - 8) continue;
+
+    // Garante orientação anti-horária (CCW) para paredes voltadas para fora
+    let signedArea = 0;
+    for (let i = 0; i < ring2D.length; i++) {
+      const a = ring2D[i], b = ring2D[(i + 1) % ring2D.length];
+      signedArea += (a.x * b.y - b.x * a.y);
+    }
+    if (signedArea < 0) ring2D.reverse();
+    const area = Math.abs(signedArea) * 0.5;
+    if (area < 4) continue;
+
+    let zMinFoot = Infinity, zMaxFoot = -Infinity;
+    for (const p of ring2D) {
+      const pz = sampleElev(p.x, p.y);
+      if (pz < zMinFoot) zMinFoot = pz;
+      if (pz > zMaxFoot) zMaxFoot = pz;
+    }
+    const zBot = zMinFoot - 1.8;
+    const hHash = ((idx * 2654435761) >>> 0) % 100;
+    const height = area > 220 ? 5.8 + (hHash % 4) * 0.9 : 3.4 + (hHash % 5) * 0.75;
+    const zTop = zMaxFoot + height;
+
+    for (let i = 0; i < ring2D.length; i++) {
+      const a = ring2D[i], b = ring2D[(i + 1) % ring2D.length];
+      pushQuad(wallPos, [a.x, a.y, zBot], [b.x, b.y, zBot], [b.x, b.y, zTop], [a.x, a.y, zTop]);
+    }
+
+    const roofTris = THREE.ShapeUtils.triangulateShape(ring2D, []);
+    const roofTarget = (hHash < 15) ? tileRoofPos : slabRoofPos;
+    for (const [ia, ib, ic] of roofTris) {
+      const pa = ring2D[ia], pb = ring2D[ib], pc = ring2D[ic];
+      pushTri(roofTarget, [pa.x, pa.y, zTop], [pb.x, pb.y, zTop], [pc.x, pc.y, zTop]);
+    }
+  }
+
+  if (wallPos.length) {
+    const wallMesh = new THREE.Mesh(
+      makeNonIndexedGeo(wallPos),
+      new THREE.MeshStandardMaterial({ color: 0xeeeae2, roughness: 0.88, metalness: 0.02 })
+    );
+    wallMesh.name = 'predios_paredes';
+    group.add(wallMesh);
+  }
+  if (slabRoofPos.length) {
+    const slabMesh = new THREE.Mesh(
+      makeNonIndexedGeo(slabRoofPos),
+      new THREE.MeshStandardMaterial({ color: 0x8a8e94, roughness: 0.9 })
+    );
+    slabMesh.name = 'predios_lajes';
+    group.add(slabMesh);
+  }
+  if (tileRoofPos.length) {
+    const tileMesh = new THREE.Mesh(
+      makeNonIndexedGeo(tileRoofPos),
+      new THREE.MeshStandardMaterial({ color: 0xb0462a, roughness: 0.85 })
+    );
+    tileMesh.name = 'predios_telhados';
+    group.add(tileMesh);
+  }
+
+  progEl.style.width = '100%';
+  return group;
+}
+
 const modelCandidates = location.pathname.toLowerCase().includes('/saida/')
   ? ['bairro.glb']
   : ['saida/bairro.glb', 'bairro.glb'];
-let modelCandidateIndex = 0;
-const loadModel = () => loader.load(
-  modelCandidates[modelCandidateIndex],
-  (gltf) => {
-    modelMesh = gltf.scene;
 
-    // ── Corrige orientação: trimesh exporta Z-up, Three.js usa Y-up ──
-    // Sem essa rotação: W sobe, E/Q vai pra frente — que é exatamente o sintoma relatado
-    modelMesh.rotation.x = -Math.PI / 2;
-    roadMeshes = [];
-    modelMesh.traverse(node => {
-      if (node.isMesh) {
-        const nodeId = `${node.name || ''} ${node.geometry?.name || ''}`.toLowerCase();
-        if (nodeId.includes('vias_asfalto')) roadMeshes.push(node);
-        node.castShadow    = true;
-        node.receiveShadow = true;
-        // Ajuste PBR leve para não ficar super plástico
-        if (node.material) {
-          if (Array.isArray(node.material)) {
-            node.material.forEach(m => { if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.55); });
-          } else {
-            if (node.material.roughness !== undefined) node.material.roughness = Math.max(node.material.roughness, 0.55);
-          }
-        }
+async function loadModel() {
+  for (const url of modelCandidates) {
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) continue;
+      const buf = await resp.arrayBuffer();
+      const magic = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(4, buf.byteLength)));
+      if (magic === 'glTF' && buf.byteLength > 1024) {
+        progEl.style.width = '80%';
+        await new Promise((resolve, reject) => {
+          loader.parse(buf, '', (gltf) => {
+            progEl.style.width = '100%';
+            finalizeLoadedModel(gltf.scene);
+            resolve();
+          }, reject);
+        });
+        return;
       }
-    });
-
-    scene.add(modelMesh);
-    modelMesh.updateMatrixWorld(true);
-    loadEl.classList.add('hidden');
-    startEl.classList.remove('hidden');
-
-    // Snap inicial: encosta a câmera no chão logo que o modelo carrega
-    const snapOrigin = new THREE.Vector3(SPAWN_X, SPAWN_Y_HINT + 200, SPAWN_Z);
-    raycasterGround.set(snapOrigin, new THREE.Vector3(0, -1, 0));
-    raycasterGround.far = 500;
-    const initHits = raycasterGround.intersectObjects(modelMesh.children, true);
-    if (initHits.length > 0) {
-      camera.position.y = initHits[0].point.y + EYE_HEIGHT;
-    } else {
-      camera.position.y = SPAWN_Y_HINT + EYE_HEIGHT; // fallback
+      console.info('GLB indisponível (ponteiro Git LFS); reconstruindo cena a partir dos dados reais de Pedreira.');
+      break;
+    } catch (err) {
+      console.warn('Falha ao inspecionar GLB:', url, err);
     }
-    placeCarOnRoad();
-    console.info(`Kart: ${roadMeshes.length ? 'asfalto encontrado' : 'asfalto não identificado; usando terreno'} (${roadMeshes.length} malha/s).`);
-  },
-  (xhr) => {
-    const pct = Math.round((xhr.loaded / xhr.total) * 100);
-    progEl.style.width = pct + '%';
-  },
-  (err) => {
-    console.error('Erro ao carregar GLB:', modelCandidates[modelCandidateIndex], err);
-    modelCandidateIndex++;
-    if (modelCandidateIndex < modelCandidates.length) {
-      loadModel();
-      return;
-    }
-    document.querySelector('.load-sub').textContent = '⚠️ Não foi possível carregar saida/bairro.glb. Verifique o servidor e tente recarregar.';
   }
-);
+
+  try {
+    const fallbackGroup = await buildNeighborhoodFromData(dataPath);
+    finalizeLoadedModel(fallbackGroup);
+  } catch (err) {
+    console.error('Erro ao reconstruir bairro:', err);
+    document.querySelector('.load-sub').textContent = '⚠️ Não foi possível carregar os dados 3D do bairro. Verifique o servidor e tente recarregar.';
+  }
+}
 loadModel();
 
 
-// ── Pointer Lock (modo imersivo) ──────────────────────────────────────────────
+// ── Pointer Lock (modo imersivo com fallback para iframe) ─────────────────────
 let isLocked = false;
+let pointerLockActive = false;
+let fallbackExploreActive = false;
+let isDraggingLook = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
 let yaw   = 0;  // rotação horizontal (em torno de Y)
 let pitch = 0;  // rotação vertical   (em torno de X)
+
+function syncExploreUI(active) {
+  isLocked = active;
+  if (active) {
+    startEl.classList.add('hidden');
+    crosshair.classList.add('visible');
+    hud.classList.add('visible');
+    streetLbl.classList.add('visible');
+    if (miniMap) miniMap.classList.add('visible');
+  } else {
+    startEl.classList.remove('hidden');
+    crosshair.classList.remove('visible');
+    hud.classList.remove('visible');
+    streetLbl.classList.remove('visible');
+    if (miniMap) miniMap.classList.remove('visible');
+  }
+}
 
 function updateModeUI() {
   const driving = travelMode === 'drive';
@@ -764,37 +1142,83 @@ btnMode.addEventListener('click', () => setTravelMode(travelMode === 'walk' ? 'd
 updateModeUI();
 
 enterBtn.addEventListener('click', () => {
-  canvas.requestPointerLock();
+  try {
+    const req = canvas.requestPointerLock?.();
+    if (req && typeof req.catch === 'function') {
+      req.catch(() => {
+        fallbackExploreActive = true;
+        syncExploreUI(true);
+      });
+    }
+    setTimeout(() => {
+      if (!pointerLockActive && !fallbackExploreActive) {
+        fallbackExploreActive = true;
+        syncExploreUI(true);
+      }
+    }, 150);
+  } catch {
+    fallbackExploreActive = true;
+    syncExploreUI(true);
+  }
 });
 btnExit.addEventListener('click', () => {
-  document.exitPointerLock();
+  fallbackExploreActive = false;
+  isDraggingLook = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  syncExploreUI(false);
 });
 
 document.addEventListener('pointerlockchange', () => {
-  isLocked = document.pointerLockElement === canvas;
-  if (isLocked) {
-    startEl.classList.add('hidden');
-    crosshair.classList.add('visible');
-    hud.classList.add('visible');
-    streetLbl.classList.add('visible');       // mostra label de rua no canto
-    if (miniMap) miniMap.classList.add('visible');  // mostra GPS
-  } else {
-    startEl.classList.remove('hidden');
-    crosshair.classList.remove('visible');
-    hud.classList.remove('visible');
-    streetLbl.classList.remove('visible');    // esconde ao sair
-    if (miniMap) miniMap.classList.remove('visible');
+  pointerLockActive = document.pointerLockElement === canvas;
+  if (pointerLockActive) {
+    fallbackExploreActive = false;
+    syncExploreUI(true);
+  } else if (!fallbackExploreActive) {
+    syncExploreUI(false);
   }
 });
 
+document.addEventListener('pointerlockerror', () => {
+  pointerLockActive = false;
+  fallbackExploreActive = true;
+  syncExploreUI(true);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && fallbackExploreActive) {
+    fallbackExploreActive = false;
+    isDraggingLook = false;
+    syncExploreUI(false);
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!fallbackExploreActive || travelMode === 'drive') return;
+  isDraggingLook = true;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+});
+window.addEventListener('mouseup', () => { isDraggingLook = false; });
 
 document.addEventListener('mousemove', (e) => {
   if (!isLocked) return;
   // A direção do carro vem do volante (A/D); a câmera externa acompanha o veículo.
   if (travelMode === 'drive') return;
-  const sens = 0.0018;
-  yaw   -= e.movementX * sens;
-  pitch -= e.movementY * sens;
+  let dx = 0, dy = 0;
+  if (pointerLockActive) {
+    dx = e.movementX;
+    dy = e.movementY;
+  } else if (fallbackExploreActive && isDraggingLook) {
+    dx = e.clientX - lastPointerX;
+    dy = e.clientY - lastPointerY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+  } else {
+    return;
+  }
+  const sens = pointerLockActive ? 0.0018 : 0.0035;
+  yaw   -= dx * sens;
+  pitch -= dy * sens;
   // Limitar pitch: não deixar virar de cabeça para baixo (-80° a +80°)
   pitch = Math.max(-Math.PI * 0.44, Math.min(Math.PI * 0.44, pitch));
   camera.rotation.y = yaw;
