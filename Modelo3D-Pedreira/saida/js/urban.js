@@ -1,0 +1,5608 @@
+import * as THREE from 'three';
+import {
+  LAT0,
+  LON0,
+  KX,
+  KY,
+  MIN_C,
+  MAX_C,
+  SPAN_C,
+  SPAWN_X,
+  SPAWN_Z,
+  fixStreetName,
+  utmToLocal,
+  lonLatToLocal,
+  pointInRing,
+  pointInRings,
+  distPointToSeg2D,
+  buildGeometryFromBuffers,
+} from './geo.js';
+import {
+  makeAsphaltPbrMaps,
+  makeSidewalkPbrMaps,
+  makeCurbPbrMaps,
+  makeRoofPbrMaps,
+  makeCorrugatedRoofPbrMaps,
+  makeFoundationPbrMaps,
+  makeFacadePbrMaps,
+  makeWallFencePbrMaps,
+} from './materials_pbr.js';
+import { makeLampGlowTexture } from './atmosphere.js';
+import { buildRoadGraph } from './traffic.js';
+import { createBuildingEditor } from './editor.js';
+import {
+  CUSTOM_TV_PARDAL_BIDS,
+  TV_PARDAL_PHOTO_SETS,
+  buildTravessaPardalShowcase,
+} from './tv_pardal_detail.js';
+
+const LARGURA_TOTAL = {
+  motorway: 14.0,
+  trunk: 13.0,
+  primary: 12.5, // Rodovia MG-462 / BR
+  secondary: 9.0,
+  tertiary: 8.2,
+  residential: 7.2,
+  unclassified: 6.4,
+  living_street: 5.4,
+  service: 4.5,
+  track: 3.4,
+  pedestrian: 3.2,
+  footway: 2.0,
+  path: 1.6,
+  steps: 2.0,
+};
+
+const IGNORED_OSM_WAYS = new Set([822853991, 822853993]);
+const IGNORED_VIARIO_OIDS = new Set([3485, 7311]);
+
+function realignRoadPolyLocal(wayId, poly) {
+  if (wayId === 485514441) {
+    return [
+      [-184.6, 206.6],
+      [-194.5, 204.75],
+      [-202.1, 202.45],
+      [-210.5, 198.7],
+      [-216.2, 197.8],
+    ];
+  }
+  if (wayId === 756122191 && poly.length >= 16) {
+    const head = poly.slice(0, 7);
+    const mid = [
+      [-234.2, 224.8],
+      [-232.0, 217.0],
+      [-227.6, 209.5],
+      [-222.5, 203.2],
+      [-217.3, 197.5],
+      [-216.2, 190.5],
+      [-215.3, 184.5],
+      [-215.1, 177.5],
+      [-216.5, 169.5],
+    ];
+    const tail = poly.slice(15);
+    return [...head, ...mid, ...tail];
+  }
+  return poly;
+}
+
+function larguraAsfalto(totalW, tipo) {
+  if (tipo === 'primary' || tipo === 'trunk' || tipo === 'motorway') return totalW;
+  const calcada = totalW >= 6.8 ? 1.15 : 0.75;
+  return Math.max(3.3, totalW - 2 * calcada);
+}
+
+// ── Texturas Procedurais Urbanas (Alambrado; PBR completo em materials_pbr.js) ─
+
+function makeChainLinkTexture(renderer) {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, s, s);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 3;
+  for (let i = -s; i <= s * 2; i += 24) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + s, s);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i, s);
+    ctx.lineTo(i + s, 0);
+    ctx.stroke();
+  }
+  // Borda horizontal superior e inferior do alambrado
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(0, 0, s, 5);
+  ctx.fillRect(0, s - 5, s, 5);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+
+// ── Utilitários de Geometria sobre o Relevo ───────────────────────────────────
+function resamplePolyline(pts, maxStep = 2.5) {
+  if (!pts || pts.length < 2) return pts || [];
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.ceil(len / maxStep));
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+
+function resampleRing(ring, maxStep = 3.2) {
+  if (!ring || ring.length < 3) return [];
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 0.05) continue;
+    const steps = Math.max(1, Math.ceil(len / maxStep));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+
+function appendTriangulatedPolygon(rings, elevFn, zOffset, posOut, uvOut, idxOut, uvScale = 0.14) {
+  if (!rings || !rings.length) return;
+  const cleanOuter = resampleRing(rings[0], 3.2);
+  if (cleanOuter.length < 3) return;
+  const contourVec2 = cleanOuter.map((p) => new THREE.Vector2(p[0], p[1]));
+  const holesVec2 = [];
+  const flatPts = [...cleanOuter];
+
+  for (let h = 1; h < rings.length; h++) {
+    const ch = resampleRing(rings[h], 3.2);
+    if (ch.length < 3) continue;
+    holesVec2.push(ch.map((p) => new THREE.Vector2(p[0], p[1])));
+    for (const pt of ch) flatPts.push(pt);
+  }
+
+  const tris = THREE.ShapeUtils.triangulateShape(contourVec2, holesVec2);
+  if (!tris.length) return;
+
+  const base = posOut.length / 3;
+  for (const pt of flatPts) {
+    posOut.push(pt[0], pt[1], elevFn(pt[0], pt[1]) + zOffset);
+    if (uvOut) uvOut.push(pt[0] * uvScale, pt[1] * uvScale);
+  }
+  for (const [ia, ib, ic] of tris) {
+    const pa = flatPts[ia];
+    const pb = flatPts[ib];
+    const pc = flatPts[ic];
+    const cross = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+    if (cross >= 0) idxOut.push(base + ia, base + ib, base + ic);
+    else idxOut.push(base + ia, base + ic, base + ib);
+  }
+}
+
+function appendRibbon(pts, halfW, elevFn, zOffset, posOut, uvOut, idxOut, uvScale = 0.15, offsetSide = 0) {
+  if (!pts || pts.length < 2) return;
+  const dirs = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dirs.push([-dy / len, dx / len]);
+  }
+  const base = posOut.length / 3;
+  let distAcc = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [px, py] = pts[i];
+    if (i > 0) distAcc += Math.hypot(px - pts[i - 1][0], py - pts[i - 1][1]);
+    const [nx, ny] = dirs[i];
+    const cx = px + nx * offsetSide;
+    const cy = py + ny * offsetSide;
+    const lx = cx + nx * halfW;
+    const ly = cy + ny * halfW;
+    const rx = cx - nx * halfW;
+    const ry = cy - ny * halfW;
+    posOut.push(lx, ly, elevFn(lx, ly) + zOffset);
+    posOut.push(rx, ry, elevFn(rx, ry) + zOffset);
+    if (uvOut) {
+      uvOut.push(0, distAcc * uvScale);
+      uvOut.push(1, distAcc * uvScale);
+    }
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = base + i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    idxOut.push(a, b, c, b, d, c);
+  }
+}
+
+function appendRoadRibbon3(pts, halfW, elevFn, zOffset, posOut, uvOut, idxOut, uvScale = 0.15) {
+  if (!pts || pts.length < 2) return;
+  const dirs = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dirs.push([-dy / len, dx / len]);
+  }
+  const base = posOut.length / 3;
+  let distAcc = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [cx, cy] = pts[i];
+    if (i > 0) distAcc += Math.hypot(cx - pts[i - 1][0], cy - pts[i - 1][1]);
+    const [nx, ny] = dirs[i];
+    const lx = cx + nx * halfW;
+    const ly = cy + ny * halfW;
+    const rx = cx - nx * halfW;
+    const ry = cy - ny * halfW;
+    const zC = elevFn(cx, cy) + zOffset;
+    const zL = Math.max(elevFn(lx, ly) + zOffset, zC - 0.03);
+    const zR = Math.max(elevFn(rx, ry) + zOffset, zC - 0.03);
+    posOut.push(lx, ly, zL, cx, cy, zC + 0.025, rx, ry, zR);
+    if (uvOut) {
+      const v = distAcc * uvScale;
+      uvOut.push(0, v, 0.5, v, 1, v);
+    }
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l0 = base + i * 3;
+    const c0 = l0 + 1;
+    const r0 = l0 + 2;
+    const l1 = l0 + 3;
+    const c1 = l0 + 4;
+    const r1 = l0 + 5;
+    idxOut.push(l0, c0, l1, c0, c1, l1);
+    idxOut.push(c0, r0, c1, r0, r1, c1);
+  }
+}
+
+function getPolygonMajorAxis(ring) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  let sumX = 0, sumY = 0;
+  const n = ring.length;
+  for (const p of ring) {
+    sumX += p[0];
+    sumY += p[1];
+    if (p[0] < minX) minX = p[0];
+    if (p[0] > maxX) maxX = p[0];
+    if (p[1] < minY) minY = p[1];
+    if (p[1] > maxY) maxY = p[1];
+  }
+  const cx = sumX / n;
+  const cy = sumY / n;
+
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const p of ring) {
+    const dx = p[0] - cx;
+    const dy = p[1] - cy;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+  const angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const vx = -uy;
+  const vy = ux;
+
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const p of ring) {
+    const dx = p[0] - cx;
+    const dy = p[1] - cy;
+    const u = dx * ux + dy * uy;
+    const v = dx * vx + dy * vy;
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+
+  return {
+    cx, cy, ux, uy, vx, vy,
+    lenU: maxU - minU,
+    lenV: maxV - minV,
+    bbox: [minX, minY, maxX, maxY],
+  };
+}
+
+// ── Reconstrução Arquitetônica Fiel da Casa de Referência (Travessa Pardal, 39) ──
+function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allFrontWalls, bId }) {
+  const houseGroup = new THREE.Group();
+  houseGroup.name = 'casa_referencia_travessa_pardal';
+
+  const OX = -210.2;
+  const OY = 195.8;
+  const EX = 0.930;
+  const EY = 0.368;
+  const SX = 0.368;
+  const SY = -0.930;
+  const uvToXY = (u, v) => [OX + u * EX + v * SX, OY + u * EY + v * SY];
+  const yawAngle = Math.atan2(EY, EX);
+
+  const zCorner = sampleElev(-211.2, 196.2);
+  const zMidN = sampleElev(-203.5, 199.3);
+  const zGar = sampleElev(-197.0, 201.2);
+  const zSW = sampleElev(-212.4, 188.6);
+
+  const zBaseMin = Math.min(zCorner, zMidN, zGar) - 2.6;
+  const zGround = zMidN + 0.14;
+  const zUpperSlab = Math.max(zGround + 3.05, zSW - 0.08);
+  const zMainRoof = zUpperSlab + 3.02;
+  const zWingBase = Math.max(zSW + 0.12, zUpperSlab - 0.32);
+  const zGarFloor = zGar + 0.10;
+
+  const makeMat = (hex, rough = 0.85, metal = 0.0) =>
+    new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+
+  const makeCanvasTex = (w, h, drawFn, repeatX = 1, repeatY = 1) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  };
+
+  // Texturas fiéis às 3 capturas do Street View
+  const stuccoBeigeTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#d3c6b4';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3600; i++) {
+      const rx = Math.floor(((Math.sin(i * 12.9898 + 1.2) * 43758.5453) % 1 + 1) % 1 * w);
+      const ry = Math.floor(((Math.sin(i * 78.233 + 3.7) * 43758.5453) % 1 + 1) % 1 * h);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(65,55,45,0.035)';
+      ctx.fillRect(rx, ry, 2, 2);
+    }
+    ctx.fillStyle = 'rgba(90,82,70,0.16)';
+    ctx.fillRect(0, h - 18, w, 18);
+  });
+
+  const garageGateTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#ceb37a';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 18; y < h - 48; y += 36) {
+      ctx.fillStyle = '#9a804f';
+      ctx.fillRect(0, y, w, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(0, y + 4, w, 3);
+    }
+    ctx.fillStyle = '#535d68';
+    ctx.fillRect(0, h - 46, w, 46);
+    ctx.fillStyle = '#7c6b46';
+    ctx.fillRect(0, 0, 10, h);
+    ctx.fillRect(w - 10, 0, 10, h);
+  });
+
+  const ceramicBrickTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#b95333';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 28) {
+      const shift = ((y / 28) % 2) * 32;
+      for (let x = -32 + shift; x < w; x += 64) {
+        ctx.fillStyle = ((x + y) % 56 === 0) ? '#c8603c' : '#ae4b2c';
+        ctx.fillRect(x + 2, y + 2, 58, 22);
+      }
+      ctx.fillStyle = 'rgba(218,205,190,0.45)';
+      ctx.fillRect(0, y, w, 4);
+    }
+  }, 2, 2);
+
+  const concreteBlockTex = makeCanvasTex(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#a7a299';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 26) {
+      const sh = ((y / 26) % 2) * 30;
+      for (let x = -30 + sh; x < w; x += 60) {
+        const shade = ((x * 3 + y * 5) % 14) - 7;
+        ctx.fillStyle = `rgb(${164 + shade},${159 + shade},${150 + shade})`;
+        ctx.fillRect(x + 2, y + 2, 56, 22);
+      }
+      ctx.fillStyle = 'rgba(70,66,60,0.45)';
+      ctx.fillRect(0, y, w, 3);
+    }
+    // Inscrição real pintada à mão no muro ("NÃO JOGUE LIXO")
+    ctx.fillStyle = 'rgba(246, 248, 250, 0.90)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 28px sans-serif';
+    ctx.fillText('NÃO', 112, 74);
+    ctx.font = '700 26px sans-serif';
+    ctx.fillText('JOGUE', 112, 112);
+    ctx.fillText('LIXO', 112, 150);
+  });
+
+  const windowPanTex = makeCanvasTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#1e2c3c';
+    ctx.fillRect(0, 0, w, h);
+    const cols = 3;
+    const cw = w / cols;
+    for (let i = 0; i < cols; i++) {
+      const gx = i * cw;
+      ctx.fillStyle = 'rgba(130, 185, 232, 0.34)';
+      ctx.fillRect(gx + 5, 6, cw - 10, h - 12);
+      ctx.fillStyle = 'rgba(225, 242, 255, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(gx + 8, 8);
+      ctx.lineTo(gx + cw * 0.55, 8);
+      ctx.lineTo(gx + 22, h - 10);
+      ctx.lineTo(gx + 8, h - 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(gx, 0, 5, h);
+    }
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(w - 5, 0, 5, h);
+    ctx.fillRect(0, 0, w, 5);
+    ctx.fillRect(0, h - 5, w, 5);
+  });
+
+  const corrugatedTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#6f747a';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x, 0, 6, h);
+      ctx.fillStyle = 'rgba(15,20,25,0.28)';
+      ctx.fillRect(x + 8, 0, 6, h);
+    }
+  }, 3, 2);
+
+  const matFoundation = makeMat(0x8e877c, 0.94);
+  const matStuccoBeige = new THREE.MeshStandardMaterial({ map: stuccoBeigeTex, roughness: 0.88 });
+  const matWhiteWall = makeMat(0xf3f5f8, 0.80);
+  const matBluePorch = makeMat(0x5c8dc4, 0.84);
+  const matSlabDark = makeMat(0x666d76, 0.90);
+  const matConcrete = makeMat(0x9ca3af, 0.90);
+  const matBrick = new THREE.MeshStandardMaterial({ map: ceramicBrickTex, roughness: 0.88 });
+  const matGarageGate = new THREE.MeshStandardMaterial({ map: garageGateTex, roughness: 0.65, metalness: 0.20 });
+  const matWindow = new THREE.MeshStandardMaterial({ map: windowPanTex, roughness: 0.25, metalness: 0.35 });
+  const matCorrugated = new THREE.MeshStandardMaterial({ map: corrugatedTex, roughness: 0.78, side: THREE.DoubleSide });
+  const matBlockWall = new THREE.MeshStandardMaterial({ map: concreteBlockTex, roughness: 0.92 });
+  const matMetalGrey = makeMat(0xb8c0c8, 0.45, 0.55);
+  const matBlueDoor = makeMat(0x18417a, 0.48, 0.40);
+  const matWoodDark = makeMat(0x4b3526, 0.85);
+
+  const addLocalBox = (u0, u1, v0, v1, z0, z1, mat, cast = true) => {
+    const cu = 0.5 * (u0 + u1);
+    const cv = 0.5 * (v0 + v1);
+    const [wx, wy] = uvToXY(cu, cv);
+    const geo = new THREE.BoxGeometry(Math.abs(u1 - u0), Math.abs(v1 - v0), Math.abs(z1 - z0));
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(wx, wy, 0.5 * (z0 + z1));
+    m.rotation.z = yawAngle;
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    houseGroup.add(m);
+    return m;
+  };
+
+  // 1. Volume Principal (2 pavimentos na esquina: varanda azul c/ pilares brancos + sobrado bege panorâmico)
+  addLocalBox(0.3, 8.7, 0.3, 6.1, zBaseMin, zGround + 0.08, matFoundation); // Base aterrada no declive
+  addLocalBox(0.3, 8.7, 1.55, 6.1, zGround, zUpperSlab + 0.04, matBluePorch); // Corpo recuado azul do térreo
+  addLocalBox(0.28, 8.72, 0.28, 1.58, zUpperSlab - 0.36, zUpperSlab + 0.04, matWhiteWall); // Viga/laje branca frontal
+  // 3 pilares brancos na frente da varanda azul
+  addLocalBox(0.28, 0.58, 0.28, 0.58, zGround, zUpperSlab, matWhiteWall);
+  addLocalBox(4.25, 4.55, 0.28, 0.58, zGround, zUpperSlab, matWhiteWall);
+  addLocalBox(8.42, 8.72, 0.28, 0.58, zGround, zUpperSlab, matWhiteWall);
+  // Porta e janelinha dentro da varanda azul + lâmpada no teto
+  addLocalBox(2.2, 3.1, 1.48, 1.60, zGround + 0.10, zGround + 2.25, matWoodDark);
+  addLocalBox(5.2, 6.5, 1.48, 1.60, zGround + 1.05, zGround + 2.05, matWindow);
+  const [bulbX, bulbY] = uvToXY(4.4, 0.95);
+  const porchBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xffe4a0, emissiveIntensity: 0.45 })
+  );
+  porchBulb.position.set(bulbX, bulbY, zUpperSlab - 0.44);
+  houseGroup.add(porchBulb);
+
+  // 2º pavimento bege texturizado + platibanda + laje superior
+  addLocalBox(0.25, 8.75, 0.25, 6.15, zUpperSlab, zMainRoof, matStuccoBeige);
+  addLocalBox(0.25, 8.75, 0.25, 6.15, zMainRoof - 0.06, zMainRoof + 0.04, matSlabDark);
+  addLocalBox(0.25, 8.75, 0.25, 0.48, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Norte
+  addLocalBox(0.25, 8.75, 5.92, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Sul
+  addLocalBox(0.25, 0.48, 0.25, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Oeste
+  addLocalBox(8.52, 8.75, 0.25, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Leste
+
+  // 2 grandes janelões panorâmicos na face da Travessa Pardal + janela de esquina oeste
+  addLocalBox(0.85, 4.15, 0.21, 0.30, zUpperSlab + 0.95, zUpperSlab + 2.38, matWindow);
+  addLocalBox(4.55, 8.10, 0.21, 0.30, zUpperSlab + 0.95, zUpperSlab + 2.38, matWindow);
+  addLocalBox(0.21, 0.30, 0.58, 2.75, zUpperSlab + 0.95, zUpperSlab + 2.38, matWindow);
+
+  // Caixa d'água azul 1000L na laje + antena parabólica + tubo de elétrica
+  const [tkX, tkY] = uvToXY(5.6, 4.2);
+  const tank = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.60, 1.05, 14),
+    makeMat(0x1b6db2, 0.48, 0.08)
+  );
+  tank.rotation.x = Math.PI / 2;
+  tank.position.set(tkX, tkY, zMainRoof + 0.56);
+  tank.castShadow = true;
+  houseGroup.add(tank);
+
+  const [dishX, dishY] = uvToXY(0.08, 4.35);
+  const dish = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.08, 0.16, 16),
+    makeMat(0xdce2e8, 0.5, 0.3)
+  );
+  dish.position.set(dishX, dishY, zUpperSlab + 1.85);
+  dish.rotation.set(0.75, -0.45, yawAngle);
+  houseGroup.add(dish);
+
+  addLocalBox(0.10, 0.22, 3.15, 3.27, zUpperSlab - 1.2, zMainRoof + 0.95, matMetalGrey);
+
+  // 2. Ala Leste: Garagem com Portão Bege Basculante + Telhado Fibrocimento + Tijolo Cerâmico Aparente
+  addLocalBox(8.72, 14.5, 0.35, 5.95, zBaseMin, zGarFloor + 0.04, matFoundation);
+  addLocalBox(8.72, 14.5, 0.35, 5.95, zGarFloor, zGarFloor + 2.75, matStuccoBeige);
+  // Portão bege da garagem voltado para a Travessa Pardal
+  addLocalBox(9.10, 13.65, 0.27, 0.40, zGarFloor, zGarFloor + 2.48, matGarageGate);
+  // Telhado inclinado da garagem em fibrocimento cinza
+  const garRoofMesh = addLocalBox(8.70, 14.4, 0.15, 5.85, zGarFloor + 2.78, zGarFloor + 2.90, matCorrugated);
+  garRoofMesh.rotation.x = -0.09;
+  // Pavimento superior em tijolo cerâmico alaranjado + pilares e cinta de concreto (Vista 3)
+  addLocalBox(9.20, 14.5, 1.35, 5.90, zGarFloor + 2.95, zGarFloor + 5.65, matBrick);
+  addLocalBox(9.15, 14.55, 1.30, 5.95, zGarFloor + 5.55, zGarFloor + 5.78, matConcrete);
+  addLocalBox(9.15, 9.42, 1.30, 1.58, zGarFloor + 2.95, zGarFloor + 5.75, matConcrete);
+  addLocalBox(14.22, 14.52, 1.30, 1.58, zGarFloor + 2.95, zGarFloor + 5.75, matConcrete);
+
+  // 3. Ala Sul Superior (1 pavimento branco para a Rua Periquito + parede sul bege c/ portão azul + calha)
+  addLocalBox(-2.25, 0.35, 2.55, 7.15, zBaseMin, zWingBase + 0.05, matFoundation);
+  addLocalBox(-2.25, 0.35, 2.55, 7.15, zWingBase, zWingBase + 3.05, matWhiteWall);
+  addLocalBox(-2.28, -2.18, 2.55, 4.95, zWingBase + 3.05, zWingBase + 3.42, matWhiteWall); // Platibanda degrau
+  addLocalBox(-2.30, -2.20, 3.25, 5.10, zWingBase + 1.05, zWingBase + 2.15, matWindow); // Janela 4 folhas Rua Periquito
+  // Corpo sul anexo com reboco bege, porta azul c/ grade diagonal e telhado inclinado c/ viga e calha (Vista 2)
+  addLocalBox(0.30, 6.20, 5.95, 7.15, zBaseMin, zWingBase + 0.05, matFoundation);
+  addLocalBox(0.30, 6.20, 5.95, 7.15, zWingBase, zWingBase + 3.05, matStuccoBeige);
+  addLocalBox(3.85, 4.90, 7.10, 7.20, zWingBase + 0.05, zWingBase + 2.15, matBlueDoor); // Porta azul dos fundos
+  const wingRoof = addLocalBox(-2.45, 6.35, 2.45, 7.45, zWingBase + 3.10, zWingBase + 3.22, matCorrugated);
+  wingRoof.rotation.x = 0.07;
+  // Duas vigas de concreto salientes do beiral sul + calha horizontal galvanizada
+  addLocalBox(-2.42, -2.18, 6.85, 7.52, zWingBase + 2.75, zWingBase + 3.12, matConcrete);
+  addLocalBox(6.05, 6.30, 6.85, 7.52, zWingBase + 2.75, zWingBase + 3.12, matConcrete);
+  addLocalBox(-2.38, 6.25, 7.36, 7.52, zWingBase + 2.86, zWingBase + 3.00, matMetalGrey);
+
+  // 4. Muro Contínuo em Declive (bege c/ portão social na Travessa Pardal -> bloco cinza "NÃO JOGUE LIXO" na Rua Periquito)
+  const buildWallRun = (ax, ay, bx, by, thick, zTopOffA, zTopOffB, mat, zBaseDrop = 0.85) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.08) return;
+    const ang = Math.atan2(dy, dx);
+    const nx = (-dy / len) * (thick * 0.5);
+    const ny = (dx / len) * (thick * 0.5);
+    const za = sampleElev(ax, ay) + 0.14;
+    const zb = sampleElev(bx, by) + 0.14;
+    const zBotA = za - zBaseDrop;
+    const zBotB = zb - zBaseDrop;
+    const zTopA = za + zTopOffA;
+    const zTopB = zb + zTopOffB;
+
+    const pos = [
+      ax + nx, ay + ny, zBotA, bx + nx, by + ny, zBotB, bx + nx, by + ny, zTopB, ax + nx, ay + ny, zTopA,
+      ax - nx, ay - ny, zBotA, bx - nx, by - ny, zBotB, bx - nx, by - ny, zTopB, ax - nx, ay - ny, zTopA,
+      ax + nx, ay + ny, zTopA, bx + nx, by + ny, zTopB, bx - nx, by - ny, zTopB, ax - nx, ay - ny, zTopA,
+    ];
+    const uRep = Math.max(0.25, len / 4.0);
+    const uvs = [
+      0, 0, uRep, 0, uRep, 1, 0, 1,
+      0, 0, uRep, 0, uRep, 1, 0, 1,
+      0, 0, uRep, 0, uRep, 0.1, 0, 0.1,
+    ];
+    const idx = [
+      0, 1, 2, 0, 2, 3,
+      4, 5, 6, 4, 6, 7,
+      8, 9, 10, 8, 10, 11,
+    ];
+    const m = new THREE.Mesh(buildGeometryFromBuffers(pos, uvs, null, idx), mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    houseGroup.add(m);
+    void ang;
+  };
+
+  // Trecho Travessa Pardal (entre portão da garagem e portão social até a esquina)
+  buildWallRun(-194.2, 201.6, -196.4, 200.9, 0.22, 1.95, 1.95, matStuccoBeige);
+  buildWallRun(-201.2, 199.4, -208.9, 196.7, 0.22, 1.85, 1.82, matStuccoBeige);
+  // Portão social bege/metal perto da esquina noroeste
+  buildWallRun(-208.9, 196.7, -210.0, 196.3, 0.10, 1.90, 1.90, makeMat(0x8e795e, 0.65, 0.35), 0.1);
+  // Curva da esquina até início da subida da Rua Periquito
+  buildWallRun(-210.0, 196.3, -211.7, 195.7, 0.22, 1.82, 1.82, matStuccoBeige);
+  buildWallRun(-211.7, 195.7, -212.8, 194.3, 0.22, 1.82, 1.82, matStuccoBeige);
+  buildWallRun(-212.8, 194.3, -212.9, 191.7, 0.22, 1.82, 1.85, matStuccoBeige);
+  // Trecho superior em blocos de concreto aparentes com "NÃO JOGUE LIXO" (Vista 1 & 2)
+  buildWallRun(-212.9, 191.7, -212.4, 187.8, 0.24, 2.08, 2.08, matBlockWall);
+  // Portão metálico cinza estriado na extremidade sul da Rua Periquito
+  buildWallRun(-212.4, 187.8, -211.8, 185.6, 0.12, 2.15, 2.15, matMetalGrey, 0.15);
+
+  group.add(houseGroup);
+
+  // Registrar fachada norte principal para teleporte/referência sem sobrescrever com painel genérico
+  const [faX, faY] = uvToXY(0.3, 0.3);
+  const [fbX, fbY] = uvToXY(8.7, 0.3);
+  allFrontWalls.push({
+    id: bId,
+    a: [faX, faY],
+    b: [fbX, fbY],
+    nx: -SX,
+    ny: -SY,
+    midX: 0.5 * (faX + fbX),
+    midY: 0.5 * (faY + fbY),
+    za: zCorner,
+    zb: zGar,
+    zSill: zGround,
+    h: 6.1,
+    streetName: 'Travessa Pardal',
+    isCustom3D: true,
+  });
+  void furnitureGroup;
+}
+
+// ── Construtor Principal do Bairro 3D Realista ────────────────────────────────
+export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
+  const { sampleElev } = terrain;
+  const group = new THREE.Group();
+  group.name = 'bairro_pedreira_realista';
+
+  const furnitureGroup = new THREE.Group();
+  furnitureGroup.name = 'mobiliario_urbano';
+
+  onProgress?.('Carregando malha viária contínua, MG-462, quadras e fachadas...', 34);
+
+  const [
+    osmResp,
+    viarioResp,
+    cqResp,
+    courtLevelsResp,
+    bldResp,
+    geoBldResp,
+    adjResp,
+    labelsResp,
+    fachadasResp,
+    placesResp,
+    osmPoisResp,
+    mapillaryResp,
+    kartaviewResp,
+    gisResp,
+  ] = await Promise.all([
+    fetch('osm_cache.json'),
+    fetch('referencias_satelite/geoportal_edgv_1000_sistema_viario_poligono_pedreira.geojson'),
+    fetch('referencias_satelite/geoportal_edgv_1000_campo_quadra_poligono_pedreira.geojson'),
+    fetch('/api/court-levels').catch(() => null),
+    fetch('overture_buildings_modelados.geojson'),
+    fetch('referencias_satelite/geoportal_edgv_1000_edificacao_poligono_pedreira.geojson').catch(() => null),
+    fetch('ajustes_manuais_edificacoes.geojson').catch(() => null),
+    fetch('labels.json'),
+    fetch('/api/fachadas').catch(() => null),
+    fetch('/api/places-pedreira').catch(() => null),
+    fetch('/api/osm-pois').catch(() => null),
+    fetch('/api/mapillary-images').catch(() => null),
+    fetch('/api/kartaview-images').catch(() => null),
+    fetch('/api/gis-layers').catch(() => null),
+  ]);
+
+  const [
+    osmData,
+    viarioGeo,
+    cqGeo,
+    courtLevels,
+    bldGeo,
+    geoBldGeo,
+    adjGeo,
+    labelsJson,
+    fachadasList,
+    placesData,
+    osmPoisData,
+    mapillaryData,
+    kartaviewData,
+    gisData,
+  ] = await Promise.all([
+    osmResp.json(),
+    viarioResp.json(),
+    cqResp.json(),
+    courtLevelsResp && courtLevelsResp.ok ? courtLevelsResp.json() : {},
+    bldResp.json(),
+    geoBldResp && geoBldResp.ok ? geoBldResp.json().catch(() => null) : null,
+    adjResp && adjResp.ok ? adjResp.json() : null,
+    labelsResp.json(),
+    fachadasResp && fachadasResp.ok ? fachadasResp.json() : [],
+    placesResp ? placesResp.json().catch(() => ({ enabled: false, places: [] })) : { enabled: false, places: [] },
+    osmPoisResp && osmPoisResp.ok ? osmPoisResp.json().catch(() => ({ pois: [] })) : { pois: [] },
+    mapillaryResp && mapillaryResp.ok ? mapillaryResp.json().catch(() => ({ enabled: false, images: [] })) : { enabled: false, images: [] },
+    kartaviewResp && kartaviewResp.ok ? kartaviewResp.json().catch(() => ({ enabled: false, images: [] })) : { enabled: false, images: [] },
+    gisResp && gisResp.ok ? gisResp.json().catch(() => null) : null,
+  ]);
+  const initialQuotaExceeded = Boolean(placesResp && placesResp.status === 429) || Boolean(placesData?.quotaExceeded);
+
+  const R = 700;
+  const clampXY = (x, y) => Math.abs(x) <= R + 35 && Math.abs(y) <= R + 35;
+
+  const BLOCK_CELL = 2.0;
+  const blockedCells = new Set();
+  const markBlockedBox = (minX, minY, maxX, maxY, pad = 1.5) => {
+    const x0 = Math.floor((minX - pad) / BLOCK_CELL);
+    const x1 = Math.ceil((maxX + pad) / BLOCK_CELL);
+    const y0 = Math.floor((minY - pad) / BLOCK_CELL);
+    const y1 = Math.ceil((maxY + pad) / BLOCK_CELL);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gy = y0; gy <= y1; gy++) blockedCells.add(`${gx},${gy}`);
+    }
+  };
+  const markBlockedSeg = (ax, ay, bx, by, halfW = 3.5) => {
+    const len = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.ceil(len / 1.5));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      markBlockedBox(px, py, px, py, halfW);
+    }
+  };
+  const isSpotBlocked = (mx, my) => blockedCells.has(`${Math.floor(mx / BLOCK_CELL)},${Math.floor(my / BLOCK_CELL)}`);
+
+  // ── 0. Pré-indexação Completa de Edificações (Geoportal 1:1000 em Todo o Bairro + Overture) ──
+  const REF_HOUSE_ID = 'af70e86f-f306-46cd-a3ae-afa83517e829';
+  const CORRIDOR_CX = -205.0;
+  const CORRIDOR_CY = 195.0;
+  const CORRIDOR_RADIUS = 115.0;
+
+  let refHouseSpot = null;
+  let refHouseRingLocal = null;
+  const manualEntries = [];
+  if (adjGeo?.features?.length) {
+    for (const af of adjGeo.features) {
+      if (af?.id === REF_HOUSE_ID || af?.properties?.tipo === 'pegada_casa_indicada_pelo_usuario') {
+        refHouseSpot = {
+          nome: 'Casa de Referência · Travessa Pardal, 39',
+          x: -218.5,
+          z: -198.0,
+          lookX: -204.5,
+          lookZ: -193.8,
+        };
+        const ring = af.geometry?.coordinates?.[0];
+        if (Array.isArray(ring) && ring.length >= 3) {
+          refHouseRingLocal = ring.map((c) => lonLatToLocal(c[0], c[1]));
+        }
+      }
+      manualEntries.push({ feat: af, coordType: 'lonlat' });
+    }
+  }
+
+  // Pré-indexar polígonos de vias e quadras para impedir edificações sobre pista, cruzamentos ou campos
+  const preViarioPolys = [];
+  for (const feat of viarioGeo?.features || []) {
+    if (IGNORED_VIARIO_OIDS.has(feat?.properties?.OBJECTID)) continue;
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    for (const poly of polys) {
+      const rings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
+      if (!rings[0] || rings[0].length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of rings[0]) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      }
+      if (maxX < MIN_C || minX > MAX_C || maxY < MIN_C || minY > MAX_C) continue;
+      preViarioPolys.push({ rings, bbox: [minX, minY, maxX, maxY] });
+    }
+  }
+  const preCourtPolys = [];
+  for (const feat of cqGeo?.features || []) {
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    for (const poly of polys) {
+      const rings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
+      if (!rings[0] || rings[0].length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of rings[0]) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      }
+      preCourtPolys.push({ rings, bbox: [minX, minY, maxX, maxY] });
+    }
+  }
+
+  const isInsidePrePoly = (px, py, list) => {
+    for (const item of list) {
+      const [x0, y0, x1, y1] = item.bbox;
+      if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+      if (pointInRings(px, py, item.rings)) return true;
+    }
+    return false;
+  };
+
+  // Pré-indexar dicas de altura, comércios e escolas (Google Places, OSM, labels, laudos SV)
+  const laudoHeightById = new Map();
+  for (const f of fachadasList || []) {
+    if (f?.building_id && Number.isFinite(Number(f.altura_m))) {
+      laudoHeightById.set(f.building_id, Number(f.altura_m));
+    }
+  }
+  const commercialPts = [];
+  for (const p of placesData?.places || []) {
+    if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) {
+      const [lx, ly] = lonLatToLocal(p.lon, p.lat);
+      if (clampXY(lx, ly)) commercialPts.push([lx, ly]);
+    }
+  }
+  for (const poi of osmPoisData?.pois || []) {
+    if (Number.isFinite(poi.lat) && Number.isFinite(poi.lon)) {
+      const [lx, ly] = lonLatToLocal(poi.lon, poi.lat);
+      if (clampXY(lx, ly)) commercialPts.push([lx, ly]);
+    }
+  }
+  const schoolPts = [];
+  for (const lbl of labelsJson?.labels || []) {
+    if (lbl?.tipo === 'escola' && Number.isFinite(lbl.x) && Number.isFinite(lbl.y)) {
+      schoolPts.push([lbl.x, lbl.y]);
+    }
+  }
+
+  const snapStoryHeight = (rawH, isRuin = false, isCommercial = false) => {
+    if (isRuin) return 2.85;
+    if (rawH >= 8.2) return 9.30;
+    if (rawH >= 4.9) return 6.20;
+    if (isCommercial) return 3.55;
+    if (rawH < 2.95) return 2.85;
+    return 3.15;
+  };
+
+  const overlapsRefHouse = (pts, ax) => {
+    if (!refHouseRingLocal) return false;
+    if (pointInRing(ax.cx, ax.cy, refHouseRingLocal)) return true;
+    for (const p of pts) {
+      if (pointInRing(p[0], p[1], refHouseRingLocal)) return true;
+      for (let i = 0; i < refHouseRingLocal.length; i++) {
+        const a = refHouseRingLocal[i];
+        const b = refHouseRingLocal[(i + 1) % refHouseRingLocal.length];
+        if (distPointToSeg2D(p[0], p[1], a[0], a[1], b[0], b[1]) < 1.35) return true;
+      }
+    }
+    return false;
+  };
+
+  const simplifyRingClean = (pts) => {
+    if (pts.length <= 4) return pts;
+    const dedup = [];
+    for (let i = 0; i < pts.length; i++) {
+      const cur = pts[i];
+      const prev = dedup[dedup.length - 1];
+      if (!prev || Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) >= 0.24) {
+        dedup.push(cur);
+      }
+    }
+    if (dedup.length > 3 && Math.hypot(dedup[0][0] - dedup[dedup.length - 1][0], dedup[0][1] - dedup[dedup.length - 1][1]) < 0.24) {
+      dedup.pop();
+    }
+    if (dedup.length <= 4) return dedup;
+    const out = [];
+    const n = dedup.length;
+    for (let i = 0; i < n; i++) {
+      const a = dedup[(i - 1 + n) % n];
+      const b = dedup[i];
+      const c = dedup[(i + 1) % n];
+      const d = distPointToSeg2D(b[0], b[1], a[0], a[1], c[0], c[1]);
+      if (d >= 0.11 || out.length + (n - i) <= 3) out.push(b);
+    }
+    return out.length >= 3 ? out : dedup;
+  };
+
+  const normalizePolygonPts = (ringRaw, coordType) => {
+    if (!ringRaw || ringRaw.length < 3) return null;
+    const raw = [];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const c of ringRaw) {
+      const [x, y] = coordType === 'utm' ? utmToLocal(c[0], c[1]) : lonLatToLocal(c[0], c[1]);
+      raw.push([x, y]);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    if (raw.length < 3 || !clampXY(0.5 * (minX + maxX), 0.5 * (minY + maxY))) return null;
+    if (raw.length > 3 && Math.hypot(raw[0][0] - raw[raw.length - 1][0], raw[0][1] - raw[raw.length - 1][1]) < 0.05) {
+      raw.pop();
+    }
+    const pts = simplifyRingClean(raw);
+    if (pts.length < 3) return null;
+
+    let area2 = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p0 = pts[i];
+      const p1 = pts[(i + 1) % pts.length];
+      area2 += p0[0] * p1[1] - p1[0] * p0[1];
+    }
+    if (area2 < 0) pts.reverse();
+    const ax = getPolygonMajorAxis(pts);
+    return { pts, minX, maxX, minY, maxY, ax, areaM2: Math.abs(area2) * 0.5 };
+  };
+
+  // Coletar TODAS as edificações Geoportal 1:1000 dentro do recorte do bairro (com grade espacial rápida)
+  const GP_CELL = 24;
+  const gpBuckets = new Map();
+  const geoportalEntries = [];
+  for (const feat of geoBldGeo?.features || []) {
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    const prop = feat.properties || {};
+    const oid = prop.OBJECTID;
+    const isRuinOrBrick = prop.LAYER === 'ED_CONSTRUCAO_FUNDACAO_RUINA';
+    for (const poly of polys) {
+      const norm = normalizePolygonPts(poly[0], 'utm');
+      if (!norm || norm.areaM2 < 4.0) continue;
+      if (overlapsRefHouse(norm.pts, norm.ax)) continue;
+      if (isInsidePrePoly(norm.ax.cx, norm.ax.cy, preViarioPolys)) continue;
+      if (isInsidePrePoly(norm.ax.cx, norm.ax.cy, preCourtPolys)) continue;
+
+      const distCorridor = Math.hypot(norm.ax.cx - CORRIDOR_CX, norm.ax.cy - CORRIDOR_CY);
+      const isCommercialPoi = commercialPts.some(([px, py]) => Math.hypot(px - norm.ax.cx, py - norm.ax.cy) < 16.5);
+      const isSchool = schoolPts.some(([px, py]) => Math.hypot(px - norm.ax.cx, py - norm.ax.cy) < 42.0) && norm.areaM2 > 75;
+      const entry = {
+        bId: `gp1k_${oid || geoportalEntries.length}`,
+        prop,
+        isRefHouse: false,
+        isGeoportal: true,
+        isPriorityNeighborhood: distCorridor <= CORRIDOR_RADIUS,
+        isRuinOrBrick,
+        isCommercialPoi,
+        isSchool,
+        distCorridor,
+        ...norm,
+      };
+      geoportalEntries.push(entry);
+      const cx0 = Math.floor((norm.minX - 2) / GP_CELL);
+      const cx1 = Math.ceil((norm.maxX + 2) / GP_CELL);
+      const cy0 = Math.floor((norm.minY - 2) / GP_CELL);
+      const cy1 = Math.ceil((norm.maxY + 2) / GP_CELL);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const k = `${cx},${cy}`;
+          let list = gpBuckets.get(k);
+          if (!list) { list = []; gpBuckets.set(k, list); }
+          list.push(entry);
+        }
+      }
+    }
+  }
+
+  const findNearbyGeoportal = (px, py, pad = 2) => {
+    const out = [];
+    const cx0 = Math.floor((px - pad) / GP_CELL);
+    const cx1 = Math.ceil((px + pad) / GP_CELL);
+    const cy0 = Math.floor((py - pad) / GP_CELL);
+    const cy1 = Math.ceil((py + pad) / GP_CELL);
+    const seen = new Set();
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const list = gpBuckets.get(`${cx},${cy}`);
+        if (!list) continue;
+        for (const gp of list) {
+          if (!seen.has(gp.bId)) {
+            seen.add(gp.bId);
+            out.push(gp);
+          }
+        }
+      }
+    }
+    return out;
+  };
+
+  // Filtrar Overture apenas para áreas fora da cobertura Geoportal 1:1000 (preservando dicas de altura)
+  const ovRaw = (bldGeo?.features || []).filter(
+    (f) => f?.id !== REF_HOUSE_ID && f?.properties?.source_id !== REF_HOUSE_ID
+  );
+  const ovHints = [];
+  const overtureEntries = [];
+  let bParseCounter = 0;
+
+  for (const feat of ovRaw) {
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    const prop = feat.properties || {};
+    const bId = feat.id || prop.source_id || `bld_${bParseCounter}`;
+    for (const poly of polys) {
+      const norm = normalizePolygonPts(poly[0], 'lonlat');
+      if (!norm) continue;
+      if (overlapsRefHouse(norm.pts, norm.ax)) continue;
+      if (isInsidePrePoly(norm.ax.cx, norm.ax.cy, preViarioPolys)) continue;
+      if (isInsidePrePoly(norm.ax.cx, norm.ax.cy, preCourtPolys)) continue;
+
+      const distC = Math.hypot(norm.ax.cx - CORRIDOR_CX, norm.ax.cy - CORRIDOR_CY);
+      const areaApprox = norm.ax.lenU * norm.ax.lenV;
+      const ovHash = Math.abs(Math.round(norm.ax.cx * 17 + norm.ax.cy * 31));
+      const isCommercialPoi = commercialPts.some(([px, py]) => Math.hypot(px - norm.ax.cx, py - norm.ax.cy) < 18.0);
+      const isSchool = schoolPts.some(([px, py]) => Math.hypot(px - norm.ax.cx, py - norm.ax.cy) < 42.0) && norm.areaM2 > 75;
+      const rawOvH = Number(prop.height || prop.altura_m || laudoHeightById.get(bId) || 0);
+      const baseH = rawOvH > 0
+        ? snapStoryHeight(rawOvH, false, isCommercialPoi)
+        : (isSchool ? 6.20 : areaApprox > 195 ? 6.20 : areaApprox > 95 && ovHash % 3 === 0 ? 6.20 : isCommercialPoi ? 3.55 : 3.15);
+
+      const nearGp = findNearbyGeoportal(norm.ax.cx, norm.ax.cy, Math.max(8, norm.ax.lenU * 0.6));
+      let replacedByGeoportal = false;
+      for (const gp of nearGp) {
+        if (
+          pointInRing(gp.ax.cx, gp.ax.cy, norm.pts) ||
+          pointInRing(norm.ax.cx, norm.ax.cy, gp.pts) ||
+          Math.hypot(gp.ax.cx - norm.ax.cx, gp.ax.cy - norm.ax.cy) < 7.0
+        ) {
+          replacedByGeoportal = true;
+          break;
+        }
+      }
+      if (replacedByGeoportal) {
+        ovHints.push({ cx: norm.ax.cx, cy: norm.ax.cy, h: baseH });
+      } else {
+        overtureEntries.push({
+          bId,
+          prop,
+          isRefHouse: false,
+          isGeoportal: false,
+          isPriorityNeighborhood: distC <= CORRIDOR_RADIUS + 8,
+          isRuinOrBrick: false,
+          isCommercialPoi,
+          isSchool,
+          inheritedHeight: baseH,
+          ...norm,
+        });
+      }
+      bParseCounter++;
+    }
+  }
+
+  // Calibrar alturas arquitetônicas reais (pavimentos fechados) para as 2.900+ feições Geoportal 1:1000
+  for (const gp of geoportalEntries) {
+    const nearGp = findNearbyGeoportal(gp.ax.cx, gp.ax.cy, 11.0);
+    let clusterCount = 0;
+    let clusterMaxArea = gp.areaM2;
+    for (const other of nearGp) {
+      if (Math.hypot(other.ax.cx - gp.ax.cx, other.ax.cy - gp.ax.cy) <= 10.5) {
+        clusterCount++;
+        if (other.areaM2 > clusterMaxArea) clusterMaxArea = other.areaM2;
+      }
+    }
+    const gHash = Math.abs(Math.round(gp.ax.cx * 17 + gp.ax.cy * 31));
+    const laudoH = laudoHeightById.get(gp.bId);
+    if (gp.isRuinOrBrick) {
+      gp.inheritedHeight = 2.85;
+    } else if (laudoH != null) {
+      gp.inheritedHeight = snapStoryHeight(laudoH, false, gp.isCommercialPoi);
+    } else if (gp.isSchool) {
+      gp.inheritedHeight = 6.20;
+    } else if (gp.areaM2 < 24 && clusterCount > 1 && gp.areaM2 < clusterMaxArea * 0.55) {
+      // Puxado / garagem / varanda lateral térrea escalonada
+      gp.inheritedHeight = 2.85;
+      gp.isAnnex = true;
+    } else if (gp.areaM2 > 240 && gHash % 4 === 0) {
+      gp.inheritedHeight = 9.30; // 3 pavimentos (pequeno prédio residencial/misto)
+    } else if (gp.areaM2 > 135 || (gp.areaM2 > 68 && gHash % 3 === 0)) {
+      gp.inheritedHeight = 6.20; // 2 pavimentos (sobrado)
+    } else if (gp.isCommercialPoi) {
+      gp.inheritedHeight = gp.areaM2 > 95 ? 6.20 : 3.55;
+    } else {
+      gp.inheritedHeight = 3.15; // 1 pavimento residencial padrão
+    }
+  }
+
+  const parsedBuildings = [];
+  for (const me of manualEntries) {
+    const geom = me.feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    const prop = me.feat.properties || {};
+    const bId = me.feat.id || prop.source_id || `adj_${bParseCounter++}`;
+    const isRefHouse = prop.tipo === 'pegada_casa_indicada_pelo_usuario';
+    for (const poly of polys) {
+      const norm = normalizePolygonPts(poly[0], 'lonlat');
+      if (!norm) continue;
+      parsedBuildings.push({
+        bId,
+        prop,
+        isRefHouse,
+        isGeoportal: false,
+        isPriorityNeighborhood: true,
+        isRuinOrBrick: false,
+        isCommercialPoi: false,
+        isSchool: false,
+        inheritedHeight: 3.15,
+        ...norm,
+      });
+    }
+  }
+  parsedBuildings.push(...geoportalEntries, ...overtureEntries);
+
+  const BLD_CELL = 24;
+  const bldBuckets = new Map();
+  for (const bEntry of parsedBuildings) {
+    markBlockedBox(bEntry.minX, bEntry.minY, bEntry.maxX, bEntry.maxY, 1.4);
+    const cx0 = Math.floor((bEntry.minX - 2) / BLD_CELL);
+    const cx1 = Math.ceil((bEntry.maxX + 2) / BLD_CELL);
+    const cy0 = Math.floor((bEntry.minY - 2) / BLD_CELL);
+    const cy1 = Math.ceil((bEntry.maxY + 2) / BLD_CELL);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const k = `${cx},${cy}`;
+        let list = bldBuckets.get(k);
+        if (!list) { list = []; bldBuckets.set(k, list); }
+        list.push(bEntry);
+      }
+    }
+  }
+
+  function isInsideBuilding(px, py, pad = 0.45) {
+    const list = bldBuckets.get(`${Math.floor(px / BLD_CELL)},${Math.floor(py / BLD_CELL)}`);
+    if (!list) return false;
+    for (const b of list) {
+      if (px < b.minX - pad || px > b.maxX + pad || py < b.minY - pad || py > b.maxY + pad) continue;
+      if (pointInRing(px, py, b.pts)) return true;
+      if (pad > 0) {
+        for (let i = 0; i < b.pts.length; i++) {
+          const a = b.pts[i];
+          const c = b.pts[(i + 1) % b.pts.length];
+          if (distPointToSeg2D(px, py, a[0], a[1], c[0], c[1]) < pad) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // ── 1. Vias Contínuas OSM + Rodovia MG-462 + Cruzamentos Limpos Geoportal ─────
+  onProgress?.('Construindo ruas contínuas, cruzamentos limpos, calçadas e MG-462...', 48);
+
+  const roadPos = [];
+  const roadUv = [];
+  const roadIdx = [];
+  const brRoadPos = [];
+  const brRoadUv = [];
+  const brRoadIdx = [];
+  const geoRoadPos = [];
+  const geoRoadUv = [];
+  const geoRoadIdx = [];
+  const sidewalkPos = [];
+  const sidewalkUv = [];
+  const sidewalkIdx = [];
+  const pedPos = [];
+  const pedUv = [];
+  const pedIdx = [];
+  const yellowPos = [];
+  const yellowIdx = [];
+  const whitePos = [];
+  const whiteIdx = [];
+  const railPos = [];
+  const railIdx = [];
+
+  const radarStreets = [];
+  const roadPoints = [];
+  const lampPositions = [];
+  const lampSeen = new Set();
+  const polesByWay = new Map();
+  const drivableSegments = []; // { wayId, hw, ax, ay, bx, by, halfAsph, streetName }
+  const urbanWayRoads = [];
+
+  // 1A. Coleta e indexação completa da malha OSM antes de gerar calçadas, faixas e postes
+  const osmList = Array.isArray(osmData) ? osmData : osmData.elements || Object.values(osmData);
+  const nodeLookup = {};
+  for (const el of osmList) {
+    if (el?.type === 'node' && el.lat != null && el.lon != null) nodeLookup[el.id] = [el.lat, el.lon];
+  }
+
+  const travessaPeriquitoWays = [];
+  for (const el of osmList) {
+    if (el?.type !== 'way' || !el.tags?.highway) continue;
+    if (IGNORED_OSM_WAYS.has(el.id)) continue;
+    const hw = el.tags.highway;
+    let rawPts = [];
+    if (Array.isArray(el.geometry)) {
+      let geomArr = el.geometry;
+      // Guarda defensiva: remover ponta inexistente da Travessa Pardal além da Rua Periquito
+      if (el.id === 485514441 && geomArr.length > 4) geomArr = geomArr.slice(0, 4);
+      rawPts = geomArr.map((g) => lonLatToLocal(g.lon, g.lat));
+    } else if (Array.isArray(el.nodes)) {
+      let nodeIds = el.nodes;
+      if (el.id === 485514441 && nodeIds.length > 4) nodeIds = nodeIds.slice(0, 4);
+      for (const nid of nodeIds) {
+        const ll = nodeLookup[nid];
+        if (ll) rawPts.push(lonLatToLocal(ll[1], ll[0]));
+      }
+    }
+    rawPts = realignRoadPolyLocal(el.id, rawPts);
+    const filteredPts = rawPts.filter(([x, y]) => clampXY(x, y));
+    if (filteredPts.length < 2) continue;
+
+    const pts = resamplePolyline(filteredPts, 2.5);
+    const isPed = hw === 'footway' || hw === 'path' || hw === 'steps' || hw === 'pedestrian';
+    const isBR = hw === 'primary' || hw === 'trunk' || hw === 'motorway';
+    let totalW = LARGURA_TOTAL[hw] || 6.4;
+    if (el.id === 485514441) totalW = 3.5;
+    else if (el.id === 756122191) totalW = 4.8;
+    const streetName = fixStreetName(el.tags.name || el.tags.ref || '');
+
+    if (isPed) {
+      appendRibbon(pts, totalW * 0.5, sampleElev, 0.27, pedPos, pedUv, pedIdx, 0.4);
+      continue;
+    }
+
+    let asphW = larguraAsfalto(totalW, hw);
+    if (el.id === 485514441) asphW = 3.5;
+    else if (el.id === 756122191) asphW = 4.5;
+    const halfAsph = asphW * 0.5;
+    radarStreets.push(filteredPts);
+    urbanWayRoads.push({ wayId: el.id, hw, isBR, totalW, asphW, halfAsph, streetName, filteredPts, pts });
+
+    for (let i = 0; i < filteredPts.length - 1; i++) {
+      const [ax, ay] = filteredPts[i];
+      const [bx, by] = filteredPts[i + 1];
+      markBlockedSeg(ax, ay, bx, by, totalW * 0.55 + 1.1);
+      const segObj = { wayId: el.id, hw, ax, ay, bx, by, halfAsph, streetName };
+      drivableSegments.push(segObj);
+      if (el.id === 485514441 || el.id === 756122191) travessaPeriquitoWays.push(segObj);
+
+      const segLen = Math.hypot(bx - ax, by - ay);
+      const hdg = Math.atan2(-(bx - ax), by - ay);
+      const steps = Math.max(1, Math.ceil(segLen / 7));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const rx = ax + (bx - ax) * t;
+        const ry = ay + (by - ay) * t;
+        roadPoints.push({ x: rx, z: -ry, heading: hdg, name: streetName, isBR });
+      }
+    }
+
+    // Faixa contínua de asfalto assentada acima do leito escavado (-0.28m) com aba central
+    if (isBR) {
+      appendRoadRibbon3(pts, halfAsph, sampleElev, 0.30, brRoadPos, brRoadUv, brRoadIdx, 0.14);
+    } else {
+      appendRoadRibbon3(pts, halfAsph, sampleElev, 0.28, roadPos, roadUv, roadIdx, 0.15);
+    }
+  }
+
+  // Garantia local no mesh do terreno: zero barranco cruzando Travessa Pardal e Rua Periquito
+  if (terrain?.terrainMesh?.geometry && travessaPeriquitoWays.length) {
+    const tPos = terrain.terrainMesh.geometry.attributes.position;
+    let touched = false;
+    for (let i = 0; i < tPos.count; i++) {
+      const vx = tPos.getX(i);
+      const vy = tPos.getY(i);
+      if (vx < -255 || vx > -170 || vy < 155 || vy > 235) continue;
+      let bestD = Infinity;
+      let bestHalf = 2.0;
+      let bestRoadZ = 0;
+      for (const s of travessaPeriquitoWays) {
+        const abx = s.bx - s.ax;
+        const aby = s.by - s.ay;
+        const len2 = abx * abx + aby * aby;
+        const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((vx - s.ax) * abx + (vy - s.ay) * aby) / len2)) : 0;
+        const px = s.ax + abx * t;
+        const py = s.ay + aby * t;
+        const d = Math.hypot(vx - px, vy - py);
+        if (d < bestD) {
+          bestD = d;
+          bestHalf = s.halfAsph;
+          bestRoadZ = sampleElev(px, py);
+        }
+      }
+      if (bestD < bestHalf + 1.8) {
+        const capZ = bestRoadZ - 0.04;
+        if (tPos.getZ(i) > capZ) {
+          tPos.setZ(i, capZ);
+          touched = true;
+        }
+      }
+    }
+    if (touched) {
+      tPos.needsUpdate = true;
+      terrain.terrainMesh.geometry.computeVertexNormals();
+    }
+  }
+
+  // Índice espacial de segmentos viários (usado em calçadas, faixas, meio-fio, postes, placas e kart)
+  const DR_CELL = 24;
+  const drBuckets = new Map();
+  for (const s of drivableSegments) {
+    const x0 = Math.floor(Math.min(s.ax, s.bx) / DR_CELL);
+    const x1 = Math.ceil(Math.max(s.ax, s.bx) / DR_CELL);
+    const y0 = Math.floor(Math.min(s.ay, s.by) / DR_CELL);
+    const y1 = Math.ceil(Math.max(s.ay, s.by) / DR_CELL);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cy = y0; cy <= y1; cy++) {
+        const k = `${cx},${cy}`;
+        let list = drBuckets.get(k);
+        if (!list) { list = []; drBuckets.set(k, list); }
+        list.push(s);
+      }
+    }
+  }
+
+  function findNearestRoadForPoint(px, py) {
+    const cx = Math.floor(px / DR_CELL);
+    const cy = Math.floor(py / DR_CELL);
+    let bestD = Infinity;
+    let bestPt = null;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = drBuckets.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (const s of list) {
+          const abx = s.bx - s.ax;
+          const aby = s.by - s.ay;
+          const len2 = abx * abx + aby * aby;
+          const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((px - s.ax) * abx + (py - s.ay) * aby) / len2)) : 0;
+          const rx = s.ax + abx * t;
+          const ry = s.ay + aby * t;
+          const d = Math.hypot(px - rx, py - ry);
+          if (d < bestD) {
+            bestD = d;
+            const segLen = Math.sqrt(len2) || 1;
+            const tx = abx / segLen;
+            const ty = aby / segLen;
+            bestPt = {
+              wayId: s.wayId,
+              hw: s.hw,
+              x: rx,
+              y: ry,
+              d,
+              tx,
+              ty,
+              nx: -ty,
+              ny: tx,
+              halfAsph: s.halfAsph,
+              streetName: s.streetName,
+            };
+          }
+        }
+      }
+    }
+    return bestPt;
+  }
+
+  function findOtherRoadHit(px, py, excludeWayId, pad = 0.65) {
+    const cx = Math.floor(px / DR_CELL);
+    const cy = Math.floor(py / DR_CELL);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = drBuckets.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (const s of list) {
+          if (s.wayId === excludeWayId) continue;
+          const d = distPointToSeg2D(px, py, s.ax, s.ay, s.bx, s.by);
+          if (d < s.halfAsph + pad) return s;
+        }
+      }
+    }
+    return null;
+  }
+
+  function isOnAnyRoadAsphalt(px, py, extraPad = 0.2) {
+    const cx = Math.floor(px / DR_CELL);
+    const cy = Math.floor(py / DR_CELL);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = drBuckets.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (const s of list) {
+          const d = distPointToSeg2D(px, py, s.ax, s.ay, s.bx, s.by);
+          if (d < s.halfAsph + extraPad) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // 1B. Polígonos oficiais de asfalto do Geoportal (alargamentos, esquinas e cruzamentos)
+  const geoportalRoadPolys = [];
+  const geoportalCrossings = [];
+  for (const feat of viarioGeo.features || []) {
+    if (IGNORED_VIARIO_OIDS.has(feat?.properties?.OBJECTID)) continue;
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const isCrossing = feat?.properties?.LAYER === 'GE_CRUZAMENTO';
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+    for (const poly of polys) {
+      const localRings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
+      if (!localRings[0] || localRings[0].length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of localRings[0]) {
+        if (p[0] < minX) minX = p[0];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[1] > maxY) maxY = p[1];
+      }
+      if (maxX < MIN_C || minX > MAX_C || maxY < MIN_C || minY > MAX_C) continue;
+      const entry = { rings: localRings, bbox: [minX, minY, maxX, maxY], isCrossing };
+      geoportalRoadPolys.push(entry);
+      if (isCrossing) geoportalCrossings.push(entry);
+      appendTriangulatedPolygon(localRings, sampleElev, isCrossing ? 0.27 : 0.26, geoRoadPos, geoRoadUv, geoRoadIdx, 0.15);
+      for (let gx = Math.floor(minX / BLOCK_CELL); gx <= Math.ceil(maxX / BLOCK_CELL); gx++) {
+        for (let gy = Math.floor(minY / BLOCK_CELL); gy <= Math.ceil(maxY / BLOCK_CELL); gy++) {
+          const cx = (gx + 0.5) * BLOCK_CELL;
+          const cy = (gy + 0.5) * BLOCK_CELL;
+          if (pointInRings(cx, cy, localRings)) blockedCells.add(`${gx},${gy}`);
+        }
+      }
+    }
+  }
+
+  function isInsideCrossing(px, py) {
+    for (const cr of geoportalCrossings) {
+      const [x0, y0, x1, y1] = cr.bbox;
+      if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+      if (pointInRings(px, py, cr.rings)) return true;
+    }
+    return false;
+  }
+
+  // 1C. Calçadas Recortadas nos Cruzamentos, Sinalização, Defensas MG-462 e Postes Validados
+  for (const road of urbanWayRoads) {
+    if (road.isBR) {
+      // Rodovia MG-462 (BR): faixas brancas de bordo + faixa amarela dupla central + defensas metálicas
+      appendRibbon(road.pts, 0.09, sampleElev, 0.335, whitePos, null, whiteIdx, 0.15, road.halfAsph - 1.45);
+      appendRibbon(road.pts, 0.09, sampleElev, 0.335, whitePos, null, whiteIdx, 0.15, -(road.halfAsph - 1.45));
+      appendRibbon(road.pts, 0.075, sampleElev, 0.335, yellowPos, null, yellowIdx, 0.15, 0.15);
+      appendRibbon(road.pts, 0.075, sampleElev, 0.335, yellowPos, null, yellowIdx, 0.15, -0.15);
+
+      for (const side of [-1, 1]) {
+        const off = side * (road.halfAsph + 0.22);
+        for (let i = 0; i < road.pts.length - 1; i += 2) {
+          const p0 = road.pts[i];
+          const p1 = road.pts[Math.min(road.pts.length - 1, i + 2)];
+          const dx = p1[0] - p0[0];
+          const dy = p1[1] - p0[1];
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = (-dy / len) * off;
+          const ny = (dx / len) * off;
+          const ax = p0[0] + nx;
+          const ay = p0[1] + ny;
+          const bx = p1[0] + nx;
+          const by = p1[1] + ny;
+          if (findOtherRoadHit(ax, ay, road.wayId, 0.9) || findOtherRoadHit(bx, by, road.wayId, 0.9)) continue;
+          const za = sampleElev(ax, ay) + 0.22;
+          const zb = sampleElev(bx, by) + 0.22;
+          const rBase = railPos.length / 3;
+          railPos.push(
+            ax, ay, za + 0.35,
+            bx, by, zb + 0.35,
+            bx, by, zb + 0.72,
+            ax, ay, za + 0.72
+          );
+          railIdx.push(rBase, rBase + 1, rBase + 2, rBase, rBase + 2, rBase + 3);
+        }
+      }
+    } else {
+      // Calçadas laterais recortadas nos cruzamentos (sem atravessar asfalto transversal!)
+      if (road.totalW >= 6.4) {
+        const swHalf = (road.totalW - road.asphW) * 0.25;
+        const swCenterOff = road.halfAsph + swHalf + 0.06;
+        const finePts = resamplePolyline(road.filteredPts, 1.8);
+        for (const side of [-1, 1]) {
+          let run = [];
+          for (let i = 0; i < finePts.length; i++) {
+            const p0 = finePts[Math.max(0, i - 1)];
+            const p1 = finePts[Math.min(finePts.length - 1, i + 1)];
+            const dx = p1[0] - p0[0];
+            const dy = p1[1] - p0[1];
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const cx = finePts[i][0] + nx * side * swCenterOff;
+            const cy = finePts[i][1] + ny * side * swCenterOff;
+            const outerX = finePts[i][0] + nx * side * (swCenterOff + swHalf * 0.7);
+            const outerY = finePts[i][1] + ny * side * (swCenterOff + swHalf * 0.7);
+
+            const blocked =
+              isInsideCrossing(cx, cy) ||
+              Boolean(findOtherRoadHit(cx, cy, road.wayId, 0.85)) ||
+              Boolean(findOtherRoadHit(outerX, outerY, road.wayId, 0.55)) ||
+              isInsideBuilding(cx, cy, 0.28);
+
+            if (blocked) {
+              if (run.length >= 2) {
+                appendRibbon(run, swHalf, sampleElev, 0.33, sidewalkPos, sidewalkUv, sidewalkIdx, 0.36);
+              }
+              run = [];
+            } else {
+              run.push([cx, cy]);
+            }
+          }
+          if (run.length >= 2) {
+            appendRibbon(run, swHalf, sampleElev, 0.33, sidewalkPos, sidewalkUv, sidewalkIdx, 0.36);
+          }
+        }
+      }
+
+      // Faixa amarela tracejada no centro das vias (interrompida dentro de cruzamentos)
+      if (road.hw === 'secondary' || road.hw === 'tertiary' || road.hw === 'residential') {
+        for (let i = 0; i < road.filteredPts.length - 1; i++) {
+          const [ax, ay] = road.filteredPts[i];
+          const [bx, by] = road.filteredPts[i + 1];
+          const len = Math.hypot(bx - ax, by - ay);
+          if (len < 3) continue;
+          for (let d = 1.4; d + 2.2 < len; d += 6.0) {
+            const p0 = [ax + ((bx - ax) * d) / len, ay + ((by - ay) * d) / len];
+            const p1 = [ax + ((bx - ax) * (d + 2.2)) / len, ay + ((by - ay) * (d + 2.2)) / len];
+            const mx = 0.5 * (p0[0] + p1[0]);
+            const my = 0.5 * (p0[1] + p1[1]);
+            if (isInsideCrossing(mx, my)) continue;
+            if (findOtherRoadHit(p0[0], p0[1], road.wayId, 1.3) || findOtherRoadHit(p1[0], p1[1], road.wayId, 1.3)) continue;
+            appendRibbon([p0, p1], 0.065, sampleElev, 0.315, yellowPos, null, yellowIdx);
+          }
+        }
+      }
+    }
+
+    // Postes CEMIG fora de casas, cruzamentos e outras vias (Travessa Pardal possui postes fiéis próprios)
+    if (road.hw !== 'service' && road.hw !== 'track' && road.wayId !== 485514441) {
+      const hwSide = road.halfAsph + 0.52;
+      let acc = 12;
+      const wayPoles = [];
+      for (let i = 0; i < road.filteredPts.length - 1; i++) {
+        const [ax, ay] = road.filteredPts[i];
+        const [bx, by] = road.filteredPts[i + 1];
+        const dx = bx - ax;
+        const dy = by - ay;
+        const segLen = Math.hypot(dx, dy);
+        if (segLen < 1) continue;
+        const nx = -dy / segLen;
+        const ny = dx / segLen;
+        let d = acc;
+        while (d < segLen && lampPositions.length < 400) {
+          let sidePick = 1;
+          let lx = ax + (dx * d) / segLen + nx * hwSide;
+          let ly = ay + (dy * d) / segLen + ny * hwSide;
+          const invalidPos = (px, py) =>
+            isInsideBuilding(px, py, 0.45) ||
+            isInsideCrossing(px, py) ||
+            Boolean(findOtherRoadHit(px, py, road.wayId, 0.95));
+
+          if (invalidPos(lx, ly)) {
+            sidePick = -1;
+            lx = ax + (dx * d) / segLen - nx * hwSide;
+            ly = ay + (dy * d) / segLen - ny * hwSide;
+          }
+          const lKey = `${Math.round(lx / 20)},${Math.round(ly / 20)}`;
+          if (!lampSeen.has(lKey) && !invalidPos(lx, ly)) {
+            lampSeen.add(lKey);
+            const poleObj = { x: lx, y: ly, z: sampleElev(lx, ly) + 0.22, nx: nx * sidePick, ny: ny * sidePick };
+            lampPositions.push(poleObj);
+            wayPoles.push(poleObj);
+          }
+          d += 35;
+        }
+        acc = Math.max(4, d - segLen);
+      }
+      if (wayPoles.length >= 2) polesByWay.set(road.wayId, wayPoles);
+    }
+  }
+
+  // 1D. Faixas de Pedestre (Zebra) nas aproximações de cruzamentos principais
+  const crosswalkCenters = [];
+  for (const road of urbanWayRoads) {
+    if (road.isBR) continue;
+    if (road.hw !== 'secondary' && road.hw !== 'tertiary' && road.hw !== 'residential') continue;
+    const fPts = road.filteredPts;
+    for (let i = 0; i < fPts.length - 1; i++) {
+      const [ax, ay] = fPts[i];
+      const [bx, by] = fPts[i + 1];
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 12) continue;
+      const tx = (bx - ax) / segLen;
+      const ty = (by - ay) / segLen;
+
+      for (const endIdx of [0, 1]) {
+        const vx = endIdx === 0 ? ax : bx;
+        const vy = endIdx === 0 ? ay : by;
+        const hit = findOtherRoadHit(vx, vy, road.wayId, 2.0);
+        if (!hit || (hit.hw !== 'secondary' && hit.hw !== 'tertiary' && hit.hw !== 'residential' && hit.hw !== 'primary')) {
+          continue;
+        }
+        const distBack = Math.min(segLen * 0.42, (hit.halfAsph || 3.2) + 2.8);
+        const dirSign = endIdx === 0 ? 1 : -1;
+        const cx = vx + tx * dirSign * distBack;
+        const cy = vy + ty * dirSign * distBack;
+        if (isInsideCrossing(cx, cy)) continue;
+        if (findOtherRoadHit(cx, cy, road.wayId, 1.1)) continue;
+        if (isInsideBuilding(cx, cy, 1.0)) continue;
+        if (crosswalkCenters.some((c) => Math.hypot(c[0] - cx, c[1] - cy) < 9.5)) continue;
+        crosswalkCenters.push([cx, cy]);
+
+        const nx = -ty;
+        const ny = tx;
+        const usableHalf = road.halfAsph - 0.55;
+        const stripeCount = usableHalf >= 2.3 ? 5 : 4;
+        for (let s = 0; s < stripeCount; s++) {
+          const lat = -usableHalf + ((s + 0.5) / stripeCount) * (2 * usableHalf);
+          const sx = cx + nx * lat;
+          const sy = cy + ny * lat;
+          const p0 = [sx - tx * 1.0, sy - ty * 1.0];
+          const p1 = [sx + tx * 1.0, sy + ty * 1.0];
+          appendRibbon([p0, p1], 0.21, sampleElev, 0.315, whitePos, null, whiteIdx);
+        }
+      }
+    }
+  }
+
+  const asphaltMaps = makeAsphaltPbrMaps(renderer);
+  const sidewalkMaps = makeSidewalkPbrMaps(renderer);
+  if (geoRoadPos.length) {
+    const geoRoadMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(geoRoadPos, geoRoadUv, null, geoRoadIdx),
+      new THREE.MeshStandardMaterial({
+        map: asphaltMaps.map,
+        normalMap: asphaltMaps.normalMap,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: asphaltMaps.roughnessMap,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+    geoRoadMesh.name = 'vias_asfalto_geoportal';
+    geoRoadMesh.receiveShadow = true;
+    group.add(geoRoadMesh);
+  }
+  if (roadPos.length) {
+    const roadMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(roadPos, roadUv, null, roadIdx),
+      new THREE.MeshStandardMaterial({
+        map: asphaltMaps.map,
+        normalMap: asphaltMaps.normalMap,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: asphaltMaps.roughnessMap,
+        roughness: 0.90,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
+    );
+    roadMesh.name = 'vias_asfalto';
+    roadMesh.receiveShadow = true;
+    group.add(roadMesh);
+  }
+  if (brRoadPos.length) {
+    const brMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(brRoadPos, brRoadUv, null, brRoadIdx),
+      new THREE.MeshStandardMaterial({
+        map: asphaltMaps.map,
+        normalMap: asphaltMaps.normalMap,
+        normalScale: new THREE.Vector2(0.7, 0.7),
+        roughnessMap: asphaltMaps.roughnessMap,
+        color: 0xd9dde2,
+        roughness: 0.88,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+      })
+    );
+    brMesh.name = 'vias_asfalto_mg462';
+    brMesh.receiveShadow = true;
+    group.add(brMesh);
+  }
+  if (pedPos.length) {
+    const pedMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(pedPos, pedUv, null, pedIdx),
+      new THREE.MeshStandardMaterial({
+        color: 0xb8a68a,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      })
+    );
+    pedMesh.name = 'vias_pedestres';
+    group.add(pedMesh);
+  }
+  if (yellowPos.length) {
+    const yellowMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(yellowPos, null, null, yellowIdx),
+      new THREE.MeshStandardMaterial({
+        color: 0xf4d638,
+        roughness: 0.55,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -5,
+      })
+    );
+    yellowMesh.name = 'vias_faixas_amarelas';
+    group.add(yellowMesh);
+  }
+  if (whitePos.length) {
+    const whiteMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(whitePos, null, null, whiteIdx),
+      new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.55,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -5,
+      })
+    );
+    whiteMesh.name = 'vias_faixas_brancas';
+    group.add(whiteMesh);
+  }
+  if (railPos.length) {
+    const railMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(railPos, null, null, railIdx),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35, side: THREE.DoubleSide })
+    );
+    railMesh.name = 'vias_defensas_mg462';
+    group.add(railMesh);
+  }
+
+  // ── 2. Meio-fios Reais com Sarjeta e Rebaixamento de Garagem (Geoportal 1:1000 + OSM) ──
+  const curbPos = [];
+  const curbUv = [];
+  const curbIdx = [];
+  const curbWorldSegments = [];
+  const curbMaps = makeCurbPbrMaps(renderer);
+
+  // Indexar polígonos viários oficiais do Geoportal para extrair bordas externas reais e esquinas curvas
+  const VIARIO_CELL = 24;
+  const viarioPolyBuckets = new Map();
+  for (const gp of geoportalRoadPolys) {
+    const [x0, y0, x1, y1] = gp.bbox;
+    for (let cx = Math.floor((x0 - 2) / VIARIO_CELL); cx <= Math.ceil((x1 + 2) / VIARIO_CELL); cx++) {
+      for (let cy = Math.floor((y0 - 2) / VIARIO_CELL); cy <= Math.ceil((y1 + 2) / VIARIO_CELL); cy++) {
+        const k = `${cx},${cy}`;
+        let list = viarioPolyBuckets.get(k);
+        if (!list) { list = []; viarioPolyBuckets.set(k, list); }
+        list.push(gp);
+      }
+    }
+  }
+
+  const isInsideAnyGeoportalRoad = (px, py) => {
+    const list = viarioPolyBuckets.get(`${Math.floor(px / VIARIO_CELL)},${Math.floor(py / VIARIO_CELL)}`);
+    if (!list) return false;
+    for (const gp of list) {
+      const [x0, y0, x1, y1] = gp.bbox;
+      if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+      if (pointInRings(px, py, gp.rings)) return true;
+    }
+    return false;
+  };
+
+  const isNearBrHighway = (px, py) => {
+    const near = findNearestRoadForPoint(px, py);
+    return Boolean(near && (near.hw === 'primary' || near.hw === 'trunk' || near.hw === 'motorway') && near.d < near.halfAsph + 4.8);
+  };
+
+  // Zonas de rebaixamento de garagem/acesso próximas à entrada das edificações
+  const drivewayZones = [];
+  const DRIVEWAY_CELL = 24;
+  const drivewayBuckets = new Map();
+  for (const b of parsedBuildings) {
+    if (b.isRuinOrBrick || (b.areaM2 || 0) < 12) continue;
+    const hit = findNearestRoadForPoint(b.ax.cx, b.ax.cy);
+    if (!hit || hit.d > hit.halfAsph + 14.0 || hit.hw === 'primary') continue;
+    const dz = { x: hit.x, y: hit.y, r2: Math.pow(hit.halfAsph + 2.6, 2) };
+    drivewayZones.push(dz);
+    const k = `${Math.floor(dz.x / DRIVEWAY_CELL)},${Math.floor(dz.y / DRIVEWAY_CELL)}`;
+    let list = drivewayBuckets.get(k);
+    if (!list) { list = []; drivewayBuckets.set(k, list); }
+    list.push(dz);
+  }
+
+  const curbHeightAt = (px, py) => {
+    const cx = Math.floor(px / DRIVEWAY_CELL);
+    const cy = Math.floor(py / DRIVEWAY_CELL);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = drivewayBuckets.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (const dz of list) {
+          const d2 = (px - dz.x) * (px - dz.x) + (py - dz.y) * (py - dz.y);
+          if (d2 <= dz.r2) return 0.048; // guia rebaixada para entrada de garagem
+        }
+      }
+    }
+    return 0.145;
+  };
+
+  // Emite perfil 3D completo de meio-fio realista + calçada contínua acoplada atrás da guia
+  // outwardDir é (nx, ny) apontando para FORA da pista (em direção à calçada/lote)
+  const emitSurveyedCurbRun = (ptsWithOutward, emitApron = false) => {
+    if (ptsWithOutward.length < 2) return;
+    const nStations = ptsWithOutward.length;
+    const stationOffsets = new Array(nStations);
+    const apronStations = emitApron ? new Array(nStations) : null;
+    let distAcc = 0;
+
+    for (let i = 0; i < nStations; i++) {
+      const curr = ptsWithOutward[i];
+      if (i > 0) {
+        const prev = ptsWithOutward[i - 1];
+        const segLen = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        distAcc += segLen;
+        if (segLen >= 0.08) {
+          curbWorldSegments.push([prev.x, -prev.y, curr.x, -curr.y]);
+          markBlockedSeg(prev.x, prev.y, curr.x, curr.y, 1.0);
+        }
+      }
+      const ox = curr.ox;
+      const oy = curr.oy;
+      const zRoad = sampleElev(curr.x, curr.y) + 0.255;
+      const ch = curbHeightAt(curr.x, curr.y);
+      const zGutter = zRoad + 0.015;
+      const zTop = zRoad + ch;
+      const zBack = zRoad - 0.10;
+
+      const baseIdx = curbPos.length / 3;
+      // 0: borda interna da sarjeta (sobre o bordo do asfalto)
+      curbPos.push(curr.x - ox * 0.24, curr.y - oy * 0.24, zGutter);
+      curbUv.push(distAcc, 0.0);
+      // 1: encontro sarjeta / pé da guia
+      curbPos.push(curr.x - ox * 0.01, curr.y - oy * 0.01, zGutter);
+      curbUv.push(distAcc, 0.25);
+      // 2: topo chanfrado (45° voltado à via)
+      curbPos.push(curr.x + ox * 0.04, curr.y + oy * 0.04, zTop);
+      curbUv.push(distAcc, 0.55);
+      // 3: topo traseiro da guia
+      curbPos.push(curr.x + ox * 0.15, curr.y + oy * 0.15, zTop);
+      curbUv.push(distAcc, 0.78);
+      // 4: âncora traseira enterrada na calçada/terreno
+      curbPos.push(curr.x + ox * 0.15, curr.y + oy * 0.15, zBack);
+      curbUv.push(distAcc, 1.0);
+
+      stationOffsets[i] = baseIdx;
+
+      if (emitApron) {
+        const isFreeApron = (w) => {
+          const px = curr.x + ox * (0.15 + w);
+          const py = curr.y + oy * (0.15 + w);
+          const mx = curr.x + ox * (0.15 + w * 0.55);
+          const my = curr.y + oy * (0.15 + w * 0.55);
+          return (
+            clampXY(px, py) &&
+            !isInsideBuilding(px, py, 0.08) &&
+            !isInsideBuilding(mx, my, 0.08) &&
+            !isInsideAnyGeoportalRoad(px, py) &&
+            !isInsideAnyGeoportalRoad(mx, my) &&
+            !isOnAnyRoadAsphalt(px, py, 0.08) &&
+            !isInsideCrossing(px, py)
+          );
+        };
+        let apronW = 0;
+        if (isFreeApron(1.15)) apronW = 1.15;
+        else if (isFreeApron(0.62)) apronW = 0.62;
+
+        if (apronW > 0.05) {
+          const ax = curr.x + ox * (0.15 + apronW);
+          const ay = curr.y + oy * (0.15 + apronW);
+          const zApronIn = zTop + 0.008;
+          const zApronOut = Math.max(zApronIn - 0.015, Math.min(zApronIn + 0.07, sampleElev(ax, ay) + 0.285));
+          const zSkirt = Math.min(zApronOut - 0.16, sampleElev(ax, ay) - 0.14);
+          const sBase = sidewalkPos.length / 3;
+          sidewalkPos.push(
+            curr.x + ox * 0.15, curr.y + oy * 0.15, zApronIn,
+            ax, ay, zApronOut,
+            ax, ay, zSkirt
+          );
+          sidewalkUv.push(
+            distAcc * 0.45, 0.0,
+            distAcc * 0.45, apronW * 0.45,
+            distAcc * 0.45, apronW * 0.45 + 0.18
+          );
+          apronStations[i] = { sBase, apronW };
+        } else {
+          apronStations[i] = null;
+        }
+      }
+    }
+
+    for (let i = 0; i < nStations - 1; i++) {
+      const a = stationOffsets[i];
+      const b = stationOffsets[i + 1];
+      for (let k = 0; k < 4; k++) {
+        curbIdx.push(a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1);
+      }
+      if (apronStations && apronStations[i] && apronStations[i + 1]) {
+        const sa = apronStations[i].sBase;
+        const sb = apronStations[i + 1].sBase;
+        // Tampo da calçada + saia lateral externa
+        sidewalkIdx.push(sa, sb, sb + 1, sa, sb + 1, sa + 1);
+        sidewalkIdx.push(sa + 1, sb + 1, sb + 2, sa + 1, sb + 2, sa + 2);
+      }
+    }
+  };
+
+  // Pass A: Bordas externas reais dos polígonos Geoportal 1:1000 (ruas + curvas das esquinas GE_CRUZAMENTO)
+  for (const gp of geoportalRoadPolys) {
+    const outer = gp.rings?.[0];
+    if (!outer || outer.length < 3) continue;
+    let ring = outer.map((p) => [p[0], p[1]]);
+    if (ring.length > 3 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < 0.05) {
+      ring.pop();
+    }
+    if (ring.length < 3) continue;
+
+    // Garantir orientação anti-horária para que (dy/L, -dx/L) aponte sempre para FORA da pista
+    let area2 = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const p0 = ring[i];
+      const p1 = ring[(i + 1) % ring.length];
+      area2 += p0[0] * p1[1] - p1[0] * p0[1];
+    }
+    if (area2 < 0) ring = [...ring].reverse();
+
+    const denseRing = resampleRing(ring, 1.5);
+    if (denseRing.length < 3) continue;
+
+    const validEdge = new Array(denseRing.length).fill(false);
+    const edgeOutward = new Array(denseRing.length);
+    for (let i = 0; i < denseRing.length; i++) {
+      const a = denseRing[i];
+      const b = denseRing[(i + 1) % denseRing.length];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 0.08) continue;
+      const ox = dy / len;
+      const oy = -dx / len;
+      edgeOutward[i] = [ox, oy];
+      const mx = 0.5 * (a[0] + b[0]);
+      const my = 0.5 * (a[1] + b[1]);
+      const probeX = mx + ox * 0.58;
+      const probeY = my + oy * 0.58;
+
+      if (!clampXY(mx, my)) continue;
+      if (isNearBrHighway(mx, my)) continue;
+      if (isInsideAnyGeoportalRoad(probeX, probeY)) continue; // costura interna entre rua e cruzamento
+      if (isOnAnyRoadAsphalt(probeX, probeY, 0.08)) continue; // junção com via OSM contínua
+      if (isInsideBuilding(mx, my, 0.18)) continue;
+      validEdge[i] = true;
+    }
+
+    // Extrair trechos contínuos respeitando fechamento circular do polígono
+    const nE = denseRing.length;
+    let firstInvalid = validEdge.indexOf(false);
+    if (firstInvalid < 0) firstInvalid = 0;
+
+    let run = [];
+    const flushGeoRun = () => {
+      if (run.length >= 2) emitSurveyedCurbRun(run, true);
+      run = [];
+    };
+
+    for (let step = 0; step < nE; step++) {
+      const idx = (firstInvalid + step) % nE;
+      if (!validEdge[idx]) {
+        flushGeoRun();
+        continue;
+      }
+      const a = denseRing[idx];
+      const b = denseRing[(idx + 1) % nE];
+      const [ox, oy] = edgeOutward[idx];
+      if (!run.length) {
+        run.push({ x: a[0], y: a[1], ox, oy });
+      } else {
+        const last = run[run.length - 1];
+        const nxSum = last.ox + ox;
+        const nySum = last.oy + oy;
+        const nLen = Math.hypot(nxSum, nySum) || 1;
+        last.ox = nxSum / nLen;
+        last.oy = nySum / nLen;
+      }
+      run.push({ x: b[0], y: b[1], ox, oy });
+    }
+    flushGeoRun();
+  }
+
+  // Pass B: Complementar guias e passeios nas vias OSM externas à cobertura Geoportal 1:1000
+  for (const road of urbanWayRoads) {
+    if (road.isBR || road.hw === 'service' || road.hw === 'track' || road.wayId === 485514441 || (road.totalW < 5.0 && road.wayId !== 756122191)) continue;
+    const finePts = resamplePolyline(road.filteredPts, 1.6);
+    if (finePts.length < 2) continue;
+    const curbOff = road.halfAsph + 0.06;
+    const needsApron = road.totalW < 6.4;
+
+    for (const side of [-1, 1]) {
+      let runPts = [];
+      for (let i = 0; i < finePts.length; i++) {
+        const p0 = finePts[Math.max(0, i - 1)];
+        const p1 = finePts[Math.min(finePts.length - 1, i + 1)];
+        const dx = p1[0] - p0[0];
+        const dy = p1[1] - p0[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / len) * side;
+        const oy = (dx / len) * side;
+        const cx = finePts[i][0] + ox * curbOff;
+        const cy = finePts[i][1] + oy * curbOff;
+        const inX = finePts[i][0] + ox * (curbOff - 0.8);
+        const inY = finePts[i][1] + oy * (curbOff - 0.8);
+
+        const blocked =
+          isInsideAnyGeoportalRoad(inX, inY) ||
+          isInsideAnyGeoportalRoad(cx, cy) ||
+          isInsideCrossing(cx, cy) ||
+          Boolean(findOtherRoadHit(cx, cy, road.wayId, 0.95)) ||
+          isInsideBuilding(cx, cy, 0.32);
+
+        if (blocked) {
+          if (runPts.length >= 2) emitSurveyedCurbRun(runPts, needsApron);
+          runPts = [];
+        } else {
+          runPts.push({ x: cx, y: cy, ox, oy });
+        }
+      }
+      if (runPts.length >= 2) emitSurveyedCurbRun(runPts, needsApron);
+    }
+  }
+
+  let curbMesh = null;
+  if (curbPos.length) {
+    curbMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(curbPos, curbUv, null, curbIdx),
+      new THREE.MeshStandardMaterial({
+        map: curbMaps.map,
+        normalMap: curbMaps.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.86,
+        side: THREE.DoubleSide,
+      })
+    );
+    curbMesh.name = 'vias_meio_fio';
+    curbMesh.castShadow = true;
+    curbMesh.receiveShadow = true;
+    group.add(curbMesh);
+  }
+  if (sidewalkPos.length) {
+    const swMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(sidewalkPos, sidewalkUv, null, sidewalkIdx),
+      new THREE.MeshStandardMaterial({
+        map: sidewalkMaps.map,
+        normalMap: sidewalkMaps.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.90,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+        side: THREE.DoubleSide,
+      })
+    );
+    swMesh.name = 'vias_calcadas';
+    swMesh.receiveShadow = true;
+    group.add(swMesh);
+  }
+
+  // ── 3. 6 Quadras Esportivas & Campo do Pedreira (Alambrados e Refletores) ───
+  onProgress?.('Nivelando quadras esportivas, alambrados e Campo do Pedreira...', 60);
+
+  const fieldPos = [];
+  const fieldIdx = [];
+  const courtBluePos = [];
+  const courtBlueIdx = [];
+  const courtRetainPos = [];
+  const courtRetainIdx = [];
+  const linePos = [];
+  const lineIdx = [];
+  const goalPos = [];
+  const goalIdx = [];
+  const fenceChainPos = [];
+  const fenceChainUv = [];
+  const fenceChainIdx = [];
+  const fencePostPos = [];
+  const fencePostIdx = [];
+  const floodTowers = [];
+  const sportsLocations = [];
+
+  const pushBoxBar = (ax, ay, az, bx, by, bz, radius, posArr, idxArr) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 0.01) return;
+    const vBase = posArr.length / 3;
+    const dir = new THREE.Vector3(dx, dy, dz).normalize();
+    const ref = Math.abs(dir.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const u = new THREE.Vector3().crossVectors(dir, ref).normalize().multiplyScalar(radius);
+    const v = new THREE.Vector3().crossVectors(dir, u).normalize().multiplyScalar(radius);
+    const corners = [
+      [u.x + v.x, u.y + v.y, u.z + v.z],
+      [-u.x + v.x, -u.y + v.y, -u.z + v.z],
+      [-u.x - v.x, -u.y - v.y, -u.z - v.z],
+      [u.x - v.x, u.y - v.y, u.z - v.z],
+    ];
+    for (const c of corners) posArr.push(ax + c[0], ay + c[1], az + c[2]);
+    for (const c of corners) posArr.push(bx + c[0], by + c[1], bz + c[2]);
+    for (let k = 0; k < 4; k++) {
+      const k1 = (k + 1) % 4;
+      idxArr.push(vBase + k, vBase + k1, vBase + 4 + k, vBase + k1, vBase + 4 + k1, vBase + 4 + k);
+    }
+  };
+
+  const pushChainFenceSegment = (ax, ay, bx, by, zBase, height) => {
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 0.4) return;
+    const fBase = fenceChainPos.length / 3;
+    fenceChainPos.push(
+      ax, ay, zBase,
+      bx, by, zBase,
+      bx, by, zBase + height,
+      ax, ay, zBase + height
+    );
+    const uRep = len / 1.1;
+    const vRep = height / 1.1;
+    fenceChainUv.push(0, 0, uRep, 0, uRep, vRep, 0, vRep);
+    fenceChainIdx.push(fBase, fBase + 1, fBase + 2, fBase, fBase + 2, fBase + 3);
+
+    const posts = Math.max(1, Math.round(len / 3.4));
+    for (let p = 0; p <= posts; p++) {
+      const t = p / posts;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      pushBoxBar(px, py, zBase, px, py, zBase + height + 0.12, 0.045, fencePostPos, fencePostIdx);
+    }
+  };
+
+  for (const feat of cqGeo?.features || []) {
+    const props = feat?.properties || {};
+    const objId = props.OBJECTID;
+    const cls = props.LAYER;
+    const geom = feat?.geometry;
+    if (!geom) continue;
+    const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+
+    for (const poly of polys) {
+      const localRings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
+      if (!localRings[0] || localRings[0].length < 3) continue;
+      const axInfo = getPolygonMajorAxis(localRings[0]);
+      const zLevel = courtLevels[objId] != null ? Number(courtLevels[objId]) : sampleElev(axInfo.cx, axInfo.cy);
+      const flatElev = () => zLevel;
+
+      markBlockedBox(axInfo.bbox[0], axInfo.bbox[1], axInfo.bbox[2], axInfo.bbox[3], 2.5);
+
+      if (props.NOME && props.NOME.trim()) {
+        sportsLocations.push({ nome: props.NOME.trim(), x: axInfo.cx, z: -axInfo.cy, y: zLevel });
+      }
+
+      const outerRing = localRings[0];
+      let longestIdx = 0;
+      let longestLen = 0;
+      for (let i = 0; i < outerRing.length; i++) {
+        const [p0x, p0y] = outerRing[i];
+        const [p1x, p1y] = outerRing[(i + 1) % outerRing.length];
+        const segLen = Math.hypot(p1x - p0x, p1y - p0y);
+        if (segLen > longestLen) { longestLen = segLen; longestIdx = i; }
+
+        const rBase = courtRetainPos.length / 3;
+        courtRetainPos.push(
+          p0x, p0y, zLevel - 0.7,
+          p1x, p1y, zLevel - 0.7,
+          p1x, p1y, zLevel + 0.08,
+          p0x, p0y, zLevel + 0.08
+        );
+        courtRetainIdx.push(rBase, rBase + 1, rBase + 2, rBase, rBase + 2, rBase + 3);
+      }
+
+      if (cls === 'CL_CAMPO_DE_FUTEBOL') {
+        appendTriangulatedPolygon(localRings, flatElev, 0.06, fieldPos, null, fieldIdx);
+
+        const halfL = Math.min(46, axInfo.lenU * 0.42);
+        const halfW = Math.min(30, axInfo.lenV * 0.39);
+        const toWorld = (u, v) => [
+          axInfo.cx + u * axInfo.ux + v * axInfo.vx,
+          axInfo.cy + u * axInfo.uy + v * axInfo.vy,
+        ];
+        const zLine = zLevel + 0.09;
+        const lineElev = () => zLine;
+
+        appendRibbon(
+          [toWorld(-halfL, -halfW), toWorld(halfL, -halfW), toWorld(halfL, halfW), toWorld(-halfL, halfW), toWorld(-halfL, -halfW)],
+          0.16, lineElev, 0, linePos, null, lineIdx
+        );
+        appendRibbon([toWorld(0, -halfW), toWorld(0, halfW)], 0.15, lineElev, 0, linePos, null, lineIdx);
+
+        const circlePts = [];
+        for (let s = 0; s <= 24; s++) {
+          const ang = (s / 24) * Math.PI * 2;
+          circlePts.push(toWorld(Math.cos(ang) * 8.2, Math.sin(ang) * 8.2));
+        }
+        appendRibbon(circlePts, 0.14, lineElev, 0, linePos, null, lineIdx);
+
+        const boxD = Math.min(14, halfL * 0.32);
+        const boxW = Math.min(16, halfW * 0.56);
+        for (const sign of [-1, 1]) {
+          const goalU = sign * halfL;
+          const inU = sign * (halfL - boxD);
+          appendRibbon(
+            [toWorld(goalU, -boxW), toWorld(inU, -boxW), toWorld(inU, boxW), toWorld(goalU, boxW)],
+            0.14, lineElev, 0, linePos, null, lineIdx
+          );
+
+          const gw = 3.66;
+          const gh = 2.44;
+          const gd = sign * 1.7;
+          const [pL0x, pL0y] = toWorld(goalU, -gw);
+          const [pR0x, pR0y] = toWorld(goalU, gw);
+          const [pL1x, pL1y] = toWorld(goalU + gd, -gw);
+          const [pR1x, pR1y] = toWorld(goalU + gd, gw);
+
+          pushBoxBar(pL0x, pL0y, zLine, pL0x, pL0y, zLine + gh, 0.08, goalPos, goalIdx);
+          pushBoxBar(pR0x, pR0y, zLine, pR0x, pR0y, zLine + gh, 0.08, goalPos, goalIdx);
+          pushBoxBar(pL0x, pL0y, zLine + gh, pR0x, pR0y, zLine + gh, 0.08, goalPos, goalIdx);
+          pushBoxBar(pL0x, pL0y, zLine + gh, pL1x, pL1y, zLine, 0.05, goalPos, goalIdx);
+          pushBoxBar(pR0x, pR0y, zLine + gh, pR1x, pR1y, zLine, 0.05, goalPos, goalIdx);
+          pushBoxBar(pL1x, pL1y, zLine, pR1x, pR1y, zLine, 0.05, goalPos, goalIdx);
+
+          // Alambrado atrás de cada gol
+          const [fAx, fAy] = toWorld(sign * (halfL + 3.4), -halfW * 0.85);
+          const [fBx, fBy] = toWorld(sign * (halfL + 3.4), halfW * 0.85);
+          pushChainFenceSegment(fAx, fAy, fBx, fBy, zLevel + 0.06, 3.1);
+        }
+
+        // 4 Torres de Refletores nos cantos do Campo do Pedreira
+        for (const su of [-1, 1]) {
+          for (const sv of [-1, 1]) {
+            const [tx, ty] = toWorld(su * (halfL + 2.4), sv * (halfW + 2.4));
+            const aimAng = Math.atan2(axInfo.cy - ty, axInfo.cx - tx);
+            floodTowers.push({ x: tx, y: ty, z: zLevel, aimAng });
+          }
+        }
+      } else {
+        appendTriangulatedPolygon(localRings, flatElev, 0.06, courtBluePos, null, courtBlueIdx);
+        const halfL = Math.max(4, axInfo.lenU * 0.40);
+        const halfW = Math.max(3, axInfo.lenV * 0.38);
+        const toWorld = (u, v) => [
+          axInfo.cx + u * axInfo.ux + v * axInfo.vx,
+          axInfo.cy + u * axInfo.uy + v * axInfo.vy,
+        ];
+        const lineElev = () => zLevel + 0.09;
+        appendRibbon(
+          [toWorld(-halfL, -halfW), toWorld(halfL, -halfW), toWorld(halfL, halfW), toWorld(-halfL, halfW), toWorld(-halfL, -halfW)],
+          0.11, lineElev, 0, linePos, null, lineIdx
+        );
+        appendRibbon([toWorld(0, -halfW), toWorld(0, halfW)], 0.10, lineElev, 0, linePos, null, lineIdx);
+
+        // Alambrado de 3m ao redor das quadras com abertura de entrada de 2,4m no lado maior
+        for (let i = 0; i < outerRing.length; i++) {
+          const [p0x, p0y] = outerRing[i];
+          const [p1x, p1y] = outerRing[(i + 1) % outerRing.length];
+          const segL = Math.hypot(p1x - p0x, p1y - p0y);
+          if (i === longestIdx && segL > 8.0) {
+            const g0 = (segL * 0.5 - 1.2) / segL;
+            const g1 = (segL * 0.5 + 1.2) / segL;
+            pushChainFenceSegment(p0x, p0y, p0x + (p1x - p0x) * g0, p0y + (p1y - p0y) * g0, zLevel + 0.08, 2.95);
+            pushChainFenceSegment(p0x + (p1x - p0x) * g1, p0y + (p1y - p0y) * g1, p1x, p1y, zLevel + 0.08, 2.95);
+          } else {
+            pushChainFenceSegment(p0x, p0y, p1x, p1y, zLevel + 0.08, 2.95);
+          }
+        }
+      }
+    }
+  }
+
+  if (fieldPos.length) {
+    const fieldMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(fieldPos, null, null, fieldIdx),
+      new THREE.MeshStandardMaterial({ color: 0x348234, roughness: 0.90, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+    );
+    fieldMesh.name = 'campo_gramado';
+    fieldMesh.receiveShadow = true;
+    group.add(fieldMesh);
+  }
+  if (courtBluePos.length) {
+    const courtMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(courtBluePos, null, null, courtBlueIdx),
+      new THREE.MeshStandardMaterial({ color: 0x2a5480, roughness: 0.80, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
+    );
+    courtMesh.name = 'quadras_esportivas';
+    courtMesh.receiveShadow = true;
+    group.add(courtMesh);
+  }
+  if (courtRetainPos.length) {
+    const retainMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(courtRetainPos, null, null, courtRetainIdx),
+      new THREE.MeshStandardMaterial({ color: 0x9c988e, roughness: 0.92, side: THREE.DoubleSide })
+    );
+    retainMesh.name = 'quadras_mureta';
+    group.add(retainMesh);
+  }
+  if (linePos.length) {
+    const lineMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(linePos, null, null, lineIdx),
+      new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 })
+    );
+    lineMesh.name = 'campo_linhas';
+    group.add(lineMesh);
+  }
+  if (goalPos.length) {
+    const goalMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(goalPos, null, null, goalIdx),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.25 })
+    );
+    goalMesh.name = 'campo_traves';
+    goalMesh.castShadow = true;
+    group.add(goalMesh);
+  }
+
+  if (fenceChainPos.length) {
+    const chainTex = makeChainLinkTexture(renderer);
+    const chainMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(fenceChainPos, fenceChainUv, null, fenceChainIdx),
+      new THREE.MeshStandardMaterial({
+        map: chainTex,
+        alphaTest: 0.32,
+        side: THREE.DoubleSide,
+        roughness: 0.55,
+      })
+    );
+    chainMesh.name = 'quadras_alambrado';
+    furnitureGroup.add(chainMesh);
+  }
+  if (fencePostPos.length) {
+    const fPostMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(fencePostPos, null, null, fencePostIdx),
+      new THREE.MeshStandardMaterial({ color: 0x3f4c58, metalness: 0.45, roughness: 0.5 })
+    );
+    fPostMesh.name = 'quadras_alambrado_postes';
+    furnitureGroup.add(fPostMesh);
+  }
+
+  let floodLightMat = null;
+  if (floodTowers.length) {
+    const towerPoleGeo = new THREE.CylinderGeometry(0.11, 0.16, 11.2, 8);
+    towerPoleGeo.rotateX(Math.PI / 2);
+    const towerPoleInst = new THREE.InstancedMesh(
+      towerPoleGeo,
+      new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.42 }),
+      floodTowers.length
+    );
+    towerPoleInst.name = 'campo_refletores_postes';
+
+    const floodHeadGeo = new THREE.BoxGeometry(0.32, 1.45, 0.46);
+    floodLightMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      emissive: new THREE.Color(0xfff3c4),
+      emissiveIntensity: 0.0,
+      roughness: 0.3,
+    });
+    const floodHeadInst = new THREE.InstancedMesh(floodHeadGeo, floodLightMat, floodTowers.length);
+    floodHeadInst.name = 'campo_refletores_luzes';
+
+    const dt = new THREE.Object3D();
+    floodTowers.forEach((ft, i) => {
+      dt.position.set(ft.x, ft.y, ft.z + 5.6);
+      dt.rotation.set(0, 0, ft.aimAng);
+      dt.updateMatrix();
+      towerPoleInst.setMatrixAt(i, dt.matrix);
+
+      dt.position.set(ft.x + Math.cos(ft.aimAng) * 0.2, ft.y + Math.sin(ft.aimAng) * 0.2, ft.z + 11.1);
+      dt.rotation.set(0, 0.28, ft.aimAng);
+      dt.updateMatrix();
+      floodHeadInst.setMatrixAt(i, dt.matrix);
+    });
+    towerPoleInst.instanceMatrix.needsUpdate = true;
+    floodHeadInst.instanceMatrix.needsUpdate = true;
+    furnitureGroup.add(towerPoleInst, floodHeadInst);
+  }
+
+  // ── 4. Casas Realistas 1:1000 + Ortofoto 0,27m/px + Fundações em Arrimo ────
+  onProgress?.('Construindo casas 1:1000, telhados, fundações em alvenaria e fachadas reais...', 74);
+
+  const wallPos = [];
+  const wallUv = [];
+  const wallIdx = [];
+  const foundPos = [];
+  const foundUv = [];
+  const foundIdx = [];
+  const fencePos = [];
+  const fenceUv = [];
+  const fenceIdx = [];
+  const tilePos = [];
+  const tileUv = [];
+  const tileCol = [];
+  const tileIdx = [];
+  const fibroPos = [];
+  const fibroUv = [];
+  const fibroCol = [];
+  const fibroIdx = [];
+  const slabPos = [];
+  const slabCol = [];
+  const slabIdx = [];
+  const parapetPos = [];
+  const parapetIdx = [];
+  const trimPos = [];
+  const trimIdx = [];
+  const metalPos = [];
+  const metalIdx = [];
+  const waterTanks = [];
+  const antennas = [];
+  const colonialRoofMeta = [];
+  const fibroRoofMeta = [];
+  const slabRoofMeta = [];
+  const allFrontWalls = [];
+
+  const facadeAtlas = makeFacadePbrMaps(renderer);
+  const wallFenceMaps = makeWallFencePbrMaps(renderer);
+  const roofMaps = makeRoofPbrMaps(renderer);
+  const fibroMaps = makeCorrugatedRoofPbrMaps(renderer);
+  const foundationMaps = makeFoundationPbrMaps(renderer);
+  const buildingRegistry = new Map();
+  const pickEntries = [];
+
+  const orthoCanvas = terrain?.orthoCanvas || null;
+  const orthoRes = orthoCanvas?.width || 4096;
+  const orthoCtx = orthoCanvas?.getContext?.('2d', { willReadFrequently: true }) || null;
+  const orthoImgData = orthoCtx ? orthoCtx.getImageData(0, 0, orthoRes, orthoRes).data : null;
+  const hasLocalOrthoAt = terrain?.hasLocalOrthoAt || (() => false);
+
+  function analyzeFootprintFromOrtho(pts, ax, isRuinOrBrick, isCommercialPoi, bHash, areaApprox) {
+    const hasOrtho = Boolean(orthoImgData && hasLocalOrthoAt(ax.cx, ax.cy));
+    let sr = 0, sg = 0, sb = 0, cnt = 0;
+    let terracottaVotes = 0;
+    let concreteVotes = 0;
+    let blueTank = null;
+    let bestBlueScore = 22;
+
+    if (hasOrtho) {
+      const samplePts = [[ax.cx, ax.cy]];
+      for (const fu of [-0.28, 0.28]) {
+        for (const fv of [-0.28, 0.28]) {
+          const sx = ax.cx + ax.ux * (ax.lenU * fu) - ax.uy * (ax.lenV * fv);
+          const sy = ax.cy + ax.uy * (ax.lenU * fu) + ax.ux * (ax.lenV * fv);
+          if (pointInRing(sx, sy, pts)) samplePts.push([sx, sy]);
+        }
+      }
+      for (const p of pts) {
+        samplePts.push([0.65 * ax.cx + 0.35 * p[0], 0.65 * ax.cy + 0.35 * p[1]]);
+      }
+
+      for (const [sx, sy] of samplePts) {
+        const px = Math.max(0, Math.min(orthoRes - 1, Math.round(((sx - MIN_C) / SPAN_C) * orthoRes)));
+        const py = Math.max(0, Math.min(orthoRes - 1, Math.round(((MAX_C - sy) / SPAN_C) * orthoRes)));
+        const idx = (py * orthoRes + px) * 4;
+        const r = orthoImgData[idx];
+        const g = orthoImgData[idx + 1];
+        const b = orthoImgData[idx + 2];
+        if (r + g + b < 72) continue;
+        // Ignorar copa de árvore verde sobrepondo beiral
+        if (2 * g - r - b > 36) continue;
+
+        const blueScore = b - Math.max(r, g);
+        if (blueScore > bestBlueScore && b > 82) {
+          bestBlueScore = blueScore;
+          blueTank = { x: sx, y: sy };
+          continue;
+        }
+        sr += r; sg += g; sb += b; cnt++;
+        if (r > b + 20 && r >= g * 0.96 && r > 88) terracottaVotes++;
+        else if (Math.max(r, g, b) - Math.min(r, g, b) < 28) concreteVotes++;
+      }
+    }
+
+    let tintRgb = null;
+    if (cnt > 0) {
+      tintRgb = [sr / (cnt * 255), sg / (cnt * 255), sb / (cnt * 255)];
+    }
+
+    let roofType;
+    if (isRuinOrBrick) {
+      roofType = terracottaVotes >= 2 ? 'colonial' : 'slab';
+    } else if (cnt >= 2) {
+      if (terracottaVotes >= Math.max(2, Math.ceil(cnt * 0.42))) {
+        roofType = 'colonial';
+      } else {
+        const [r, g, b] = tintRgb;
+        const lum = (r + g + b) / 3;
+        if (isCommercialPoi && areaApprox > 85) {
+          roofType = lum > 0.56 ? 'slab' : 'fibrocimento';
+        } else if (concreteVotes >= cnt * 0.5 && lum > 0.58 && bHash % 3 === 0) {
+          roofType = 'slab';
+        } else {
+          roofType = 'fibrocimento';
+        }
+      }
+    } else {
+      if (bHash % 5 <= 1 && areaApprox < 280) roofType = 'colonial';
+      else if (bHash % 5 === 2) roofType = 'slab';
+      else roofType = 'fibrocimento';
+    }
+
+    return { roofType, tintRgb, tankXY: blueTank };
+  }
+
+  const pushBoxPrism = (cx, cy, zBot, dirX, dirY, lenAlong, halfThick, heightZ, posArr, idxArr) => {
+    const nx = -dirY;
+    const ny = dirX;
+    const hl = lenAlong * 0.5;
+    const corners = [
+      [cx - dirX * hl - nx * halfThick, cy - dirY * hl - ny * halfThick],
+      [cx + dirX * hl - nx * halfThick, cy + dirY * hl - ny * halfThick],
+      [cx + dirX * hl + nx * halfThick, cy + dirY * hl + ny * halfThick],
+      [cx - dirX * hl + nx * halfThick, cy - dirY * hl + ny * halfThick],
+    ];
+    const zTop = zBot + heightZ;
+    const b0 = posArr.length / 3;
+    for (const [x, y] of corners) posArr.push(x, y, zBot);
+    for (const [x, y] of corners) posArr.push(x, y, zTop);
+    idxArr.push(
+      b0 + 0, b0 + 1, b0 + 5, b0 + 0, b0 + 5, b0 + 4,
+      b0 + 1, b0 + 2, b0 + 6, b0 + 1, b0 + 6, b0 + 5,
+      b0 + 2, b0 + 3, b0 + 7, b0 + 2, b0 + 7, b0 + 6,
+      b0 + 3, b0 + 0, b0 + 4, b0 + 3, b0 + 4, b0 + 7,
+      b0 + 4, b0 + 5, b0 + 6, b0 + 4, b0 + 6, b0 + 7
+    );
+  };
+
+  const emitPitchedRoof = (
+    targetPos, targetUv, targetCol, targetIdx,
+    pts, ax, zTop, eaveExpand, ridgeMin, ridgeMax, ridgeScale, defRGB, ridgeRGB, tintRgb
+  ) => {
+    const startV = targetPos.length / 3;
+    const eavePts = pts.map(([px, py]) => {
+      const dx = px - ax.cx;
+      const dy = py - ax.cy;
+      const d = Math.hypot(dx, dy) || 1;
+      return [px + (dx / d) * eaveExpand, py + (dy / d) * eaveExpand];
+    });
+    const ridgeLen = Math.max(0.2, (ax.lenU - ax.lenV) * 0.42);
+    const ridgeZ = zTop + Math.min(ridgeMax, Math.max(ridgeMin, ax.lenV * ridgeScale));
+    const rA = [ax.cx - ax.ux * ridgeLen * 0.5, ax.cy - ax.uy * ridgeLen * 0.5];
+    const rB = [ax.cx + ax.ux * ridgeLen * 0.5, ax.cy + ax.uy * ridgeLen * 0.5];
+
+    const colRGB = tintRgb || defRGB;
+    for (let i = 0; i < eavePts.length; i++) {
+      const [p0x, p0y] = eavePts[i];
+      const [p1x, p1y] = eavePts[(i + 1) % eavePts.length];
+      const mx = 0.5 * (p0x + p1x);
+      const my = 0.5 * (p0y + p1y);
+      const dA = Math.hypot(mx - rA[0], my - rA[1]);
+      const dB = Math.hypot(mx - rB[0], my - rB[1]);
+
+      const tBase = targetPos.length / 3;
+      const segL = Math.hypot(p1x - p0x, p1y - p0y);
+      if (Math.abs(dA - dB) < segL * 0.35 && ridgeLen > 0.6) {
+        const pickFirstA =
+          Math.hypot(p0x - rA[0], p0y - rA[1]) + Math.hypot(p1x - rB[0], p1y - rB[1]) <=
+          Math.hypot(p0x - rB[0], p0y - rB[1]) + Math.hypot(p1x - rA[0], p1y - rA[1]);
+        const vNear = pickFirstA ? rA : rB;
+        const vFar = pickFirstA ? rB : rA;
+        targetPos.push(
+          p0x, p0y, zTop - 0.06,
+          p1x, p1y, zTop - 0.06,
+          vFar[0], vFar[1], ridgeZ,
+          vNear[0], vNear[1], ridgeZ
+        );
+        targetUv.push(0, 0, segL * 0.28, 0, segL * 0.28, 1, 0, 1);
+        for (let k = 0; k < 4; k++) targetCol.push(colRGB[0], colRGB[1], colRGB[2]);
+        targetIdx.push(tBase, tBase + 1, tBase + 2, tBase, tBase + 2, tBase + 3);
+      } else {
+        const apex = dA <= dB ? rA : rB;
+        targetPos.push(p0x, p0y, zTop - 0.06, p1x, p1y, zTop - 0.06, apex[0], apex[1], ridgeZ);
+        targetUv.push(0, 0, segL * 0.28, 0, segL * 0.14, 1);
+        for (let k = 0; k < 3; k++) targetCol.push(colRGB[0], colRGB[1], colRGB[2]);
+        targetIdx.push(tBase, tBase + 1, tBase + 2);
+      }
+    }
+    if (ridgeLen > 0.35) {
+      const rxN = -ax.uy * 0.14;
+      const ryN = ax.ux * 0.14;
+      const cBase = targetPos.length / 3;
+      targetPos.push(
+        rA[0] - rxN, rA[1] - ryN, ridgeZ + 0.07,
+        rB[0] - rxN, rB[1] - ryN, ridgeZ + 0.07,
+        rB[0] + rxN, rB[1] + ryN, ridgeZ + 0.07,
+        rA[0] + rxN, rA[1] + ryN, ridgeZ + 0.07
+      );
+      targetUv.push(0, 0, ridgeLen * 0.4, 0, ridgeLen * 0.4, 0.25, 0, 0.25);
+      for (let k = 0; k < 4; k++) targetCol.push(ridgeRGB[0], ridgeRGB[1], ridgeRGB[2]);
+      targetIdx.push(cBase, cBase + 1, cBase + 2, cBase, cBase + 2, cBase + 3);
+    }
+    return { startV, endV: targetPos.length / 3, rA, ridgeZ, colRGB };
+  };
+
+  const localSvBuildingIds = new Set((fachadasList || []).map((f) => f.building_id));
+  const svCandidates = [];
+
+  function findBestRoadFacingNormal(mx, my, enx, eny, maxDist = 34) {
+    const cx = Math.floor(mx / DR_CELL);
+    const cy = Math.floor(my / DR_CELL);
+    let bestScore = Infinity;
+    let bestHit = null;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = drBuckets.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (const s of list) {
+          const abx = s.bx - s.ax;
+          const aby = s.by - s.ay;
+          const len2 = abx * abx + aby * aby;
+          const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((mx - s.ax) * abx + (my - s.ay) * aby) / len2)) : 0;
+          const rx = s.ax + abx * t;
+          const ry = s.ay + aby * t;
+          const d = Math.hypot(rx - mx, ry - my);
+          if (d > maxDist || d < 0.8) continue;
+          const dot = (enx * (rx - mx) + eny * (ry - my)) / d;
+          if (dot < 0.30) continue;
+          const score = d / Math.max(0.45, dot);
+          if (score < bestScore) {
+            bestScore = score;
+            const segLen = Math.sqrt(len2) || 1;
+            const tx = abx / segLen;
+            const ty = aby / segLen;
+            bestHit = {
+              wayId: s.wayId,
+              hw: s.hw,
+              x: rx,
+              y: ry,
+              d,
+              dot,
+              tx,
+              ty,
+              nx: -ty,
+              ny: tx,
+              halfAsph: s.halfAsph,
+              streetName: s.streetName,
+            };
+          }
+        }
+      }
+    }
+    return bestHit;
+  }
+
+  const RES_BAYS = [0, 1, 2, 3, 4, 5, 7, 0];
+  const customTvPardalEntries = new Map();
+  let bIdxCounter = 0;
+  for (const bEntry of parsedBuildings) {
+    const {
+      bId,
+      prop,
+      isRefHouse,
+      isPriorityNeighborhood,
+      isRuinOrBrick,
+      isCommercialPoi,
+      isSchool,
+      inheritedHeight,
+      pts,
+      ax,
+    } = bEntry;
+    if (isRefHouse) {
+      buildReferenceHouse({
+        group,
+        furnitureGroup,
+        sampleElev,
+        renderer,
+        allFrontWalls,
+        bId,
+      });
+      bIdxCounter++;
+      continue;
+    }
+    if (CUSTOM_TV_PARDAL_BIDS.has(bId)) {
+      customTvPardalEntries.set(bId, bEntry);
+      bIdxCounter++;
+      continue;
+    }
+    const startFoundV = foundPos.length / 3;
+    const startWallV = wallPos.length / 3;
+    const startFenceV = fencePos.length / 3;
+    const startTrimV = trimPos.length / 3;
+    const startMetalV = metalPos.length / 3;
+    const startTileV = tilePos.length / 3;
+    const startFibroV = fibroPos.length / 3;
+    const startSlabV = slabPos.length / 3;
+    const startParapetV = parapetPos.length / 3;
+    let primaryFrontWall = null;
+    let emittedFence = false;
+    let zMinC = Infinity;
+    let zMaxC = -Infinity;
+    for (const p of pts) {
+      const z = sampleElev(p[0], p[1]);
+      if (z < zMinC) zMinC = z;
+      if (z > zMaxC) zMaxC = z;
+    }
+    const zCent = sampleElev(ax.cx, ax.cy);
+
+    const bHash = Math.abs(Math.round(ax.cx * 17 + ax.cy * 31));
+    const areaApprox = bEntry.areaM2 || ax.lenU * ax.lenV;
+    const h = inheritedHeight || prop.height || prop.altura_m || (areaApprox > 150 ? 6.2 : 3.15);
+
+    // 1) Identificar fachada principal e esquina ANTES do nivelamento em encosta
+    let frontEdgeIdx = -1;
+    let bestFrontScore = Infinity;
+    let bestRoadHit = null;
+    const nearRoad = findNearestRoadForPoint(ax.cx, ax.cy);
+    const minWallLen = isPriorityNeighborhood ? 2.4 : 3.2;
+
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      const segLen = Math.hypot(x1 - x0, y1 - y0);
+      if (segLen < 0.05) continue;
+
+      if (nearRoad && nearRoad.d <= 44 && segLen >= minWallLen) {
+        const mx = 0.5 * (x0 + x1);
+        const my = 0.5 * (y0 + y1);
+        const enx = (y1 - y0) / segLen;
+        const eny = -(x1 - x0) / segLen;
+        const facedRoad = isPriorityNeighborhood
+          ? findBestRoadFacingNormal(mx, my, enx, eny, 34)
+          : null;
+        const targetRoad = facedRoad || nearRoad;
+        const dRoad = Math.hypot(targetRoad.x - mx, targetRoad.y - my);
+        const dotRoad = (enx * (targetRoad.x - mx) + eny * (targetRoad.y - my)) / Math.max(0.5, dRoad);
+        if (dotRoad > 0.20 && dRoad < bestFrontScore) {
+          bestFrontScore = dRoad;
+          frontEdgeIdx = i;
+          bestRoadHit = targetRoad;
+        }
+      }
+    }
+
+    // 2) Nivelamento inteligente em encosta (evita sobrado artificial atrás e casa enterrada na frente)
+    let zFront = zCent;
+    if (frontEdgeIdx >= 0) {
+      const [fx0, fy0] = pts[frontEdgeIdx];
+      const [fx1, fy1] = pts[(frontEdgeIdx + 1) % pts.length];
+      zFront = sampleElev(0.5 * (fx0 + fx1), 0.5 * (fy0 + fy1));
+    }
+    const zAnchor = bestRoadHit ? Math.max(zFront + 0.16, zCent - 0.12) : zCent;
+    const slopeDelta = zMaxC - zMinC;
+    const zSill = slopeDelta > 1.25
+      ? Math.max(zAnchor, zMaxC - Math.min(1.45, slopeDelta * 0.42))
+      : zMaxC;
+    const zFound = zMinC - 2.0;
+    const zTop = Math.max(zMaxC + 2.05, zSill + h);
+    const wallH = Math.max(2.0, zTop - zSill);
+    const floors = Math.max(1, Math.round(wallH / 3.1));
+
+    const colBay = isRuinOrBrick
+      ? 2
+      : isCommercialPoi
+        ? (bHash % 3 === 0 ? 7 : 6)
+        : isSchool
+          ? (bHash % 2 === 0 ? 0 : 7)
+          : RES_BAYS[bHash % RES_BAYS.length];
+    const uBayOffset = colBay * 0.125;
+
+    // 3) Emitir fundações em alvenaria estrutural + paredes subdivididas por vão sem cortar janelas
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i];
+      const [x1, y1] = pts[(i + 1) % pts.length];
+      const segLen = Math.hypot(x1 - x0, y1 - y0);
+      if (segLen < 0.05) continue;
+
+      const fBase = foundPos.length / 3;
+      const fH = Math.max(0.25, zSill + 0.12 - zFound);
+      foundPos.push(x0, y0, zFound, x1, y1, zFound, x1, y1, zSill + 0.12, x0, y0, zSill + 0.12);
+      foundUv.push(0, 0, segLen * 0.45, 0, segLen * 0.45, fH * 0.45, 0, fH * 0.45);
+      foundIdx.push(fBase, fBase + 1, fBase + 2, fBase, fBase + 2, fBase + 3);
+
+      const nU = Math.max(1, Math.round(segLen / 4.2));
+      for (let su = 0; su < nU; su++) {
+        const t0 = su / nU;
+        const t1 = (su + 1) / nU;
+        const sx0 = x0 + (x1 - x0) * t0;
+        const sy0 = y0 + (y1 - y0) * t0;
+        const sx1 = x0 + (x1 - x0) * t1;
+        const sy1 = y0 + (y1 - y0) * t1;
+
+        for (let fl = 0; fl < floors; fl++) {
+          const fz0 = zSill + (fl / floors) * wallH;
+          const fz1 = zSill + ((fl + 1) / floors) * wallH;
+          const v0 = fl === 0 ? 0.0 : 0.5;
+          const v1 = fl === 0 ? 0.5 : 1.0;
+          const wBase = wallPos.length / 3;
+          wallPos.push(sx0, sy0, fz0, sx1, sy1, fz0, sx1, sy1, fz1, sx0, sy0, fz1);
+          wallUv.push(uBayOffset, v0, uBayOffset + 0.125, v0, uBayOffset + 0.125, v1, uBayOffset, v1);
+          wallIdx.push(wBase, wBase + 1, wBase + 2, wBase, wBase + 2, wBase + 3);
+        }
+      }
+    }
+
+    // Buscar segunda fachada pública (lotes de esquina na Travessa Pardal & Rua Periquito)
+    let cornerEdgeIdx = -1;
+    let cornerRoadHit = null;
+    if (isPriorityNeighborhood && frontEdgeIdx >= 0) {
+      const [fx0, fy0] = pts[frontEdgeIdx];
+      const [fx1, fy1] = pts[(frontEdgeIdx + 1) % pts.length];
+      const flenP = Math.hypot(fx1 - fx0, fy1 - fy0) || 1;
+      const fnxP = (fy1 - fy0) / flenP;
+      const fnyP = -(fx1 - fx0) / flenP;
+      let bestCornerD = 22;
+      for (let i = 0; i < pts.length; i++) {
+        if (i === frontEdgeIdx) continue;
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[(i + 1) % pts.length];
+        const segLen = Math.hypot(x1 - x0, y1 - y0);
+        if (segLen < 2.8) continue;
+        const enx = (y1 - y0) / segLen;
+        const eny = -(x1 - x0) / segLen;
+        if (Math.abs(enx * fnxP + eny * fnyP) > 0.65) continue;
+        const mx = 0.5 * (x0 + x1);
+        const my = 0.5 * (y0 + y1);
+        const hit = findBestRoadFacingNormal(mx, my, enx, eny, bestCornerD);
+        if (hit && hit.d < bestCornerD) {
+          bestCornerD = hit.d;
+          cornerEdgeIdx = i;
+          cornerRoadHit = hit;
+        }
+      }
+    }
+
+    const publicEdges = [];
+    if (frontEdgeIdx >= 0 && bestRoadHit) {
+      publicEdges.push({ edgeIdx: frontEdgeIdx, roadHit: bestRoadHit, edgeTag: 'front', dRoad: bestFrontScore, isPrimary: true });
+    }
+    if (cornerEdgeIdx >= 0 && cornerRoadHit) {
+      publicEdges.push({ edgeIdx: cornerEdgeIdx, roadHit: cornerRoadHit, edgeTag: 'corner', dRoad: cornerRoadHit.d, isPrimary: false });
+    }
+
+    for (const pe of publicEdges) {
+      const [fx0, fy0] = pts[pe.edgeIdx];
+      const [fx1, fy1] = pts[(pe.edgeIdx + 1) % pts.length];
+      const flen = Math.hypot(fx1 - fx0, fy1 - fy0) || 1;
+      const ftx = (fx1 - fx0) / flen;
+      const fty = (fy1 - fy0) / flen;
+      const fnx = (fy1 - fy0) / flen;
+      const fny = -(fx1 - fx0) / flen;
+      const fmx = 0.5 * (fx0 + fx1);
+      const fmy = 0.5 * (fy0 + fy1);
+      const zfa = sampleElev(fx0, fy0);
+      const zfb = sampleElev(fx1, fy1);
+      const wallKey = `${bId}_${pe.edgeTag}`;
+
+      const wallMeta = {
+        id: pe.isPrimary ? bId : wallKey,
+        wallKey,
+        buildingId: bId,
+        isCorner: !pe.isPrimary,
+        isPriorityNeighborhood: Boolean(isPriorityNeighborhood),
+        a: [fx0, fy0],
+        b: [fx1, fy1],
+        nx: fnx,
+        ny: fny,
+        midX: fmx,
+        midY: fmy,
+        za: zfa,
+        zb: zfb,
+        zSill,
+        h: wallH,
+        streetName: pe.roadHit.streetName || 'Pedreira',
+      };
+      allFrontWalls.push(wallMeta);
+      if (pe.isPrimary) primaryFrontWall = wallMeta;
+
+      // Muro frontal segmentado sem vazamento de baia (respeita distância mínima do asfalto)
+      const clearanceToRoad = pe.dRoad - (pe.roadHit.halfAsph || 2.8);
+      const isShopBay = colBay === 6;
+      if (pe.isPrimary && !isShopBay && !isRuinOrBrick && !isSchool && areaApprox < 280 && bHash % 10 < 7 && clearanceToRoad > 1.35) {
+        const setback = Math.min(0.95, clearanceToRoad - 0.55);
+        const wx0 = fx0 + fnx * setback;
+        const wy0 = fy0 + fny * setback;
+        const wx1 = fx1 + fnx * setback;
+        const wy1 = fy1 + fny * setback;
+        if (!isInsideBuilding(wx0, wy0, 0.1) && !isInsideBuilding(wx1, wy1, 0.1)) {
+          const zw0 = sampleElev(wx0, wy0);
+          const zw1 = sampleElev(wx1, wy1);
+          const mBay = (bHash % 4) * 0.25;
+          const fnU = Math.max(1, Math.round(flen / 4.8));
+          for (let fu = 0; fu < fnU; fu++) {
+            const ft0 = fu / fnU;
+            const ft1 = (fu + 1) / fnU;
+            const sx0 = wx0 + (wx1 - wx0) * ft0;
+            const sy0 = wy0 + (wy1 - wy0) * ft0;
+            const sx1 = wx0 + (wx1 - wx0) * ft1;
+            const sy1 = wy0 + (wy1 - wy0) * ft1;
+            const sz0 = zw0 + (zw1 - zw0) * ft0;
+            const sz1 = zw0 + (zw1 - zw0) * ft1;
+            const mBase = fencePos.length / 3;
+            fencePos.push(
+              sx0, sy0, sz0 - 0.14,
+              sx1, sy1, sz1 - 0.14,
+              sx1, sy1, sz1 + 1.48,
+              sx0, sy0, sz0 + 1.48
+            );
+            fenceUv.push(mBay, 0, mBay + 0.25, 0, mBay + 0.25, 1, mBay, 1);
+            fenceIdx.push(mBase, mBase + 1, mBase + 2, mBase, mBase + 2, mBase + 3);
+          }
+          emittedFence = true;
+        }
+      }
+
+      // Relevos 3D reais na fachada frontal (pingadeiras, toldo comercial, sacada, escadaria em declive)
+      if (!isRuinOrBrick && flen >= 3.2) {
+        pushBoxPrism(
+          fmx + fnx * 0.13,
+          fmy + fny * 0.13,
+          zSill + Math.min(2.45, wallH - 0.45),
+          ftx,
+          fty,
+          Math.min(flen * 0.72, 3.6),
+          0.11,
+          0.11,
+          trimPos,
+          trimIdx
+        );
+
+        if (pe.isPrimary && isShopBay && clearanceToRoad > 1.5) {
+          pushBoxPrism(
+            fmx + fnx * 0.48,
+            fmy + fny * 0.48,
+            zSill + 2.45,
+            ftx,
+            fty,
+            Math.min(flen * 0.8, 4.6),
+            0.46,
+            0.16,
+            metalPos,
+            metalIdx
+          );
+        }
+
+        if (pe.isPrimary && wallH >= 5.2 && areaApprox >= 46 && clearanceToRoad > 1.5) {
+          const balLen = Math.min(4.0, flen * 0.52);
+          const balD = 0.45;
+          const zBal = zSill + 2.92;
+          pushBoxPrism(fmx + fnx * balD, fmy + fny * balD, zBal, ftx, fty, balLen, balD, 0.14, trimPos, trimIdx);
+          pushBoxPrism(fmx + fnx * (balD * 2 - 0.05), fmy + fny * (balD * 2 - 0.05), zBal + 0.14, ftx, fty, balLen, 0.04, 0.85, metalPos, metalIdx);
+          pushBoxPrism(fmx - ftx * (balLen * 0.48) + fnx * balD, fmy - fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
+          pushBoxPrism(fmx + ftx * (balLen * 0.48) + fnx * balD, fmy + fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
+          pushBoxPrism(fmx - ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy - fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
+          pushBoxPrism(fmx + ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy + fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
+        }
+
+        if (pe.isPrimary && wallH >= 5.2 && flen >= 4.2) {
+          pushBoxPrism(
+            fmx + fnx * 0.11,
+            fmy + fny * 0.11,
+            zSill + Math.min(5.1, wallH - 0.35),
+            ftx,
+            fty,
+            Math.min(flen * 0.78, 4.2),
+            0.09,
+            0.09,
+            trimPos,
+            trimIdx
+          );
+        }
+
+        const zStreet = sampleElev(pe.roadHit.x, pe.roadHit.y);
+        if (pe.isPrimary && zSill - zStreet > 0.35 && clearanceToRoad > 1.6) {
+          pushBoxPrism(fmx + fnx * 0.42, fmy + fny * 0.42, zSill - 0.28, ftx, fty, 1.35, 0.38, 0.28, trimPos, trimIdx);
+          pushBoxPrism(fmx + fnx * 0.72, fmy + fny * 0.72, zSill - 0.50, ftx, fty, 1.35, 0.25, 0.24, trimPos, trimIdx);
+        }
+      }
+
+      // Candidato a fachada real (comércios Google Places + residências vizinhas da Travessa Pardal & Rua Periquito)
+      if (!localSvBuildingIds.has(bId) && !isRuinOrBrick && (areaApprox >= 16 || isPriorityNeighborhood)) {
+        const dx = fmx - pe.roadHit.x;
+        const dy = fmy - pe.roadHit.y;
+        const distR = Math.hypot(dx, dy) || 1;
+        const headingDeg = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+        const dotFacing = -(dx * fnx + dy * fny) / distR;
+        svCandidates.push({
+          ...wallMeta,
+          roadLat: LAT0 + pe.roadHit.y / KY,
+          roadLon: LON0 + pe.roadHit.x / KX,
+          wallLat: LAT0 + fmy / KY,
+          wallLon: LON0 + fmx / KX,
+          headingDeg,
+          dotFacing,
+          wallLen: flen,
+          status: 'pending',
+        });
+      }
+    }
+
+    // 4) Classificação real de cobertura via ortofoto 0,27 m/px (colonial, fibrocimento ondulado ou laje)
+    const orthoInfo = analyzeFootprintFromOrtho(pts, ax, isRuinOrBrick, isCommercialPoi, bHash, areaApprox);
+    const roofType = orthoInfo.roofType;
+    let defaultRoofHex = '#8f949c';
+    const tmpC = new THREE.Color();
+
+    if (roofType === 'colonial') {
+      const tint = orthoInfo.tintRgb
+        ? [
+            Math.min(0.92, orthoInfo.tintRgb[0] * 1.1),
+            Math.max(0.24, orthoInfo.tintRgb[1] * 0.92),
+            Math.max(0.16, orthoInfo.tintRgb[2] * 0.85),
+          ]
+        : null;
+      const resRoof = emitPitchedRoof(
+        tilePos, tileUv, tileCol, tileIdx,
+        pts, ax, zTop,
+        0.38, 1.15, 2.25, 0.19,
+        [0.76, 0.36, 0.23], [0.58, 0.26, 0.17],
+        tint
+      );
+      colonialRoofMeta.push({ bId, cx: ax.cx, cy: ax.cy, startV: resRoof.startV, endV: resRoof.endV });
+      defaultRoofHex = `#${tmpC.setRGB(resRoof.colRGB[0], resRoof.colRGB[1], resRoof.colRGB[2]).getHexString()}`;
+      if (orthoInfo.tankXY && waterTanks.length < 480) {
+        waterTanks.push({ x: orthoInfo.tankXY.x, y: orthoInfo.tankXY.y, z: zTop + 0.35 });
+      }
+      if (antennas.length < 240 && bHash % 3 === 0) {
+        antennas.push({ x: resRoof.rA[0], y: resRoof.rA[1], z: resRoof.ridgeZ });
+      }
+    } else if (roofType === 'fibrocimento') {
+      const tint = orthoInfo.tintRgb
+        ? [
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[0], 0.38, 0.84),
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[1], 0.38, 0.84),
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[2], 0.38, 0.84),
+          ]
+        : null;
+      const resRoof = emitPitchedRoof(
+        fibroPos, fibroUv, fibroCol, fibroIdx,
+        pts, ax, zTop,
+        0.24, 0.42, 0.95, 0.085,
+        [0.64, 0.66, 0.69], [0.52, 0.54, 0.57],
+        tint
+      );
+      fibroRoofMeta.push({ bId, cx: ax.cx, cy: ax.cy, startV: resRoof.startV, endV: resRoof.endV });
+      defaultRoofHex = `#${tmpC.setRGB(resRoof.colRGB[0], resRoof.colRGB[1], resRoof.colRGB[2]).getHexString()}`;
+      if ((orthoInfo.tankXY || (areaApprox > 34 && bIdxCounter % 5 === 1)) && waterTanks.length < 480) {
+        waterTanks.push({
+          x: orthoInfo.tankXY ? orthoInfo.tankXY.x : ax.cx,
+          y: orthoInfo.tankXY ? orthoInfo.tankXY.y : ax.cy,
+          z: zTop + 0.25,
+        });
+      }
+      if (antennas.length < 240 && bHash % 4 === 2) {
+        antennas.push({ x: resRoof.rA[0], y: resRoof.rA[1], z: resRoof.ridgeZ });
+      }
+    } else {
+      const startV = slabPos.length / 3;
+      const vecPts = pts.map((p) => new THREE.Vector2(p[0], p[1]));
+      const tris = THREE.ShapeUtils.triangulateShape(vecPts, []);
+      const sBase = slabPos.length / 3;
+      const sCol = orthoInfo.tintRgb
+        ? [
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[0], 0.34, 0.86),
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[1], 0.34, 0.86),
+            THREE.MathUtils.clamp(orthoInfo.tintRgb[2], 0.34, 0.86),
+          ]
+        : [0.56, 0.58, 0.61];
+      for (const p of pts) {
+        slabPos.push(p[0], p[1], zTop);
+        slabCol.push(sCol[0], sCol[1], sCol[2]);
+      }
+      for (const [a, b, c] of tris) slabIdx.push(sBase + a, sBase + b, sBase + c);
+      slabRoofMeta.push({ bId, cx: ax.cx, cy: ax.cy, startV, endV: slabPos.length / 3 });
+      defaultRoofHex = `#${tmpC.setRGB(sCol[0], sCol[1], sCol[2]).getHexString()}`;
+
+      for (let i = 0; i < pts.length; i++) {
+        const [p0x, p0y] = pts[i];
+        const [p1x, p1y] = pts[(i + 1) % pts.length];
+        const pBase = parapetPos.length / 3;
+        parapetPos.push(p0x, p0y, zTop, p1x, p1y, zTop, p1x, p1y, zTop + 0.45, p0x, p0y, zTop + 0.45);
+        parapetIdx.push(pBase, pBase + 1, pBase + 2, pBase, pBase + 2, pBase + 3);
+      }
+
+      if ((orthoInfo.tankXY || (areaApprox > 28 && bIdxCounter % 4 === 1)) && waterTanks.length < 480) {
+        waterTanks.push({
+          x: orthoInfo.tankXY ? orthoInfo.tankXY.x : ax.cx,
+          y: orthoInfo.tankXY ? orthoInfo.tankXY.y : ax.cy,
+          z: zTop,
+        });
+      }
+      if (antennas.length < 240 && bHash % 4 === 2 && pts.length) {
+        antennas.push({ x: pts[0][0], y: pts[0][1], z: zTop + 0.45 });
+      }
+    }
+
+    const bSlices = [];
+    if (foundPos.length / 3 > startFoundV) bSlices.push({ meshKey: 'found', startV: startFoundV, endV: foundPos.length / 3 });
+    if (wallPos.length / 3 > startWallV) bSlices.push({ meshKey: 'wall', startV: startWallV, endV: wallPos.length / 3 });
+    if (fencePos.length / 3 > startFenceV) bSlices.push({ meshKey: 'fence', startV: startFenceV, endV: fencePos.length / 3 });
+    if (trimPos.length / 3 > startTrimV) bSlices.push({ meshKey: 'trim', startV: startTrimV, endV: trimPos.length / 3 });
+    if (metalPos.length / 3 > startMetalV) bSlices.push({ meshKey: 'metal', startV: startMetalV, endV: metalPos.length / 3 });
+    if (tilePos.length / 3 > startTileV) bSlices.push({ meshKey: 'tile', startV: startTileV, endV: tilePos.length / 3 });
+    if (fibroPos.length / 3 > startFibroV) bSlices.push({ meshKey: 'fibro', startV: startFibroV, endV: fibroPos.length / 3 });
+    if (slabPos.length / 3 > startSlabV) bSlices.push({ meshKey: 'slab', startV: startSlabV, endV: slabPos.length / 3 });
+    if (parapetPos.length / 3 > startParapetV) bSlices.push({ meshKey: 'parapet', startV: startParapetV, endV: parapetPos.length / 3 });
+
+    buildingRegistry.set(bId, {
+      bId,
+      pts,
+      ax,
+      zFound,
+      zSill,
+      defaultH: wallH,
+      defaultBay: colBay,
+      defaultIsColonial: roofType === 'colonial',
+      defaultRoofType: roofType,
+      defaultRoofHex,
+      defaultHasFence: emittedFence,
+      streetName: primaryFrontWall?.streetName || nearRoad?.streetName || 'Pedreira',
+      areaM2: bEntry.areaM2 || areaApprox,
+      isGeoportal: Boolean(bEntry.isGeoportal),
+      frontWall: primaryFrontWall,
+      slices: bSlices,
+    });
+    pickEntries.push({
+      bId,
+      cx: ax.cx,
+      cy: ax.cy,
+      zSill,
+      h: wallH,
+      lenU: Math.max(2.2, ax.lenU),
+      lenV: Math.max(2.2, ax.lenV),
+      yaw: Math.atan2(ax.uy, ax.ux),
+    });
+
+    bIdxCounter++;
+  }
+
+  buildTravessaPardalShowcase({
+    group,
+    furnitureGroup,
+    sampleElev,
+    renderer,
+    allFrontWalls,
+    buildingRegistry,
+    pickEntries,
+    entryByBid: customTvPardalEntries,
+  });
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: facadeAtlas.map,
+    normalMap: facadeAtlas.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: facadeAtlas.roughnessMap,
+    emissiveMap: facadeAtlas.emissiveMap,
+    emissive: new THREE.Color(0xffb85c),
+    emissiveIntensity: 0.0,
+    roughness: 0.86,
+  });
+  let wallMesh = null;
+  let foundMesh = null;
+  let fenceMesh = null;
+  let trimMesh = null;
+  let metalMesh = null;
+  let tileMesh = null;
+  let fibroMesh = null;
+  let slabMesh = null;
+  let parapetMesh = null;
+
+  if (wallPos.length) {
+    wallMesh = new THREE.Mesh(buildGeometryFromBuffers(wallPos, wallUv, null, wallIdx), wallMat);
+    wallMesh.name = 'predios_paredes';
+    wallMesh.castShadow = true;
+    wallMesh.receiveShadow = true;
+    group.add(wallMesh);
+  }
+  if (foundPos.length) {
+    foundMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(foundPos, foundUv, null, foundIdx),
+      new THREE.MeshStandardMaterial({
+        map: foundationMaps.map,
+        normalMap: foundationMaps.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: 0.94,
+      })
+    );
+    foundMesh.name = 'predios_fundacoes';
+    foundMesh.receiveShadow = true;
+    group.add(foundMesh);
+  }
+  if (fencePos.length) {
+    fenceMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(fencePos, fenceUv, null, fenceIdx),
+      new THREE.MeshStandardMaterial({
+        map: wallFenceMaps.map,
+        normalMap: wallFenceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.9, 0.9),
+        roughness: 0.90,
+        side: THREE.DoubleSide,
+      })
+    );
+    fenceMesh.name = 'predios_muros';
+    fenceMesh.castShadow = true;
+    group.add(fenceMesh);
+  }
+  if (trimPos.length) {
+    trimMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(trimPos, null, null, trimIdx),
+      new THREE.MeshStandardMaterial({ color: 0xd6cfc4, roughness: 0.86 })
+    );
+    trimMesh.name = 'predios_relevo_molduras';
+    trimMesh.castShadow = true;
+    group.add(trimMesh);
+  }
+  if (metalPos.length) {
+    metalMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(metalPos, null, null, metalIdx),
+      new THREE.MeshStandardMaterial({ color: 0x2c3542, metalness: 0.45, roughness: 0.5 })
+    );
+    metalMesh.name = 'predios_relevo_serralheria';
+    group.add(metalMesh);
+  }
+
+  let tileGeo = null;
+  if (tilePos.length) {
+    tileGeo = buildGeometryFromBuffers(tilePos, tileUv, tileCol, tileIdx);
+    tileMesh = new THREE.Mesh(
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        map: roofMaps.map,
+        normalMap: roofMaps.normalMap,
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        vertexColors: true,
+        roughness: 0.74,
+        side: THREE.DoubleSide,
+      })
+    );
+    tileMesh.name = 'predios_telhados_colonial';
+    tileMesh.castShadow = true;
+    tileMesh.receiveShadow = true;
+    group.add(tileMesh);
+  }
+
+  let fibroGeo = null;
+  if (fibroPos.length) {
+    fibroGeo = buildGeometryFromBuffers(fibroPos, fibroUv, fibroCol, fibroIdx);
+    fibroMesh = new THREE.Mesh(
+      fibroGeo,
+      new THREE.MeshStandardMaterial({
+        map: fibroMaps.map,
+        normalMap: fibroMaps.normalMap,
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        vertexColors: true,
+        roughness: 0.80,
+        side: THREE.DoubleSide,
+      })
+    );
+    fibroMesh.name = 'predios_telhados_fibrocimento';
+    fibroMesh.castShadow = true;
+    fibroMesh.receiveShadow = true;
+    group.add(fibroMesh);
+  }
+
+  let slabGeo = null;
+  if (slabPos.length) {
+    slabGeo = buildGeometryFromBuffers(slabPos, null, slabCol, slabIdx);
+    slabMesh = new THREE.Mesh(
+      slabGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 })
+    );
+    slabMesh.name = 'predios_telhados_laje';
+    slabMesh.receiveShadow = true;
+    group.add(slabMesh);
+  }
+  if (parapetPos.length) {
+    parapetMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(parapetPos, null, null, parapetIdx),
+      new THREE.MeshStandardMaterial({ color: 0xc8c4ba, roughness: 0.88, side: THREE.DoubleSide })
+    );
+    parapetMesh.name = 'predios_platibandas';
+    group.add(parapetMesh);
+  }
+
+  // Malha invisível (layer 2) para seleção e edição visual direta de qualquer casa em 3D
+  let buildingPickMesh = null;
+  if (pickEntries.length) {
+    buildingPickMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+      pickEntries.length
+    );
+    buildingPickMesh.name = 'predios_selecao_hitbox';
+    buildingPickMesh.layers.set(2);
+    buildingPickMesh.frustumCulled = false;
+    buildingPickMesh.userData.buildingIds = pickEntries.map((p) => p.bId);
+    const dp = new THREE.Object3D();
+    pickEntries.forEach((pe, i) => {
+      const boxH = pe.h + 1.6;
+      dp.position.set(pe.cx, pe.cy, pe.zSill + boxH * 0.5);
+      dp.rotation.set(0, 0, pe.yaw);
+      dp.scale.set(pe.lenU, pe.lenV, boxH);
+      dp.updateMatrix();
+      buildingPickMesh.setMatrixAt(i, dp.matrix);
+    });
+    buildingPickMesh.instanceMatrix.needsUpdate = true;
+    group.add(buildingPickMesh);
+  }
+
+  const buildingEditor = createBuildingEditor({
+    group,
+    renderer,
+    sampleElev,
+    buildingRegistry,
+    batchMeshes: {
+      wall: wallMesh,
+      wallMat,
+      found: foundMesh,
+      fence: fenceMesh,
+      trim: trimMesh,
+      metal: metalMesh,
+      tile: tileMesh,
+      fibro: fibroMesh,
+      slab: slabMesh,
+      parapet: parapetMesh,
+    },
+    facadeMaps: facadeAtlas,
+    roofMaps,
+    fibroMaps,
+    foundationMaps,
+    wallFenceMaps,
+  });
+
+  if (waterTanks.length) {
+    const tankBaseGeo = new THREE.BoxGeometry(1.12, 1.12, 0.30);
+    const tankBaseInst = new THREE.InstancedMesh(
+      tankBaseGeo,
+      new THREE.MeshStandardMaterial({ color: 0xb6b0a6, roughness: 0.92 }),
+      waterTanks.length
+    );
+    tankBaseInst.name = 'predios_bases_caixas';
+
+    const tankGeo = new THREE.CylinderGeometry(0.62, 0.56, 0.95, 10);
+    tankGeo.rotateX(Math.PI / 2);
+    const tankInst = new THREE.InstancedMesh(
+      tankGeo,
+      new THREE.MeshStandardMaterial({ color: 0x2979b0, roughness: 0.52 }),
+      waterTanks.length
+    );
+    tankInst.name = 'predios_caixas_dagua';
+    const dummy = new THREE.Object3D();
+    waterTanks.forEach((wt, i) => {
+      dummy.position.set(wt.x, wt.y, wt.z + 0.15);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      tankBaseInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(wt.x, wt.y, wt.z + 0.74);
+      dummy.updateMatrix();
+      tankInst.setMatrixAt(i, dummy.matrix);
+    });
+    tankBaseInst.instanceMatrix.needsUpdate = true;
+    tankInst.instanceMatrix.needsUpdate = true;
+    tankBaseInst.computeBoundingSphere();
+    tankInst.computeBoundingSphere();
+    group.add(tankBaseInst, tankInst);
+  }
+  if (antennas.length) {
+    const antGeo = new THREE.CylinderGeometry(0.02, 0.035, 1.55, 5);
+    antGeo.rotateX(Math.PI / 2);
+    const antInst = new THREE.InstancedMesh(
+      antGeo,
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.4 }),
+      antennas.length
+    );
+    antInst.name = 'predios_antenas';
+    const da = new THREE.Object3D();
+    antennas.forEach((at, i) => {
+      da.position.set(at.x, at.y, at.z + 0.72);
+      da.updateMatrix();
+      antInst.setMatrixAt(i, da.matrix);
+    });
+    antInst.instanceMatrix.needsUpdate = true;
+    antInst.computeBoundingSphere();
+    group.add(antInst);
+  }
+
+  // Atualizar coloração real de telhados, fibrocimentos e lajes pela ortofoto (inclusive troca de ano Wayback)
+  function applyOrthoRoofRealism(targetOrthoCanvas) {
+    if (!targetOrthoCanvas || (!tileGeo && !fibroGeo && !slabGeo)) return;
+    const res = targetOrthoCanvas.width || 4096;
+    const ctx = targetOrthoCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    const imgData = ctx.getImageData(0, 0, res, res).data;
+    const offsets = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
+    const tmpRoofCol = new THREE.Color();
+
+    const sampleFootprintRgb = (cx, cy) => {
+      let sr = 0, sg = 0, sb = 0, cnt = 0;
+      for (const [ox, oy] of offsets) {
+        const px = Math.max(0, Math.min(res - 1, Math.round(((cx + ox - MIN_C) / SPAN_C) * res)));
+        const py = Math.max(0, Math.min(res - 1, Math.round(((MAX_C - (cy + oy)) / SPAN_C) * res)));
+        const idx = (py * res + px) * 4;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+        if (r + g + b < 75) continue;
+        if (2 * g - r - b > 36) continue;
+        sr += r; sg += g; sb += b; cnt++;
+      }
+      if (!cnt) return null;
+      return [sr / (cnt * 255), sg / (cnt * 255), sb / (cnt * 255)];
+    };
+
+    if (tileGeo) {
+      const colAttr = tileGeo.attributes.color;
+      for (const m of colonialRoofMeta) {
+        const rgb = sampleFootprintRgb(m.cx, m.cy);
+        if (!rgb) continue;
+        let [r, g, b] = rgb;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        if (r > b + 0.08 && r >= g * 0.96) {
+          r = Math.min(0.92, r * 1.12);
+          g = Math.max(0.24, g * 0.92);
+          b = Math.max(0.16, b * 0.85);
+        } else if (maxC - minC < 0.08) {
+          const lum = THREE.MathUtils.clamp((r + g + b) / 3, 0.42, 0.80);
+          r = lum * 1.02; g = lum; b = lum * 0.98;
+        }
+        for (let v = m.startV; v < m.endV; v++) colAttr.setXYZ(v, r, g, b);
+        const reg = m.bId && buildingRegistry.get(m.bId);
+        if (reg) reg.defaultRoofHex = `#${tmpRoofCol.setRGB(r, g, b).getHexString()}`;
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    if (fibroGeo) {
+      const colAttr = fibroGeo.attributes.color;
+      for (const m of fibroRoofMeta) {
+        const rgb = sampleFootprintRgb(m.cx, m.cy);
+        if (!rgb) continue;
+        const r = THREE.MathUtils.clamp(rgb[0], 0.36, 0.84);
+        const g = THREE.MathUtils.clamp(rgb[1], 0.36, 0.84);
+        const b = THREE.MathUtils.clamp(rgb[2], 0.36, 0.84);
+        for (let v = m.startV; v < m.endV; v++) colAttr.setXYZ(v, r, g, b);
+        const reg = m.bId && buildingRegistry.get(m.bId);
+        if (reg) reg.defaultRoofHex = `#${tmpRoofCol.setRGB(r, g, b).getHexString()}`;
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    if (slabGeo) {
+      const colAttr = slabGeo.attributes.color;
+      for (const m of slabRoofMeta) {
+        const rgb = sampleFootprintRgb(m.cx, m.cy);
+        if (!rgb) continue;
+        const r = THREE.MathUtils.clamp(rgb[0], 0.34, 0.86);
+        const g = THREE.MathUtils.clamp(rgb[1], 0.34, 0.86);
+        const b = THREE.MathUtils.clamp(rgb[2], 0.34, 0.86);
+        for (let v = m.startV; v < m.endV; v++) colAttr.setXYZ(v, r, g, b);
+        const reg = m.bId && buildingRegistry.get(m.bId);
+        if (reg) reg.defaultRoofHex = `#${tmpRoofCol.setRGB(r, g, b).getHexString()}`;
+      }
+      colAttr.needsUpdate = true;
+    }
+  }
+
+  // ── 5. 11 Fachadas Locais + Streaming Google Street View ───────────────────
+  const svGroup = new THREE.Group();
+  svGroup.name = 'fachadas_streetview';
+  const texLoader = new THREE.TextureLoader();
+  const svTeleports = [];
+
+  for (const f of fachadasList || []) {
+    if (!f.aresta_local_m || f.aresta_local_m.length < 2) continue;
+    const [ax, ay] = f.aresta_local_m[0];
+    const [bx, by] = f.aresta_local_m[1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    let nx = -dy / len;
+    let ny = dx / len;
+    let dotSum = 0;
+    for (const p of f.panos || []) {
+      const [px, py] = lonLatToLocal(p.lon, p.lat);
+      dotSum += nx * (px - ax) + ny * (py - ay);
+    }
+    if (dotSum < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const recuo = 0.08;
+    const za = sampleElev(ax, ay);
+    const zb = sampleElev(bx, by);
+    const ha = Number(f.altura_no_a_m || f.altura_m || 3.0);
+    const hb = Number(f.altura_no_b_m || f.altura_m || 3.0);
+    const banda = Math.max(0.5, Number(f.banda_textura_m || Math.max(ha, hb)));
+    const vTopA = Math.min(1.0, ha / banda);
+    const vTopB = Math.min(1.0, hb / banda);
+
+    const verts = new Float32Array([
+      ax + nx * recuo, ay + ny * recuo, za - 0.15,
+      bx + nx * recuo, by + ny * recuo, zb - 0.15,
+      ax + nx * recuo, ay + ny * recuo, za + ha,
+      bx + nx * recuo, by + ny * recuo, zb + hb,
+    ]);
+    const uvs = new Float32Array([0, 0, 1, 0, 0, vTopA, 1, vTopB]);
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    fGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    fGeo.setIndex([0, 1, 2, 1, 3, 2]);
+    fGeo.computeVertexNormals();
+
+    const tex = texLoader.load(f.textura);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const fMesh = new THREE.Mesh(
+      fGeo,
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -3,
+      })
+    );
+    fMesh.name = `fachada_${f.building_id.slice(0, 8)}`;
+    svGroup.add(fMesh);
+
+    const mx = 0.5 * (ax + bx);
+    const my = 0.5 * (ay + by);
+    svTeleports.push({
+      nome: `${fixStreetName(f.rua)} · Fachada SV (${f.nivel})`,
+      x: mx + nx * 6.5,
+      z: -(my + ny * 6.5),
+      lookX: mx,
+      lookZ: -my,
+    });
+  }
+  group.add(svGroup);
+
+  // ── 5A. Banco Histórico de Fotos por Casa (Diferentes Anos & Fontes) ────────
+  const PHOTO_ARCHIVE_KEY = 'pedreira3d_house_photo_archive_v1';
+  const loadSavedPhotoArchive = () => {
+    try {
+      const raw = localStorage.getItem(PHOTO_ARCHIVE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+  const savedPhotoArchive = loadSavedPhotoArchive();
+  const persistSavedPhotoArchive = () => {
+    try {
+      localStorage.setItem(PHOTO_ARCHIVE_KEY, JSON.stringify(savedPhotoArchive));
+    } catch {
+      // ignora se cota do navegador estiver cheia
+    }
+  };
+
+  const housePhotoBank = new Map(); // bId -> Array<{ id, url, year, dateLabel, source, panoId, heading, note, isUserSaved }>
+  const parsePhotoYear = (rawDate) => {
+    const m = String(rawDate || '').match(/(19|20)\d{2}/);
+    return m ? m[0] : 'Atual';
+  };
+  const registerHousePhoto = (bId, entry) => {
+    if (!bId || !entry?.url) return null;
+    let list = housePhotoBank.get(bId);
+    if (!list) {
+      list = [];
+      housePhotoBank.set(bId, list);
+    }
+    const year = parsePhotoYear(entry.year || entry.dateLabel);
+    const keyPano = entry.panoId ? `${entry.panoId}|${entry.heading ?? ''}` : '';
+    const existing = list.find(
+      (item) => item.url === entry.url || (keyPano && item.panoId && `${item.panoId}|${item.heading ?? ''}` === keyPano)
+    );
+    if (existing) {
+      if (entry.dateLabel && !existing.dateLabel) existing.dateLabel = entry.dateLabel;
+      if (year !== 'Atual' && existing.year === 'Atual') existing.year = year;
+      return existing;
+    }
+    const record = {
+      id: entry.id || `ph_${bId.slice(0, 8)}_${list.length}_${Math.random().toString(36).slice(2, 6)}`,
+      url: entry.url,
+      fullUrl: entry.fullUrl || entry.url,
+      year,
+      dateLabel: entry.dateLabel || year,
+      source: entry.source || 'Street View',
+      panoId: entry.panoId || '',
+      heading: Number.isFinite(Number(entry.heading)) ? Number(entry.heading) : null,
+      note: entry.note || '',
+      isUserSaved: Boolean(entry.isUserSaved),
+    };
+    list.push(record);
+    list.sort((a, b) => String(b.dateLabel || b.year).localeCompare(String(a.dateLabel || a.year)));
+    return record;
+  };
+
+  // Restaurar fotos históricas salvas pelo usuário
+  for (const [bId, entries] of Object.entries(savedPhotoArchive)) {
+    if (!Array.isArray(entries)) continue;
+    for (const ent of entries) {
+      registerHousePhoto(bId, { ...ent, isUserSaved: true });
+    }
+  }
+
+  // Vincular todas as vistas multi-ângulo e datas das fachadas locais SV
+  for (const f of fachadasList || []) {
+    const mx = f.aresta_local_m?.length >= 2 ? 0.5 * (f.aresta_local_m[0][0] + f.aresta_local_m[1][0]) : null;
+    const my = f.aresta_local_m?.length >= 2 ? 0.5 * (f.aresta_local_m[0][1] + f.aresta_local_m[1][1]) : null;
+    let targetBid = buildingRegistry.has(f.building_id) ? f.building_id : null;
+    if (!targetBid && mx != null && my != null) {
+      let bestD = 24;
+      for (const [id, reg] of buildingRegistry.entries()) {
+        const d = Math.hypot(reg.ax.cx - mx, reg.ax.cy - my);
+        if (d < bestD) { bestD = d; targetBid = id; }
+      }
+    }
+    if (!targetBid) continue;
+    const capDate = f.captureDate || f.panos?.[0]?.date || '2025-08';
+    registerHousePhoto(targetBid, {
+      url: f.textura,
+      dateLabel: capDate,
+      source: 'Street View · Fachada Recortada',
+      panoId: f.panos?.[0]?.pano_id || '',
+    });
+    for (const v of f.vistas || []) {
+      registerHousePhoto(targetBid, {
+        url: v.url,
+        dateLabel: v.date || capDate,
+        source: v.isRectified ? 'Street View · Retificada' : `Street View · Rua (${v.heading}°)`,
+        panoId: v.panoId || '',
+        heading: v.heading,
+      });
+    }
+  }
+
+  // Vincular 3 capturas 2025-08 da Casa de Referência (Travessa Pardal, 39)
+  const refHouseBankEntries = [
+    {
+      url: 'referencias_satelite/casa_referencia_travessa_pardal/streetview_FBQRZM962dJDulUsIC3pPg_yaw106.jpg',
+      dateLabel: '2025-08',
+      source: 'Street View · Travessa Pardal, 39',
+      panoId: 'FBQRZM962dJDulUsIC3pPg',
+      heading: 106,
+    },
+    {
+      url: 'referencias_satelite/casa_referencia_travessa_pardal/streetview_X45NYXK4HKMxhsR8QpeB2w_yaw114.jpg',
+      dateLabel: '2025-08',
+      source: 'Street View · Esquina Rua Periquito',
+      panoId: 'X45NYXK4HKMxhsR8QpeB2w',
+      heading: 114,
+    },
+    {
+      url: 'referencias_satelite/casa_referencia_travessa_pardal/streetview_dSGQyJrg-70LLrDJjC-dQA_yaw74.jpg',
+      dateLabel: '2025-08',
+      source: 'Street View · Rua Periquito, 146',
+      panoId: 'dSGQyJrg-70LLrDJjC-dQA',
+      heading: 74,
+    },
+  ];
+  for (const rEnt of refHouseBankEntries) registerHousePhoto(REF_HOUSE_ID, rEnt);
+
+  // Registrar banco multi-ano / multi-ângulo (2012–2025) de todas as casas da Travessa Pardal
+  for (const [tvBid, tvList] of Object.entries(TV_PARDAL_PHOTO_SETS)) {
+    for (const ent of tvList) registerHousePhoto(tvBid, ent);
+  }
+
+  const getBuildingPhotos = (bId) => (bId && housePhotoBank.get(bId) ? [...housePhotoBank.get(bId)] : []);
+  const addBuildingHistoricalPhoto = (bId, entry) => {
+    const rec = registerHousePhoto(bId, entry);
+    if (!rec) return null;
+    if (entry.persist !== false) {
+      if (!Array.isArray(savedPhotoArchive[bId])) savedPhotoArchive[bId] = [];
+      if (!savedPhotoArchive[bId].some((x) => x.url === rec.url && x.dateLabel === rec.dateLabel)) {
+        savedPhotoArchive[bId].push({
+          id: rec.id,
+          url: rec.url,
+          year: rec.year,
+          dateLabel: rec.dateLabel,
+          source: rec.source,
+          panoId: rec.panoId,
+          heading: rec.heading,
+          note: rec.note,
+        });
+        persistSavedPhotoArchive();
+      }
+    }
+    return rec;
+  };
+  const removeBuildingHistoricalPhoto = (bId, photoId) => {
+    const list = housePhotoBank.get(bId);
+    if (list) {
+      housePhotoBank.set(bId, list.filter((p) => p.id !== photoId));
+    }
+    if (Array.isArray(savedPhotoArchive[bId])) {
+      savedPhotoArchive[bId] = savedPhotoArchive[bId].filter((p) => p.id !== photoId);
+      if (!savedPhotoArchive[bId].length) delete savedPhotoArchive[bId];
+      persistSavedPhotoArchive();
+    }
+  };
+
+  // ── 5B. Unificação de Estabelecimentos e Fotos Reais (Places, OSM, SV, Mapillary) ──
+  const normalizeNameKey = (s) =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+
+  function findNearestFrontWall(px, py, maxDist = 48, usedWallIds = null) {
+    let bestWall = null;
+    let bestD = maxDist;
+    for (const w of allFrontWalls) {
+      if (w.isCustom3D) continue;
+      if (usedWallIds && usedWallIds.has(w.id)) continue;
+      const d = Math.hypot(w.midX - px, w.midY - py);
+      if (d < bestD) {
+        bestD = d;
+        bestWall = w;
+      }
+    }
+    return bestWall;
+  }
+
+  function applyImageToFrontWall(c, img, prefix = 'custom') {
+    if (!c || !img) return false;
+    const meshKey = c.wallKey || c.id;
+    const meshName = `fachada_${prefix}_${meshKey}`;
+    const oldMesh = svGroup.getObjectByName(meshName);
+    if (oldMesh) {
+      svGroup.remove(oldMesh);
+      oldMesh.geometry?.dispose();
+      oldMesh.material?.map?.dispose();
+      oldMesh.material?.dispose();
+    }
+    const tex = new THREE.Texture(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.needsUpdate = true;
+
+    const baseZ = Number.isFinite(c.zSill) ? c.zSill : Math.max(c.za, c.zb);
+    const recuo = 0.068;
+    const verts = new Float32Array([
+      c.a[0] + c.nx * recuo, c.a[1] + c.ny * recuo, baseZ - 0.12,
+      c.b[0] + c.nx * recuo, c.b[1] + c.ny * recuo, baseZ - 0.12,
+      c.a[0] + c.nx * recuo, c.a[1] + c.ny * recuo, baseZ + c.h,
+      c.b[0] + c.nx * recuo, c.b[1] + c.ny * recuo, baseZ + c.h,
+    ]);
+    const uvs = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex([0, 1, 2, 1, 3, 2]);
+    geo.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      })
+    );
+    mesh.name = meshName;
+    svGroup.add(mesh);
+    svGroup.visible = true;
+    return true;
+  }
+
+  const unifiedPlaces = [];
+  const placeLocations = [];
+  const placeFacadeQueue = [];
+  const usedCandidateIds = new Set();
+  const usedWallSignIds = new Set();
+
+  const findExistingPlaceNear = (px, py, normName, radiusM = 34) => {
+    for (const up of unifiedPlaces) {
+      const d = Math.hypot(up.localX - px, up.localY - py);
+      if (d <= radiusM && (up.normName === normName || up.normName.includes(normName) || normName.includes(up.normName))) {
+        return up;
+      }
+      if (d <= 14) return up;
+    }
+    return null;
+  };
+
+  // 5B-1. Google Places (New) com múltiplas fotos reais
+  for (const p of placesData?.places || []) {
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon) || !p.name) continue;
+    const [px, py] = lonLatToLocal(p.lon, p.lat);
+    if (!clampXY(px, py)) continue;
+
+    let bestCand = null;
+    let bestD = 48;
+    for (const c of svCandidates) {
+      if (usedCandidateIds.has(c.id)) continue;
+      const d = Math.hypot(c.midX - px, c.midY - py);
+      if (d < bestD) {
+        bestD = d;
+        bestCand = c;
+      }
+    }
+    const wall = findNearestFrontWall(px, py, 48, usedWallSignIds) || findNearestFrontWall(px, py, 48, null);
+    if (wall) usedWallSignIds.add(wall.id);
+
+    const spawnX = wall ? wall.midX + wall.nx * 7.5 : bestCand ? bestCand.midX + bestCand.nx * 7.5 : px;
+    const spawnY = wall ? wall.midY + wall.ny * 7.5 : bestCand ? bestCand.midY + bestCand.ny * 7.5 : py;
+    const lookX = wall ? wall.midX : bestCand ? bestCand.midX : px;
+    const lookZ = wall ? -wall.midY : bestCand ? -bestCand.midY : -py;
+
+    const rawPhotos = Array.isArray(p.photos) && p.photos.length
+      ? p.photos
+      : p.photoName
+        ? [{ photoName: p.photoName, authorAttributions: p.authorAttributions || [] }]
+        : [];
+    const photos = rawPhotos
+      .filter((ph) => ph?.photoName || ph?.name)
+      .slice(0, 4)
+      .map((ph) => ({
+        url: `/api/place-photo?name=${encodeURIComponent(ph.photoName || ph.name)}&w=640`,
+        source: 'Google Places',
+        authorAttributions: ph.authorAttributions || p.authorAttributions || [],
+      }));
+
+    if (placesData?.enabled && !initialQuotaExceeded && photos.length < 2) {
+      const svLat = wall ? LAT0 + wall.midY / KY : p.lat;
+      const svLon = wall ? LON0 + wall.midX / KX : p.lon;
+      const svHead = bestCand ? Math.round(bestCand.headingDeg) : 0;
+      photos.push({
+        url: `/api/streetview-facade?lat=${svLat.toFixed(6)}&lon=${svLon.toFixed(6)}&heading=${svHead}`,
+        source: 'Google Street View',
+        authorAttributions: [{ displayName: 'Google Street View', uri: p.googleMapsUri || '' }],
+      });
+    }
+
+    // Anexar capturas ao Banco de Fotos da Casa associada
+    if (wall?.buildingId) {
+      for (const ph of photos) {
+        registerHousePhoto(wall.buildingId, {
+          url: ph.url,
+          dateLabel: ph.source.includes('Street View') ? 'Street View' : 'Atual',
+          source: `${p.name} · ${ph.source}`,
+        });
+      }
+    }
+
+    const placeEntry = {
+      id: `gp_${p.id || unifiedPlaces.length}`,
+      name: p.name,
+      normName: normalizeNameKey(p.name),
+      category: p.type || 'Estabelecimento',
+      address: p.address || (wall ? `${wall.streetName} · Pedreira` : 'Pedreira, Itabira - MG'),
+      googleMapsUri: p.googleMapsUri || '',
+      source: 'google_places',
+      sourceLabel: 'Google Places',
+      lat: p.lat,
+      lon: p.lon,
+      localX: px,
+      localY: py,
+      x: spawnX,
+      z: -spawnY,
+      lookX,
+      lookZ,
+      wall,
+      photos,
+    };
+    unifiedPlaces.push(placeEntry);
+
+    placeLocations.push({
+      nome: p.type ? `${p.name} (${p.type})` : p.name,
+      x: spawnX,
+      z: -spawnY,
+      lookX: wall ? wall.midX : bestCand ? bestCand.midX : undefined,
+      lookZ: wall ? -wall.midY : bestCand ? -bestCand.midY : undefined,
+    });
+
+    if (bestCand && (p.photoName || placesData?.enabled)) {
+      usedCandidateIds.add(bestCand.id);
+      bestCand.place = p;
+      bestCand.status = 'pending_place';
+      placeFacadeQueue.push(bestCand);
+    }
+  }
+  placeLocations.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+  // 5B-2. Pontos OpenStreetMap (/api/osm-pois) + Escolas + Esportes + Fachadas SV locais
+  const resolveWikimediaUrl = (raw) => {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (/^https?:\/\//i.test(val)) return val;
+    if (/^(File|Image):/i.test(val) || /\.(jpe?g|png|webp)$/i.test(val)) {
+      const clean = val.replace(/^(File|Image):/i, '').trim();
+      return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(clean)}?width=640`;
+    }
+    return '';
+  };
+
+  for (const poi of osmPoisData?.pois || []) {
+    if (!Number.isFinite(poi.lat) || !Number.isFinite(poi.lon) || !poi.name) continue;
+    const [px, py] = lonLatToLocal(poi.lon, poi.lat);
+    if (!clampXY(px, py)) continue;
+    const norm = normalizeNameKey(poi.name);
+    if (!norm) continue;
+    const wikiUrl = resolveWikimediaUrl(poi.wikimedia);
+    const dup = findExistingPlaceNear(px, py, norm, 38);
+    if (dup) {
+      if (!dup.phone && poi.phone) dup.phone = poi.phone;
+      if (!dup.openingHours && poi.openingHours) dup.openingHours = poi.openingHours;
+      if (wikiUrl && dup.photos.length < 4 && !dup.photos.some((ph) => ph.url === wikiUrl)) {
+        dup.photos.push({
+          url: wikiUrl,
+          source: 'Wikimedia / OSM',
+          authorAttributions: [{ displayName: 'Wikimedia Commons / OpenStreetMap', uri: '' }],
+        });
+      }
+      continue;
+    }
+    const wall = findNearestFrontWall(px, py, 46, null);
+    const spawnX = wall ? wall.midX + wall.nx * 7.5 : px;
+    const spawnY = wall ? wall.midY + wall.ny * 7.5 : py;
+    const osmPhotos = wikiUrl
+      ? [{
+          url: wikiUrl,
+          source: 'Wikimedia / OSM',
+          authorAttributions: [{ displayName: 'Wikimedia Commons / OpenStreetMap', uri: '' }],
+        }]
+      : [];
+    unifiedPlaces.push({
+      id: `osm_${poi.id || unifiedPlaces.length}`,
+      name: poi.name,
+      normName: norm,
+      category: poi.category || 'Comércio / Serviço',
+      address: poi.address || (wall ? `${wall.streetName} · Pedreira` : 'Pedreira, Itabira - MG'),
+      phone: poi.phone || '',
+      website: poi.website || '',
+      openingHours: poi.openingHours || '',
+      source: 'osm',
+      sourceLabel: 'OpenStreetMap',
+      lat: poi.lat,
+      lon: poi.lon,
+      localX: px,
+      localY: py,
+      x: spawnX,
+      z: -spawnY,
+      lookX: wall ? wall.midX : px,
+      lookZ: wall ? -wall.midY : -py,
+      wall,
+      photos: osmPhotos,
+    });
+  }
+
+  for (const lbl of labelsJson?.labels || []) {
+    if (!lbl?.nome || lbl.tipo === 'rua') continue;
+    if (!clampXY(lbl.x, lbl.y)) continue;
+    const norm = normalizeNameKey(lbl.nome);
+    if (!norm || findExistingPlaceNear(lbl.x, lbl.y, norm, 45)) continue;
+    const wall = findNearestFrontWall(lbl.x, lbl.y, 48, null);
+    unifiedPlaces.push({
+      id: `lbl_${unifiedPlaces.length}`,
+      name: lbl.nome,
+      normName: norm,
+      category: lbl.tipo === 'escola' ? 'Escola' : 'Referência do Bairro',
+      address: wall ? `${wall.streetName} · Pedreira` : 'Pedreira, Itabira - MG',
+      source: 'osm',
+      sourceLabel: 'Mapa Base Pedreira',
+      lat: LAT0 + lbl.y / KY,
+      lon: LON0 + lbl.x / KX,
+      localX: lbl.x,
+      localY: lbl.y,
+      x: wall ? wall.midX + wall.nx * 7.5 : lbl.x,
+      z: -(wall ? wall.midY + wall.ny * 7.5 : lbl.y),
+      lookX: wall ? wall.midX : lbl.x,
+      lookZ: wall ? -wall.midY : -lbl.y,
+      wall,
+      photos: [],
+    });
+  }
+
+  for (const sp of sportsLocations) {
+    const lx = sp.x;
+    const ly = -sp.z;
+    const norm = normalizeNameKey(sp.nome);
+    if (!norm || findExistingPlaceNear(lx, ly, norm, 45)) continue;
+    unifiedPlaces.push({
+      id: `sport_${unifiedPlaces.length}`,
+      name: sp.nome,
+      normName: norm,
+      category: 'Esporte e Lazer',
+      address: 'Bairro Pedreira · Itabira, MG',
+      source: 'osm',
+      sourceLabel: 'Geoportal Itabira',
+      lat: LAT0 + ly / KY,
+      lon: LON0 + lx / KX,
+      localX: lx,
+      localY: ly,
+      x: sp.x,
+      z: sp.z,
+      lookX: sp.lookX,
+      lookZ: sp.lookZ,
+      wall: null,
+      photos: [],
+    });
+  }
+
+  // Anexar fotos e múltiplas vistas locais das fachadas Street View aos locais próximos (ou criar entrada)
+  for (const f of fachadasList || []) {
+    if (!f.aresta_local_m || f.aresta_local_m.length < 2 || !f.textura) continue;
+    const mx = 0.5 * (f.aresta_local_m[0][0] + f.aresta_local_m[1][0]);
+    const my = 0.5 * (f.aresta_local_m[0][1] + f.aresta_local_m[1][1]);
+    const nearPlace = unifiedPlaces.find((up) => Math.hypot(up.localX - mx, up.localY - my) < 26);
+    const capDate = f.captureDate || '2025-08';
+    const svPhotos = [
+      {
+        url: f.textura,
+        year: parsePhotoYear(capDate),
+        dateLabel: capDate,
+        source: `Street View (${capDate})`,
+        authorAttributions: [{ displayName: `Google Street View ${capDate}`, uri: '' }],
+      },
+      ...(f.vistas || []).slice(0, 3).map((v) => ({
+        url: v.url,
+        year: parsePhotoYear(v.date || capDate),
+        dateLabel: v.date || capDate,
+        panoId: v.panoId || '',
+        source: v.isRectified ? `Street View Retificada (${v.date || capDate})` : `Street View Rua ${v.heading}° (${v.date || capDate})`,
+        authorAttributions: [{ displayName: `Google Street View ${v.date || capDate}`, uri: '' }],
+      })),
+    ];
+    if (nearPlace) {
+      for (const svPh of svPhotos) {
+        if (!nearPlace.photos.some((ph) => ph.url === svPh.url)) {
+          nearPlace.photos.push(svPh);
+        }
+      }
+    } else {
+      const wall = findNearestFrontWall(mx, my, 24, null);
+      unifiedPlaces.push({
+        id: `svlocal_${f.building_id.slice(0, 8)}`,
+        name: `Fachada ${fixStreetName(f.rua)}`,
+        normName: normalizeNameKey(f.rua),
+        category: 'Fachada Street View',
+        address: `${fixStreetName(f.rua)} · Pedreira`,
+        source: 'street_view',
+        sourceLabel: `Street View (${capDate})`,
+        lat: LAT0 + my / KY,
+        lon: LON0 + mx / KX,
+        localX: mx,
+        localY: my,
+        x: wall ? wall.midX + wall.nx * 7.2 : mx,
+        z: -(wall ? wall.midY + wall.ny * 7.2 : my),
+        lookX: mx,
+        lookZ: -my,
+        wall,
+        photos: svPhotos,
+      });
+    }
+  }
+
+  // Incluir Casa de Referência com suas 3 capturas reais do Street View (2025-08)
+  unifiedPlaces.push({
+    id: 'ref_casa_travessa_pardal',
+    name: 'Casa de Referência · Travessa Pardal, 39',
+    normName: normalizeNameKey('Casa de Referencia Travessa Pardal 39'),
+    category: 'Residência de Referência (3D Fiel)',
+    address: 'Travessa Pardal, 39 · Pedreira, Itabira - MG',
+    source: 'street_view',
+    sourceLabel: 'Street View Local (2025-08)',
+    lat: -19.59264967,
+    lon: -43.1957392,
+    localX: -204.5,
+    localY: 193.8,
+    x: -218.5,
+    z: -198.0,
+    lookX: -204.5,
+    lookZ: -193.8,
+    wall: { buildingId: REF_HOUSE_ID, streetName: 'Travessa Pardal', midX: -204.5, midY: 193.8 },
+    photos: refHouseBankEntries.map((ent) => ({
+      url: ent.url,
+      year: '2025',
+      dateLabel: ent.dateLabel,
+      panoId: ent.panoId,
+      source: `${ent.source} (${ent.dateLabel})`,
+      authorAttributions: [{ displayName: 'Google Street View (2025-08)', uri: '' }],
+    })),
+  });
+
+  // Incluir as 6 edificações reconstruídas em 3D fiel na Travessa Pardal (BR até Rua Periquito)
+  const tvPardalPlaceSpecs = [
+    {
+      bId: 'gp1k_28720',
+      name: 'Esquina MG-462 × Tv. Pardal (Norte)',
+      category: 'Sobrado Misto 3D Fiel',
+      address: 'Av. Cristina Gazire × Travessa Pardal · Pedreira',
+      localX: -186.5,
+      localY: 214.0,
+      x: -183.0,
+      z: -206.0,
+      lookX: -187.5,
+      lookZ: -214.0,
+    },
+    {
+      bId: 'gp1k_28703',
+      name: 'Bar Sinuca & Sobrado · Tv. Pardal, 20',
+      category: 'Comércio & Residência 3D Fiel',
+      address: 'Travessa Pardal, 20 · Pedreira, Itabira - MG',
+      localX: -199.0,
+      localY: 210.5,
+      x: -199.5,
+      z: -202.8,
+      lookX: -199.0,
+      lookZ: -210.5,
+    },
+    {
+      bId: 'gp1k_28705',
+      name: 'Sobrado Reboco Cinza & Varanda · Tv. Pardal',
+      category: 'Residência 2 Pavimentos 3D Fiel',
+      address: 'Travessa Pardal (Alto Norte) · Pedreira, Itabira - MG',
+      localX: -208.5,
+      localY: 207.2,
+      x: -208.5,
+      z: -199.8,
+      lookX: -208.5,
+      lookZ: -207.2,
+    },
+    {
+      bId: 'gp1k_28706',
+      name: 'Esquina Rua Periquito × Tv. Pardal (Oratório)',
+      category: 'Residência de Esquina 3D Fiel',
+      address: 'Rua Periquito × Travessa Pardal · Pedreira, Itabira - MG',
+      localX: -216.5,
+      localY: 205.5,
+      x: -214.5,
+      z: -198.2,
+      lookX: -216.5,
+      lookZ: -205.5,
+    },
+    {
+      bId: 'gp1k_28678',
+      name: 'Esquina MG-462 × Tv. Pardal (Sul)',
+      category: 'Residência de Esquina 3D Fiel',
+      address: 'Av. Cristina Gazire × Travessa Pardal (Sul) · Pedreira',
+      localX: -186.8,
+      localY: 199.0,
+      x: -182.2,
+      z: -205.5,
+      lookX: -187.0,
+      lookZ: -199.0,
+    },
+    {
+      bId: 'gp1k_79417',
+      name: 'Sobrado Tijolo & Grades · Tv. Pardal (Sul)',
+      category: 'Residência 2 Pavimentos 3D Fiel',
+      address: 'Travessa Pardal (Meio Sul) · Pedreira, Itabira - MG',
+      localX: -195.8,
+      localY: 197.8,
+      x: -196.2,
+      z: -204.6,
+      lookX: -195.8,
+      lookZ: -197.8,
+    },
+  ];
+  for (const spec of tvPardalPlaceSpecs) {
+    const customWall = allFrontWalls.find((w) => w.buildingId === spec.bId) || {
+      buildingId: spec.bId,
+      streetName: 'Travessa Pardal',
+      midX: spec.localX,
+      midY: spec.localY,
+      isCustom3D: true,
+    };
+    const tvPhotos = (TV_PARDAL_PHOTO_SETS[spec.bId] || []).map((ent) => ({
+      url: ent.url,
+      year: String(ent.dateLabel || '').slice(0, 4) || '2025',
+      dateLabel: ent.dateLabel,
+      panoId: ent.panoId,
+      source: `${ent.source} (${ent.dateLabel})`,
+      authorAttributions: [{ displayName: `Google Street View (${ent.dateLabel})`, uri: '' }],
+    }));
+    unifiedPlaces.push({
+      id: `tv_pardal_${spec.bId}`,
+      name: spec.name,
+      normName: normalizeNameKey(spec.name),
+      category: spec.category,
+      address: spec.address,
+      source: 'street_view',
+      sourceLabel: 'Street View Multi-Ano (2012–2025)',
+      lat: LAT0 + spec.localY / KY,
+      lon: LON0 + spec.localX / KX,
+      localX: spec.localX,
+      localY: spec.localY,
+      x: spec.x,
+      z: spec.z,
+      lookX: spec.lookX,
+      lookZ: spec.lookZ,
+      wall: customWall,
+      photos: tvPhotos,
+    });
+  }
+
+  // 5B-3. Enriquecer locais e banco de casas com imagens colaborativas multi-ano (Mapillary + KartaView)
+  const mapillaryImages = [];
+  if (mapillaryData?.enabled && Array.isArray(mapillaryData.images)) {
+    for (const img of mapillaryData.images) {
+      if (!Number.isFinite(img.lat) || !Number.isFinite(img.lon) || !img.thumbUrl) continue;
+      const [mx, my] = lonLatToLocal(img.lon, img.lat);
+      if (!clampXY(mx, my)) continue;
+      const mYear = parsePhotoYear(img.capturedAt);
+      const mObj = { ...img, localX: mx, localY: my, year: mYear, provider: 'Mapillary' };
+      mapillaryImages.push(mObj);
+
+      const nearW = findNearestFrontWall(mx, my, 32, null);
+      if (nearW?.buildingId) {
+        registerHousePhoto(nearW.buildingId, {
+          url: img.thumbUrl,
+          fullUrl: img.fullUrl || img.thumbUrl,
+          year: mYear,
+          dateLabel: img.capturedAt ? String(img.capturedAt).slice(0, 10) : mYear,
+          source: 'Mapillary',
+        });
+      }
+
+      for (const up of unifiedPlaces) {
+        if (up.photos.length >= 6) continue;
+        if (Math.hypot(up.localX - mx, up.localY - my) <= 32) {
+          if (!up.photos.some((ph) => ph.url === img.thumbUrl)) {
+            up.photos.push({
+              url: img.thumbUrl,
+              fullUrl: img.fullUrl || img.thumbUrl,
+              year: mYear,
+              dateLabel: img.capturedAt ? String(img.capturedAt).slice(0, 10) : mYear,
+              source: `Mapillary (${mYear})`,
+              authorAttributions: [{ displayName: 'Mapillary CC-BY-SA', uri: img.viewerUrl || '' }],
+            });
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  const kartaViewImages = [];
+  if (kartaviewData?.enabled && Array.isArray(kartaviewData.images)) {
+    for (const img of kartaviewData.images) {
+      if (!Number.isFinite(img.lat) || !Number.isFinite(img.lon) || !img.thumbUrl) continue;
+      const [kx, ky] = lonLatToLocal(img.lon, img.lat);
+      if (!clampXY(kx, ky)) continue;
+      const kYear = parsePhotoYear(img.capturedAt);
+      const kvObj = { ...img, localX: kx, localY: ky, year: kYear, provider: 'KartaView' };
+      kartaViewImages.push(kvObj);
+
+      const nearW = findNearestFrontWall(kx, ky, 32, null);
+      if (nearW?.buildingId) {
+        registerHousePhoto(nearW.buildingId, {
+          url: img.thumbUrl,
+          fullUrl: img.fullUrl || img.thumbUrl,
+          year: kYear,
+          dateLabel: img.capturedAt ? String(img.capturedAt).slice(0, 10) : kYear,
+          source: 'KartaView',
+        });
+      }
+
+      for (const up of unifiedPlaces) {
+        if (up.photos.length >= 6) continue;
+        if (Math.hypot(up.localX - kx, up.localY - ky) <= 32) {
+          if (!up.photos.some((ph) => ph.url === img.thumbUrl)) {
+            up.photos.push({
+              url: img.thumbUrl,
+              fullUrl: img.fullUrl || img.thumbUrl,
+              year: kYear,
+              dateLabel: img.capturedAt ? String(img.capturedAt).slice(0, 10) : kYear,
+              source: `KartaView (${kYear})`,
+              authorAttributions: [{ displayName: 'KartaView Contributors (CC-BY-SA)', uri: img.viewerUrl || '' }],
+            });
+          }
+          break;
+        }
+      }
+    }
+  }
+  const collaborativeStreetImages = [...kartaViewImages, ...mapillaryImages];
+
+  // 5C. Letreiros 3D nas Fachadas dos Estabelecimentos (1 Draw Call via Atlas 2K)
+  const storeSignsGroup = new THREE.Group();
+  storeSignsGroup.name = 'letreiros_estabelecimentos';
+  const signPlaces = [];
+  const usedStoreWall = new Set();
+  for (const up of unifiedPlaces) {
+    if (signPlaces.length >= 64) break;
+    if (!up.wall || usedStoreWall.has(up.wall.id)) continue;
+    if (up.source === 'street_view' || up.wall?.isCustom3D) continue;
+    usedStoreWall.add(up.wall.id);
+    signPlaces.push(up);
+  }
+
+  if (signPlaces.length) {
+    const sAtlas = document.createElement('canvas');
+    sAtlas.width = 2048;
+    sAtlas.height = 1024;
+    const sCtx = sAtlas.getContext('2d');
+    const slotW = 256;
+    const slotH = 128;
+
+    const ssPos = [];
+    const ssUv = [];
+    const ssIdx = [];
+    const headerColors = ['#0f172a', '#1e293b', '#172554', '#31102f', '#14332a', '#292524'];
+    const accentColors = ['#f59e0b', '#38bdf8', '#22c55e', '#fb7185', '#a78bfa', '#f97316'];
+
+    signPlaces.forEach((up, idx) => {
+      const col = idx % 8;
+      const row = Math.floor(idx / 8);
+      const sx = col * slotW;
+      const sy = row * slotH;
+
+      const bgHex = headerColors[idx % headerColors.length];
+      const acHex = accentColors[idx % accentColors.length];
+      sCtx.fillStyle = bgHex;
+      sCtx.fillRect(sx + 2, sy + 2, slotW - 4, slotH - 4);
+      sCtx.fillStyle = acHex;
+      sCtx.fillRect(sx + 2, sy + 2, slotW - 4, 10);
+      sCtx.strokeStyle = 'rgba(255,255,255,0.22)';
+      sCtx.lineWidth = 3;
+      sCtx.strokeRect(sx + 5, sy + 5, slotW - 10, slotH - 10);
+
+      sCtx.fillStyle = '#f8fafc';
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const title = up.name.slice(0, 24);
+      const fontSize = title.length > 18 ? 19 : 23;
+      sCtx.font = `700 ${fontSize}px sans-serif`;
+      sCtx.fillText(title, sx + slotW * 0.5, sy + slotH * 0.45);
+
+      sCtx.fillStyle = acHex;
+      sCtx.font = '600 13px sans-serif';
+      sCtx.fillText((up.category || 'Comércio Local').slice(0, 26).toUpperCase(), sx + slotW * 0.5, sy + slotH * 0.77);
+
+      const w = up.wall;
+      const dx = w.b[0] - w.a[0];
+      const dy = w.b[1] - w.a[1];
+      const wallLen = Math.hypot(dx, dy) || 1;
+      const tx = dx / wallLen;
+      const ty = dy / wallLen;
+      const halfSignW = Math.min(wallLen * 0.36, 1.85);
+      const recuo = 0.17;
+      const zSillWall = Number.isFinite(w.zSill) ? w.zSill : Math.max(w.za, w.zb);
+      const zBot = zSillWall + Math.min(Math.max(1.85, w.h - 1.15), 2.55);
+      const zTop = zBot + 0.76;
+
+      const cx = w.midX + w.nx * recuo;
+      const cy = w.midY + w.ny * recuo;
+      const x0 = cx - tx * halfSignW;
+      const y0 = cy - ty * halfSignW;
+      const x1 = cx + tx * halfSignW;
+      const y1 = cy + ty * halfSignW;
+
+      const u0 = col / 8;
+      const u1 = (col + 1) / 8;
+      const vTop = 1 - row / 8;
+      const vBot = 1 - (row + 1) / 8;
+
+      const vBase = ssPos.length / 3;
+      ssPos.push(x0, y0, zBot, x1, y1, zBot, x1, y1, zTop, x0, y0, zTop);
+      ssUv.push(u0, vBot, u1, vBot, u1, vTop, u0, vTop);
+      ssIdx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+    });
+
+    const ssTex = new THREE.CanvasTexture(sAtlas);
+    ssTex.colorSpace = THREE.SRGBColorSpace;
+    ssTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const ssMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(ssPos, ssUv, null, ssIdx),
+      new THREE.MeshStandardMaterial({
+        map: ssTex,
+        roughness: 0.42,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      })
+    );
+    ssMesh.name = 'letreiros_placas';
+    storeSignsGroup.add(ssMesh);
+  }
+  group.add(storeSignsGroup);
+
+  // 5D. Pinos 3D Clicáveis dos Estabelecimentos e Pontos do Bairro
+  const placePinsGroup = new THREE.Group();
+  placePinsGroup.name = 'marcadores_estabelecimentos';
+  const pinMeshes = [];
+
+  if (unifiedPlaces.length) {
+    const stemGeo = new THREE.CylinderGeometry(0.055, 0.055, 2.2, 6);
+    stemGeo.rotateX(Math.PI / 2);
+    const stemInst = new THREE.InstancedMesh(
+      stemGeo,
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.45 }),
+      unifiedPlaces.length
+    );
+    stemInst.name = 'pinos_hastes';
+
+    const headGeo = new THREE.OctahedronGeometry(0.68, 0);
+    const headInst = new THREE.InstancedMesh(
+      headGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: new THREE.Color(0x222222),
+        roughness: 0.32,
+        metalness: 0.15,
+      }),
+      unifiedPlaces.length
+    );
+    headInst.name = 'pinos_cabecas';
+
+    const discGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.10, 14);
+    discGeo.rotateX(Math.PI / 2);
+    const discInst = new THREE.InstancedMesh(
+      discGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: new THREE.Color(0x1e293b),
+        roughness: 0.4,
+      }),
+      unifiedPlaces.length
+    );
+    discInst.name = 'pinos_bases';
+
+    const dp = new THREE.Object3D();
+    const pCol = new THREE.Color();
+
+    unifiedPlaces.forEach((up, i) => {
+      const px = up.wall ? up.wall.midX : up.localX;
+      const py = up.wall ? up.wall.midY : up.localY;
+      const groundZ = sampleElev(px, py) + 0.25;
+      const wallTopZ = up.wall
+        ? (Number.isFinite(up.wall.zSill) ? up.wall.zSill : Math.max(up.wall.za, up.wall.zb)) + (up.wall.h || 4.0) + 1.15
+        : groundZ + 0.4;
+      const baseZ = Math.max(groundZ, wallTopZ);
+      up.pinZ = baseZ;
+
+      dp.position.set(px, py, baseZ + 1.1);
+      dp.rotation.set(0, 0, 0);
+      dp.scale.set(1, 1, 1);
+      dp.updateMatrix();
+      stemInst.setMatrixAt(i, dp.matrix);
+
+      dp.position.set(px, py, baseZ + 2.55);
+      dp.rotation.set(0, 0, (i * 0.6) % Math.PI);
+      dp.updateMatrix();
+      headInst.setMatrixAt(i, dp.matrix);
+
+      dp.position.set(px, py, baseZ + 0.08);
+      dp.rotation.set(0, 0, 0);
+      dp.updateMatrix();
+      discInst.setMatrixAt(i, dp.matrix);
+
+      if (up.source === 'google_places') pCol.setHex(0xf59e0b);
+      else if (up.source === 'street_view') pCol.setHex(0x38bdf8);
+      else pCol.setHex(0x22c55e);
+
+      headInst.setColorAt(i, pCol);
+      discInst.setColorAt(i, pCol);
+
+      // Etiqueta flutuante legível para Google Places e pontos principais (limite 36 sprites)
+      if (i < 36) {
+        const sc = document.createElement('canvas');
+        sc.width = 384;
+        sc.height = 72;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = 'rgba(11, 15, 24, 0.88)';
+        sctx.fillRect(2, 2, sc.width - 4, sc.height - 4);
+        sctx.strokeStyle = up.source === 'google_places' ? '#f59e0b' : up.source === 'street_view' ? '#38bdf8' : '#22c55e';
+        sctx.lineWidth = 3;
+        sctx.strokeRect(3, 3, sc.width - 6, sc.height - 6);
+        sctx.fillStyle = '#f8fafc';
+        sctx.font = '700 22px sans-serif';
+        sctx.textAlign = 'center';
+        sctx.textBaseline = 'middle';
+        const shortName = up.name.length > 26 ? `${up.name.slice(0, 24)}…` : up.name;
+        sctx.fillText(shortName, sc.width * 0.5, sc.height * 0.52);
+
+        const sprTex = new THREE.CanvasTexture(sc);
+        sprTex.colorSpace = THREE.SRGBColorSpace;
+        const sprMat = new THREE.SpriteMaterial({ map: sprTex, depthWrite: false, transparent: true });
+        const sprite = new THREE.Sprite(sprMat);
+        sprite.position.set(px, py, baseZ + 4.15);
+        sprite.scale.set(7.6, 1.45, 1);
+        sprite.userData.placeIndex = i;
+        placePinsGroup.add(sprite);
+      }
+    });
+
+    stemInst.instanceMatrix.needsUpdate = true;
+    headInst.instanceMatrix.needsUpdate = true;
+    discInst.instanceMatrix.needsUpdate = true;
+    if (headInst.instanceColor) headInst.instanceColor.needsUpdate = true;
+    if (discInst.instanceColor) discInst.instanceColor.needsUpdate = true;
+    stemInst.computeBoundingSphere();
+    headInst.computeBoundingSphere();
+    discInst.computeBoundingSphere();
+
+    placePinsGroup.add(stemInst, headInst, discInst);
+    pinMeshes.push(headInst, discInst, stemInst);
+  }
+  group.add(placePinsGroup);
+
+  function getPlaceByPinHit(hit) {
+    if (!hit) return null;
+    if (Number.isInteger(hit.instanceId)) {
+      return unifiedPlaces[hit.instanceId] || null;
+    }
+    if (hit.object?.userData?.placeIndex != null) {
+      return unifiedPlaces[hit.object.userData.placeIndex] || null;
+    }
+    return null;
+  }
+
+  // Fila de fachadas residenciais/esquinas (prioridade máxima em Travessa Pardal & Periquito, estendida ao bairro todo)
+  const neighborFacadeQueue = [];
+  for (const c of svCandidates) {
+    if (usedCandidateIds.has(c.id)) continue;
+    if (c.dotFacing < 0.22 || c.wallLen < 2.6) continue;
+    const isPardalOrPeriquito = c.streetName === 'Travessa Pardal' || c.streetName === 'Rua Periquito';
+    const dCenter = Math.hypot(c.midX - CORRIDOR_CX, c.midY - CORRIDOR_CY);
+    const tierPenalty = isPardalOrPeriquito ? 0 : c.isPriorityNeighborhood ? 30 : 120;
+    c.priorityScore = tierPenalty + (c.isCorner ? 4 : 0) + dCenter * 0.45;
+    c.status = 'pending_neighbor';
+    neighborFacadeQueue.push(c);
+  }
+  neighborFacadeQueue.sort((a, b) => a.priorityScore - b.priorityScore);
+
+  const findCollaborativePhotoForWall = (c) => {
+    let best = null;
+    let bestScore = Infinity;
+    for (const img of collaborativeStreetImages) {
+      const d = Math.hypot(img.localX - c.midX, img.localY - c.midY);
+      if (d > 28 || d < 1.5) continue;
+      // Verifica se o ângulo da câmera aponta para a parede
+      const dx = c.midX - img.localX;
+      const dy = c.midY - img.localY;
+      const bearingToWall = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+      const diff = Math.abs(((img.compassAngle - bearingToWall + 540) % 360) - 180);
+      if (diff > 58) continue;
+      if (d + diff * 0.25 < bestScore) {
+        bestScore = d + diff * 0.25;
+        best = img;
+      }
+    }
+    return best;
+  };
+
+  // Carregamento sob demanda das fotos reais (Google Places + Vizinhança + KartaView/Mapillary + datas)
+  let svStreamingBusy = false;
+  let svLoadedLiveCount = 0;
+  let neighborLoadedCount = 0;
+  let svStopAll = initialQuotaExceeded || !placesData?.enabled;
+  let svDirectDisabled = svStopAll;
+  const MAX_LIVE_PLACE_FACADES = 32;
+  const MAX_LIVE_NEIGHBOR_FACADES = 96;
+
+  async function streamStreetViewNear(wx, wz, onQuotaExceeded, onAttribution, onNeighborLoaded) {
+    if (svStreamingBusy || !svGroup.visible) return;
+    const mx = wx;
+    const my = -wz;
+
+    const batch = [];
+    if (!svStopAll && svLoadedLiveCount < MAX_LIVE_PLACE_FACADES) {
+      const nearPlaces = [];
+      for (const c of placeFacadeQueue) {
+        if (c.status !== 'pending_place') continue;
+        if (!c.place?.photoName && svDirectDisabled) continue;
+        const d = Math.hypot(c.midX - mx, c.midY - my);
+        if (d <= 240) nearPlaces.push({ c, d, kind: 'place' });
+      }
+      nearPlaces.sort((a, b) => a.d - b.d);
+      for (const item of nearPlaces.slice(0, 2)) batch.push(item);
+    }
+
+    if (neighborLoadedCount < MAX_LIVE_NEIGHBOR_FACADES && (!svDirectDisabled || collaborativeStreetImages.length > 0)) {
+      const nearNeighbors = [];
+      for (const c of neighborFacadeQueue) {
+        if (c.status !== 'pending_neighbor') continue;
+        const d = Math.hypot(c.midX - mx, c.midY - my);
+        if (d <= 185) nearNeighbors.push({ c, d: d + (c.priorityScore || 0) * 0.2, kind: 'neighbor' });
+      }
+      nearNeighbors.sort((a, b) => a.d - b.d);
+      const slotsLeft = Math.max(1, 3 - batch.length);
+      for (const item of nearNeighbors.slice(0, slotsLeft)) batch.push(item);
+    }
+
+    if (!batch.length) return;
+    svStreamingBusy = true;
+    let addedAnyNeighbor = false;
+
+    const loadImageFromUrl = async (url, crossOriginAnon = false) => {
+      const resp = await fetch(url);
+      if (resp.status === 429) return { status: 429 };
+      if (resp.status === 503) return { status: 503 };
+      if (!resp.ok) return { status: resp.status };
+      const svDate = resp.headers.get('X-SV-Date') || '';
+      const svPanoId = resp.headers.get('X-SV-Pano-Id') || '';
+      const blob = await resp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      if (crossOriginAnon) img.crossOrigin = 'anonymous';
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = objUrl;
+      });
+      URL.revokeObjectURL(objUrl);
+      return { status: 200, img, svDate, svPanoId };
+    };
+
+    try {
+      await Promise.all(
+        batch.map(async ({ c, kind }) => {
+          c.status = 'loading';
+          try {
+            if (kind === 'place') {
+              const url = c.place?.photoName
+                ? `/api/place-photo?name=${encodeURIComponent(c.place.photoName)}&w=640`
+                : `/api/streetview-facade?lat=${Number(c.roadLat || c.place.lat).toFixed(6)}&lon=${Number(c.roadLon || c.place.lon).toFixed(6)}&targetLat=${Number(c.wallLat || c.place.lat).toFixed(6)}&targetLon=${Number(c.wallLon || c.place.lon).toFixed(6)}&heading=${Math.round(c.headingDeg || 0)}`;
+              const res = await loadImageFromUrl(url);
+              if (res.status === 429) {
+                svStopAll = true;
+                svDirectDisabled = true;
+                c.status = 'quota';
+                onQuotaExceeded?.();
+                return;
+              }
+              if (res.status === 503) {
+                svDirectDisabled = true;
+                c.status = 'unavailable';
+                return;
+              }
+              if (res.status !== 200 || !res.img) {
+                c.status = 'unavailable';
+                return;
+              }
+              applyImageToFrontWall(c, res.img, `place_${svLoadedLiveCount}`);
+              if (c.buildingId) {
+                registerHousePhoto(c.buildingId, {
+                  url,
+                  dateLabel: res.svDate || 'Atual',
+                  source: c.place?.name ? `${c.place.name} (Street View)` : 'Google Street View',
+                  panoId: res.svPanoId || '',
+                  heading: Math.round(c.headingDeg || 0),
+                });
+              }
+              c.status = 'loaded';
+              svLoadedLiveCount++;
+              if (Array.isArray(c.place.authorAttributions) && c.place.authorAttributions.length) {
+                onAttribution?.(c.place.name, c.place.authorAttributions);
+              }
+              return;
+            }
+
+            // Vizinhança: tenta Street View direto por fachada/esquina e fallback colaborativo
+            let loadedImg = null;
+            let photoMeta = null;
+            if (!svStopAll && !svDirectDisabled) {
+              const svUrl = `/api/streetview-facade?lat=${Number(c.roadLat).toFixed(6)}&lon=${Number(c.roadLon).toFixed(6)}&targetLat=${Number(c.wallLat).toFixed(6)}&targetLon=${Number(c.wallLon).toFixed(6)}&heading=${Math.round(c.headingDeg || 0)}&fov=74&pitch=6&maxDist=44`;
+              const res = await loadImageFromUrl(svUrl);
+              if (res.status === 429) {
+                svStopAll = true;
+                svDirectDisabled = true;
+                onQuotaExceeded?.();
+              } else if (res.status === 503) {
+                svDirectDisabled = true;
+              } else if (res.status === 200 && res.img) {
+                loadedImg = res.img;
+                const dLbl = res.svDate || 'Street View';
+                photoMeta = {
+                  url: svUrl,
+                  year: parsePhotoYear(res.svDate),
+                  dateLabel: dLbl,
+                  panoId: res.svPanoId || '',
+                  source: `${c.isCorner ? 'Street View · Esquina' : 'Street View · Fachada'} (${dLbl})`,
+                  authorAttributions: [{ displayName: `Google Street View ${res.svDate || ''}`.trim(), uri: '' }],
+                };
+              }
+            }
+
+            if (!loadedImg) {
+              const collab = findCollaborativePhotoForWall(c);
+              if (collab?.thumbUrl) {
+                const res = await loadImageFromUrl(collab.thumbUrl, true).catch(() => ({ status: 0 }));
+                if (res.status === 200 && res.img) {
+                  loadedImg = res.img;
+                  const cYear = parsePhotoYear(collab.capturedAt);
+                  photoMeta = {
+                    url: collab.thumbUrl,
+                    year: cYear,
+                    dateLabel: collab.capturedAt ? String(collab.capturedAt).slice(0, 10) : cYear,
+                    source: `${collab.provider || collab.source || 'Foto Colaborativa'} (${cYear})`,
+                    authorAttributions: [{
+                      displayName: `${collab.provider || 'Contribuidor'} CC-BY-SA`,
+                      uri: collab.viewerUrl || '',
+                    }],
+                  };
+                }
+              }
+            }
+
+            if (!loadedImg || !photoMeta) {
+              c.status = 'unavailable';
+              return;
+            }
+
+            applyImageToFrontWall(c, loadedImg, 'neighbor');
+            if (c.buildingId) {
+              registerHousePhoto(c.buildingId, {
+                url: photoMeta.url,
+                year: photoMeta.year,
+                dateLabel: photoMeta.dateLabel,
+                source: photoMeta.source,
+                panoId: photoMeta.panoId || '',
+                heading: Math.round(c.headingDeg || 0),
+              });
+            }
+            c.status = 'loaded';
+            neighborLoadedCount++;
+            addedAnyNeighbor = true;
+
+            const streetLabel = fixStreetName(c.streetName) || 'Pedreira';
+            const placeId = `nb_${c.wallKey || c.id}`;
+            if (!unifiedPlaces.some((up) => up.id === placeId)) {
+              unifiedPlaces.push({
+                id: placeId,
+                name: c.isCorner ? `Esquina · ${streetLabel}` : `Casa Vizinha · ${streetLabel}`,
+                normName: normalizeNameKey(`${streetLabel} ${c.isCorner ? 'esquina' : 'casa vizinha'}`),
+                category: c.isCorner ? 'Fachada de Esquina (Híbrida 3D)' : 'Residência Vizinha (Híbrida 3D)',
+                address: `${streetLabel} · Geoportal 1:1000`,
+                source: 'neighbor_sv',
+                sourceLabel: photoMeta.source,
+                lat: c.wallLat,
+                lon: c.wallLon,
+                localX: c.midX,
+                localY: c.midY,
+                x: c.midX + c.nx * 7.2,
+                z: -(c.midY + c.ny * 7.2),
+                lookX: c.midX,
+                lookZ: -c.midY,
+                wall: c,
+                photos: [photoMeta],
+              });
+            }
+          } catch {
+            c.status = 'unavailable';
+          }
+        })
+      );
+      if (addedAnyNeighbor) onNeighborLoaded?.();
+    } finally {
+      svStreamingBusy = false;
+    }
+  }
+
+  function applyCustomPhotoToNearestHouse(wx, wz, yawRad, img) {
+    if (!img || !allFrontWalls.length) return { ok: false };
+    const px = wx;
+    const py = -wz;
+    const fx = -Math.sin(yawRad);
+    const fy = Math.cos(yawRad);
+
+    let bestWall = null;
+    let bestScore = Infinity;
+    for (const w of allFrontWalls) {
+      const dx = w.midX - px;
+      const dy = w.midY - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 45) continue;
+      const dotLook = (dx * fx + dy * fy) / Math.max(0.5, dist);
+      if (dotLook < 0.05 && dist > 12) continue;
+      const score = dist - dotLook * 14;
+      if (score < bestScore) {
+        bestScore = score;
+        bestWall = { w, dist };
+      }
+    }
+    if (!bestWall) return { ok: false };
+    applyImageToFrontWall(bestWall.w, img, 'custom');
+    return { ok: true, streetName: bestWall.w.streetName, dist: Math.round(bestWall.dist) };
+  }
+
+  async function applyPhotoUrlToBuilding(place, photoUrl) {
+    if (!photoUrl || !allFrontWalls.length) return { ok: false, reason: 'NO_URL' };
+    const targetWall = place?.wall || findNearestFrontWall(place?.localX ?? 0, place?.localY ?? 0, 52, null);
+    if (!targetWall) return { ok: false, reason: 'NO_WALL' };
+    try {
+      const img = new Image();
+      if (!photoUrl.startsWith('/') && !photoUrl.startsWith('data:')) {
+        img.crossOrigin = 'anonymous';
+      }
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = photoUrl;
+      });
+      applyImageToFrontWall(targetWall, img, 'gallery');
+      return { ok: true, streetName: targetWall.streetName, buildingId: targetWall.buildingId || null };
+    } catch {
+      return { ok: false, reason: 'LOAD_ERROR' };
+    }
+  }
+
+  // ── 6. Postes CEMIG (~360) com Cruzetas, Transformadores e Halos Noturnos ────
+  let bulbMat = null;
+  let lampHaloMat = null;
+  if (lampPositions.length) {
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 6.2, 6);
+    poleGeo.rotateX(Math.PI / 2);
+    const poleInst = new THREE.InstancedMesh(
+      poleGeo,
+      new THREE.MeshStandardMaterial({ color: 0x565c64, roughness: 0.85 }),
+      lampPositions.length
+    );
+    poleInst.name = 'postes_concreto';
+
+    const crossarmGeo = new THREE.BoxGeometry(1.45, 0.10, 0.10);
+    const crossarmInst = new THREE.InstancedMesh(
+      crossarmGeo,
+      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 }),
+      lampPositions.length
+    );
+    crossarmInst.name = 'postes_cruzetas';
+
+    const bulbGeo = new THREE.BoxGeometry(0.46, 0.20, 0.12);
+    bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xe6e8ee,
+      emissive: new THREE.Color(0xffd27d),
+      emissiveIntensity: 0.0,
+      roughness: 0.4,
+    });
+    const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, lampPositions.length);
+    bulbInst.name = 'postes_luminarias';
+
+    const xfmrList = lampPositions.filter((_, i) => i % 7 === 0);
+    let xfmrInst = null;
+    if (xfmrList.length) {
+      const xfmrGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.68, 10);
+      xfmrGeo.rotateX(Math.PI / 2);
+      xfmrInst = new THREE.InstancedMesh(
+        xfmrGeo,
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.35, roughness: 0.62 }),
+        xfmrList.length
+      );
+      xfmrInst.name = 'postes_transformadores';
+    }
+
+    const haloTex = makeLampGlowTexture();
+    lampHaloMat = new THREE.MeshBasicMaterial({
+      map: haloTex,
+      color: 0xffd27d,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -6,
+      polygonOffsetUnits: -6,
+    });
+    const haloPts = [
+      ...lampPositions.map((lp) => ({ x: lp.x - lp.nx * 0.6, y: lp.y - lp.ny * 0.6, z: lp.z + 0.32, s: 5.2 })),
+      ...floodTowers.map((ft) => ({ x: ft.x + Math.cos(ft.aimAng) * 4, y: ft.y + Math.sin(ft.aimAng) * 4, z: ft.z + 0.35, s: 12.0 })),
+    ];
+    const haloInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lampHaloMat, haloPts.length);
+    haloInst.name = 'postes_halos_luz';
+
+    const d = new THREE.Object3D();
+    lampPositions.forEach((lp, i) => {
+      const yawP = Math.atan2(lp.ny, lp.nx);
+      d.position.set(lp.x, lp.y, lp.z + 3.1);
+      d.rotation.set(0, 0, yawP);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      poleInst.setMatrixAt(i, d.matrix);
+
+      d.position.set(lp.x, lp.y, lp.z + 5.95);
+      d.updateMatrix();
+      crossarmInst.setMatrixAt(i, d.matrix);
+
+      d.position.set(lp.x - lp.nx * 0.65, lp.y - lp.ny * 0.65, lp.z + 5.55);
+      d.updateMatrix();
+      bulbInst.setMatrixAt(i, d.matrix);
+    });
+    if (xfmrInst) {
+      xfmrList.forEach((lp, i) => {
+        d.position.set(lp.x - lp.nx * 0.28, lp.y - lp.ny * 0.28, lp.z + 4.35);
+        d.rotation.set(0, 0, Math.atan2(lp.ny, lp.nx));
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        xfmrInst.setMatrixAt(i, d.matrix);
+      });
+      xfmrInst.instanceMatrix.needsUpdate = true;
+      xfmrInst.computeBoundingSphere();
+    }
+    haloPts.forEach((hp, i) => {
+      d.position.set(hp.x, hp.y, hp.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(hp.s, hp.s, 1);
+      d.updateMatrix();
+      haloInst.setMatrixAt(i, d.matrix);
+    });
+
+    poleInst.instanceMatrix.needsUpdate = true;
+    crossarmInst.instanceMatrix.needsUpdate = true;
+    bulbInst.instanceMatrix.needsUpdate = true;
+    haloInst.instanceMatrix.needsUpdate = true;
+    poleInst.computeBoundingSphere();
+    crossarmInst.computeBoundingSphere();
+    bulbInst.computeBoundingSphere();
+    haloInst.computeBoundingSphere();
+    group.add(poleInst, crossarmInst, bulbInst, haloInst);
+    if (xfmrInst) group.add(xfmrInst);
+
+    // Fiação Aérea Dupla CEMIG entre postes consecutivos
+    const cableVerts = [];
+    const wireTiers = [
+      { zOff: 5.82, side: 0.44, sag: 0.42 },
+      { zOff: 5.82, side: -0.44, sag: 0.42 },
+      { zOff: 5.10, side: 0.0, sag: 0.56 },
+    ];
+    for (const wayPoles of polesByWay.values()) {
+      for (let i = 0; i < wayPoles.length - 1; i++) {
+        const a = wayPoles[i];
+        const b = wayPoles[i + 1];
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        if (dist < 4 || dist > 62) continue;
+        for (const wt of wireTiers) {
+          const ax = a.x + a.nx * wt.side;
+          const ay = a.y + a.ny * wt.side;
+          const az = a.z + wt.zOff;
+          const bx = b.x + b.nx * wt.side;
+          const by = b.y + b.ny * wt.side;
+          const bz = b.z + wt.zOff;
+          const mx = (ax + bx) * 0.5;
+          const my = (ay + by) * 0.5;
+          const mz = (az + bz) * 0.5 - wt.sag;
+          cableVerts.push(ax, ay, az, mx, my, mz, mx, my, mz, bx, by, bz);
+        }
+      }
+    }
+    if (cableVerts.length) {
+      const cableGeo = new THREE.BufferGeometry();
+      cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(cableVerts, 3));
+      const cableLines = new THREE.LineSegments(
+        cableGeo,
+        new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.65 })
+      );
+      cableLines.name = 'fios_energia';
+      furnitureGroup.add(cableLines);
+    }
+  }
+
+  group.add(furnitureGroup);
+
+  // ── 6C. Grafo Viário (Rotas 3D) & Infraestrutura GIS (SAAE/Hidrografia DO2 + CEMIG/ONS) ──
+  const roadGraph = buildRoadGraph(urbanWayRoads, sampleElev);
+
+  const hidrografiaGroup = new THREE.Group();
+  hidrografiaGroup.name = 'saae_hidrografia_do2';
+  const energiaInfraGroup = new THREE.Group();
+  energiaInfraGroup.name = 'cemig_ons_alta_tensao';
+
+  if (gisData?.saaeHidro) {
+    const waterPos = [];
+    const waterIdx = [];
+    const appPos = [];
+    const appIdx = [];
+
+    for (const hLine of gisData.saaeHidro.hydroLines || []) {
+      for (const poly of hLine.lines || []) {
+        const clamped = poly.filter(([x, y]) => Math.abs(x) <= 740 && Math.abs(y) <= 740);
+        if (clamped.length < 2) continue;
+        appendRibbon(resamplePolyline(clamped, 3.0), 1.35, sampleElev, 0.16, waterPos, null, waterIdx);
+      }
+    }
+    if (waterPos.length) {
+      const wMesh = new THREE.Mesh(
+        buildGeometryFromBuffers(waterPos, null, null, waterIdx),
+        new THREE.MeshStandardMaterial({
+          color: 0x0284c7,
+          emissive: new THREE.Color(0x0369a1),
+          emissiveIntensity: 0.35,
+          roughness: 0.22,
+          metalness: 0.15,
+          transparent: true,
+          opacity: 0.85,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -3,
+        })
+      );
+      wMesh.name = 'saae_cursos_dagua';
+      hidrografiaGroup.add(wMesh);
+    }
+
+    for (const az of gisData.saaeHidro.appZones || []) {
+      for (const poly of az.polygons || []) {
+        const outer = poly[0];
+        if (!outer || outer.length < 3) continue;
+        const clipped = outer.filter(([x, y]) => Math.abs(x) <= 735 && Math.abs(y) <= 735);
+        if (clipped.length < 3) continue;
+        appendTriangulatedPolygon([clipped], sampleElev, 0.11, appPos, null, appIdx);
+      }
+    }
+    if (appPos.length) {
+      const aMesh = new THREE.Mesh(
+        buildGeometryFromBuffers(appPos, null, null, appIdx),
+        new THREE.MeshBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.18,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      aMesh.name = 'saae_app_30m';
+      hidrografiaGroup.add(aMesh);
+    }
+
+    const springs = (gisData.saaeHidro.nascentes || []).filter((n) => Math.abs(n.mx) <= 720 && Math.abs(n.my) <= 720);
+    if (springs.length) {
+      const ringGeo = new THREE.TorusGeometry(1.6, 0.22, 8, 18);
+      const pinGeo = new THREE.ConeGeometry(0.75, 2.4, 8);
+      pinGeo.rotateX(Math.PI / 2);
+      const sMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: new THREE.Color(0x0284c7),
+        emissiveIntensity: 0.65,
+        roughness: 0.3,
+      });
+      const rInst = new THREE.InstancedMesh(ringGeo, sMat, springs.length);
+      const pInst = new THREE.InstancedMesh(pinGeo, sMat, springs.length);
+      const dn = new THREE.Object3D();
+      springs.forEach((n, i) => {
+        const nz = sampleElev(n.mx, n.my) + 0.35;
+        dn.position.set(n.mx, n.my, nz);
+        dn.rotation.set(0, 0, 0);
+        dn.updateMatrix();
+        rInst.setMatrixAt(i, dn.matrix);
+        dn.position.set(n.mx, n.my, nz + 1.6);
+        dn.updateMatrix();
+        pInst.setMatrixAt(i, dn.matrix);
+      });
+      rInst.instanceMatrix.needsUpdate = true;
+      pInst.instanceMatrix.needsUpdate = true;
+      rInst.computeBoundingSphere();
+      pInst.computeBoundingSphere();
+      hidrografiaGroup.add(rInst, pInst);
+    }
+  }
+  group.add(hidrografiaGroup);
+
+  if (gisData?.energia?.transmissionLines?.length) {
+    const hvVerts = [];
+    const towerPts = [];
+    for (const tl of gisData.energia.transmissionLines) {
+      for (const line of tl.lines || []) {
+        const resampled = resamplePolyline(line, 55);
+        for (let i = 0; i < resampled.length - 1; i++) {
+          const [ax, ay] = resampled[i];
+          const [bx, by] = resampled[i + 1];
+          if (Math.max(Math.abs(ax), Math.abs(ay)) > 760 && Math.max(Math.abs(bx), Math.abs(by)) > 760) continue;
+          const za = sampleElev(ax, ay) + 22.0;
+          const zb = sampleElev(bx, by) + 22.0;
+          hvVerts.push(ax, ay, za, bx, by, zb);
+          if (Math.abs(ax) <= 720 && Math.abs(ay) <= 720) towerPts.push([ax, ay, za - 22.0]);
+        }
+      }
+    }
+    if (hvVerts.length) {
+      const hvGeo = new THREE.BufferGeometry();
+      hvGeo.setAttribute('position', new THREE.Float32BufferAttribute(hvVerts, 3));
+      const hvLines = new THREE.LineSegments(
+        hvGeo,
+        new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 })
+      );
+      hvLines.name = 'linhas_alta_tensao_ons';
+      energiaInfraGroup.add(hvLines);
+    }
+    if (towerPts.length) {
+      const tGeo = new THREE.CylinderGeometry(0.45, 1.35, 22.0, 4);
+      tGeo.rotateX(Math.PI / 2);
+      const tInst = new THREE.InstancedMesh(
+        tGeo,
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.4, wireframe: true }),
+        towerPts.length
+      );
+      const dt = new THREE.Object3D();
+      towerPts.forEach(([tx, ty, tz], i) => {
+        dt.position.set(tx, ty, tz + 11.0);
+        dt.updateMatrix();
+        tInst.setMatrixAt(i, dt.matrix);
+      });
+      tInst.instanceMatrix.needsUpdate = true;
+      tInst.computeBoundingSphere();
+      energiaInfraGroup.add(tInst);
+    }
+  }
+  group.add(energiaInfraGroup);
+
+  // ── 7. Placas 3D com Nomes das Ruas nas Calçadas (Atlas em 1 Draw Call) ─────
+  const signPlacements = [];
+  const rawLabels = (labelsJson?.labels || []).map((l) => {
+    const fixedName = fixStreetName(l.nome);
+    if (l.tipo === 'rua' && fixedName === 'Travessa Pardal') {
+      return { ...l, nome: fixedName, x: -207.5, y: 200.0 };
+    }
+    if (l.tipo === 'rua' && fixedName === 'Rua Periquito' && Math.hypot((l.x || 0) + 216, (l.y || 0) - 190) < 42) {
+      return { ...l, nome: fixedName, x: -222.5, y: 203.2 };
+    }
+    return { ...l, nome: fixedName };
+  });
+  for (const lbl of rawLabels) {
+    if (lbl.tipo !== 'rua' || !lbl.nome) continue;
+    if (signPlacements.length >= 48) break;
+    if (signPlacements.some((s) => Math.hypot(s.lblX - lbl.x, s.lblY - lbl.y) < 48)) continue;
+
+    const roadHit = findNearestRoadForPoint(lbl.x, lbl.y);
+    if (!roadHit || roadHit.d > 32) continue;
+    if (roadHit.wayId === 485514441 || /travessa\s+pardal/i.test(lbl.nome || '')) continue;
+
+    const signDist = (roadHit.halfAsph || 3.2) + 0.56;
+    let chosen = null;
+    const tanShifts = [0, 7, -7, 14, -14, 22, -22];
+    outerSignLoop:
+    for (const ts of tanShifts) {
+      for (const side of [1, -1]) {
+        const px = roadHit.x + roadHit.tx * ts + roadHit.nx * side * signDist;
+        const py = roadHit.y + roadHit.ty * ts + roadHit.ny * side * signDist;
+        if (!clampXY(px, py)) continue;
+        if (isOnAnyRoadAsphalt(px, py, 0.35)) continue;
+        if (isInsideCrossing(px, py)) continue;
+        if (findOtherRoadHit(px, py, roadHit.wayId, 0.95)) continue;
+        if (isInsideBuilding(px, py, 0.55)) continue;
+        if (signPlacements.some((s) => Math.hypot(s.px - px, s.py - py) < 34)) continue;
+        chosen = {
+          nome: lbl.nome,
+          lblX: lbl.x,
+          lblY: lbl.y,
+          px,
+          py,
+          pz: sampleElev(px, py) + 0.28,
+          ang: Math.atan2(roadHit.ny * side, roadHit.nx * side),
+        };
+        break outerSignLoop;
+      }
+    }
+    if (chosen) signPlacements.push(chosen);
+  }
+
+  const signsGroup = new THREE.Group();
+  signsGroup.name = 'placas_rua';
+  if (signPlacements.length) {
+    const atlasC = document.createElement('canvas');
+    atlasC.width = 2048;
+    atlasC.height = 1024;
+    const aCtx = atlasC.getContext('2d');
+    const slotW = 256;
+    const slotH = 128;
+
+    const signPos = [];
+    const signUv = [];
+    const signIdx = [];
+
+    const poleGeo = new THREE.CylinderGeometry(0.04, 0.045, 2.55, 6);
+    poleGeo.rotateX(Math.PI / 2);
+    const poleInst = new THREE.InstancedMesh(
+      poleGeo,
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.4 }),
+      signPlacements.length
+    );
+    poleInst.name = 'placas_rua_hastes';
+
+    const dSign = new THREE.Object3D();
+    signPlacements.forEach((sp, idx) => {
+      const col = idx % 8;
+      const row = Math.floor(idx / 8);
+      const sx = col * slotW;
+      const sy = row * slotH;
+
+      aCtx.fillStyle = '#123a78';
+      aCtx.fillRect(sx + 2, sy + 2, slotW - 4, slotH - 4);
+      aCtx.strokeStyle = '#e2e8f0';
+      aCtx.lineWidth = 5;
+      aCtx.strokeRect(sx + 8, sy + 8, slotW - 16, slotH - 16);
+      aCtx.fillStyle = '#ffffff';
+      aCtx.textAlign = 'center';
+      aCtx.textBaseline = 'middle';
+      const fontSize = sp.nome.length > 20 ? 18 : 22;
+      aCtx.font = `700 ${fontSize}px sans-serif`;
+      aCtx.fillText(sp.nome.slice(0, 26), sx + slotW * 0.5, sy + slotH * 0.44);
+      aCtx.fillStyle = '#93c5fd';
+      aCtx.font = '600 13px sans-serif';
+      aCtx.fillText('PEDREIRA · ITABIRA', sx + slotW * 0.5, sy + slotH * 0.76);
+
+      dSign.position.set(sp.px, sp.py, sp.pz + 1.28);
+      dSign.rotation.set(0, 0, 0);
+      dSign.updateMatrix();
+      poleInst.setMatrixAt(idx, dSign.matrix);
+
+      const hw = 0.65;
+      const z0 = sp.pz + 2.02;
+      const z1 = sp.pz + 2.66;
+      const tx = Math.cos(sp.ang + Math.PI * 0.5) * hw;
+      const ty = Math.sin(sp.ang + Math.PI * 0.5) * hw;
+
+      const u0 = col / 8;
+      const u1 = (col + 1) / 8;
+      const vTop = 1 - row / 8;
+      const vBot = 1 - (row + 1) / 8;
+
+      const nxOff = Math.cos(sp.ang) * 0.014;
+      const nyOff = Math.sin(sp.ang) * 0.014;
+
+      const vBase = signPos.length / 3;
+      // Frente (+nx, +ny)
+      signPos.push(
+        sp.px + nxOff - tx, sp.py + nyOff - ty, z0,
+        sp.px + nxOff + tx, sp.py + nyOff + ty, z0,
+        sp.px + nxOff + tx, sp.py + nyOff + ty, z1,
+        sp.px + nxOff - tx, sp.py + nyOff - ty, z1
+      );
+      signUv.push(u0, vBot, u1, vBot, u1, vTop, u0, vTop);
+      signIdx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+
+      // Verso (-nx, -ny) com UVs orientados para leitura correta dos dois lados
+      const bBase = signPos.length / 3;
+      signPos.push(
+        sp.px - nxOff + tx, sp.py - nyOff + ty, z0,
+        sp.px - nxOff - tx, sp.py - nyOff - ty, z0,
+        sp.px - nxOff - tx, sp.py - nyOff - ty, z1,
+        sp.px - nxOff + tx, sp.py - nyOff + ty, z1
+      );
+      signUv.push(u0, vBot, u1, vBot, u1, vTop, u0, vTop);
+      signIdx.push(bBase, bBase + 1, bBase + 2, bBase, bBase + 2, bBase + 3);
+    });
+
+    poleInst.instanceMatrix.needsUpdate = true;
+    poleInst.computeBoundingSphere();
+
+    const signTex = new THREE.CanvasTexture(atlasC);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    signTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const boardMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(signPos, signUv, null, signIdx),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45, side: THREE.FrontSide })
+    );
+    boardMesh.name = 'placas_rua_placas';
+    signsGroup.add(poleInst, boardMesh);
+  }
+  group.add(signsGroup);
+
+  // ── 8. Árvores Multi-Espécies & Ipês via Índice ExG da Ortofoto Real ────────
+  const treesGroup = new THREE.Group();
+  treesGroup.name = 'arvores_ortofoto';
+  group.add(treesGroup);
+
+  function plantTreesFromSpots(treeSpots) {
+    while (treesGroup.children.length) {
+      const ch = treesGroup.children.pop();
+      ch.geometry?.dispose();
+      ch.material?.dispose();
+    }
+    if (!treeSpots.length) return;
+
+    const broadleaf = [];
+    const ipeBlossoms = [];
+    const palms = [];
+    const shrubs = [];
+
+    treeSpots.forEach((t, i) => {
+      const kindBucket = (Math.round(t.tint * 1000) + i * 17) % 100;
+      if (kindBucket < 14) {
+        palms.push(t);
+      } else if (kindBucket >= 80 || t.scale < 0.78) {
+        shrubs.push(t);
+      } else {
+        broadleaf.push(t);
+        if (kindBucket >= 58 && kindBucket < 72) ipeBlossoms.push(t);
+      }
+    });
+
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+
+    // 1. Árvores nativas de copa larga (quaresmeira, mangueira, sombra)
+    if (broadleaf.length) {
+      const trunkGeo = new THREE.CylinderGeometry(0.14, 0.28, 2.8, 6);
+      trunkGeo.rotateX(Math.PI / 2);
+      const trunkInst = new THREE.InstancedMesh(
+        trunkGeo,
+        new THREE.MeshStandardMaterial({ color: 0x5b3f2b, roughness: 0.95 }),
+        broadleaf.length
+      );
+      trunkInst.name = 'arvores_troncos';
+      trunkInst.castShadow = true;
+
+      const crownGeoA = new THREE.IcosahedronGeometry(1.95, 1);
+      const crownInstA = new THREE.InstancedMesh(
+        crownGeoA,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
+        broadleaf.length
+      );
+      crownInstA.name = 'arvores_copas_a';
+      crownInstA.castShadow = true;
+
+      const crownGeoB = new THREE.IcosahedronGeometry(1.42, 1);
+      const crownInstB = new THREE.InstancedMesh(
+        crownGeoB,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
+        broadleaf.length
+      );
+      crownInstB.name = 'arvores_copas_b';
+
+      broadleaf.forEach((t, i) => {
+        d.position.set(t.x, t.y, t.z + 1.3 * t.scale);
+        d.rotation.set(0, 0, t.tint * Math.PI * 2);
+        d.scale.set(t.scale, t.scale, t.scale);
+        d.updateMatrix();
+        trunkInst.setMatrixAt(i, d.matrix);
+
+        d.position.set(t.x, t.y, t.z + 3.45 * t.scale);
+        d.scale.set(t.scale * 1.08, t.scale * 0.96, t.scale * 1.06);
+        d.updateMatrix();
+        crownInstA.setMatrixAt(i, d.matrix);
+
+        d.position.set(
+          t.x + Math.cos(t.tint * 12) * 0.65 * t.scale,
+          t.y + Math.sin(t.tint * 12) * 0.65 * t.scale,
+          t.z + 4.35 * t.scale
+        );
+        d.scale.set(t.scale * 0.88, t.scale * 0.88, t.scale * 0.96);
+        d.updateMatrix();
+        crownInstB.setMatrixAt(i, d.matrix);
+
+        col.setRGB(
+          THREE.MathUtils.lerp(0.13, 0.24, t.tint),
+          THREE.MathUtils.lerp(0.39, 0.56, t.tint),
+          THREE.MathUtils.lerp(0.14, 0.22, t.tint)
+        );
+        crownInstA.setColorAt(i, col);
+        col.offsetHSL(0.015, 0.03, 0.045);
+        crownInstB.setColorAt(i, col);
+      });
+
+      trunkInst.instanceMatrix.needsUpdate = true;
+      crownInstA.instanceMatrix.needsUpdate = true;
+      crownInstB.instanceMatrix.needsUpdate = true;
+      if (crownInstA.instanceColor) crownInstA.instanceColor.needsUpdate = true;
+      if (crownInstB.instanceColor) crownInstB.instanceColor.needsUpdate = true;
+      trunkInst.computeBoundingSphere();
+      crownInstA.computeBoundingSphere();
+      crownInstB.computeBoundingSphere();
+      treesGroup.add(trunkInst, crownInstA, crownInstB);
+    }
+
+    // 2. Ipês Amarelos e Roxos típicos de Minas Gerais
+    if (ipeBlossoms.length) {
+      const ipeGeo = new THREE.IcosahedronGeometry(1.55, 1);
+      const ipeInst = new THREE.InstancedMesh(
+        ipeGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }),
+        ipeBlossoms.length
+      );
+      ipeInst.name = 'arvores_ipes_flores';
+      ipeBlossoms.forEach((t, i) => {
+        d.position.set(t.x - Math.sin(t.tint * 9) * 0.45 * t.scale, t.y + Math.cos(t.tint * 9) * 0.45 * t.scale, t.z + 4.55 * t.scale);
+        d.rotation.set(0, 0, t.tint * 6.28);
+        d.scale.set(t.scale * 0.95, t.scale * 0.95, t.scale * 0.82);
+        d.updateMatrix();
+        ipeInst.setMatrixAt(i, d.matrix);
+        col.setHex(i % 2 === 0 ? 0xfacc15 : 0xc026d3);
+        ipeInst.setColorAt(i, col);
+      });
+      ipeInst.instanceMatrix.needsUpdate = true;
+      if (ipeInst.instanceColor) ipeInst.instanceColor.needsUpdate = true;
+      ipeInst.computeBoundingSphere();
+      treesGroup.add(ipeInst);
+    }
+
+    // 3. Palmeiras residenciais com estipe esguio e copa dupla
+    if (palms.length) {
+      const palmTrunkGeo = new THREE.CylinderGeometry(0.10, 0.17, 4.4, 6);
+      palmTrunkGeo.rotateX(Math.PI / 2);
+      const palmTrunkInst = new THREE.InstancedMesh(
+        palmTrunkGeo,
+        new THREE.MeshStandardMaterial({ color: 0x7c6652, roughness: 0.92 }),
+        palms.length
+      );
+      palmTrunkInst.name = 'palmeiras_troncos';
+
+      const frondGeo = new THREE.ConeGeometry(1.75, 0.78, 7);
+      frondGeo.rotateX(Math.PI / 2);
+      const frondInst = new THREE.InstancedMesh(
+        frondGeo,
+        new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76, side: THREE.DoubleSide }),
+        palms.length * 2
+      );
+      frondInst.name = 'palmeiras_folhas';
+
+      palms.forEach((t, i) => {
+        const s = Math.max(0.82, t.scale);
+        d.position.set(t.x, t.y, t.z + 2.15 * s);
+        d.rotation.set(0.05, 0, t.tint * Math.PI * 2);
+        d.scale.set(s, s, s);
+        d.updateMatrix();
+        palmTrunkInst.setMatrixAt(i, d.matrix);
+
+        d.position.set(t.x, t.y, t.z + 4.35 * s);
+        d.rotation.set(Math.PI, 0, t.tint * Math.PI * 2);
+        d.scale.set(s, s, s);
+        d.updateMatrix();
+        frondInst.setMatrixAt(i * 2, d.matrix);
+
+        d.position.set(t.x, t.y, t.z + 4.55 * s);
+        d.rotation.set(Math.PI, 0, t.tint * Math.PI * 2 + 0.55);
+        d.scale.set(s * 0.76, s * 0.76, s * 1.15);
+        d.updateMatrix();
+        frondInst.setMatrixAt(i * 2 + 1, d.matrix);
+      });
+      palmTrunkInst.instanceMatrix.needsUpdate = true;
+      frondInst.instanceMatrix.needsUpdate = true;
+      palmTrunkInst.computeBoundingSphere();
+      frondInst.computeBoundingSphere();
+      treesGroup.add(palmTrunkInst, frondInst);
+    }
+
+    // 4. Arbustos e cercas-vivas ornamentais
+    if (shrubs.length) {
+      const shrubGeo = new THREE.IcosahedronGeometry(1.08, 1);
+      const shrubInst = new THREE.InstancedMesh(
+        shrubGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+        shrubs.length
+      );
+      shrubInst.name = 'arbustos_ornamentais';
+      shrubs.forEach((t, i) => {
+        const s = Math.max(0.65, t.scale * 0.92);
+        d.position.set(t.x, t.y, t.z + 0.65 * s);
+        d.rotation.set(0, 0, t.tint * 6.28);
+        d.scale.set(s * 1.15, s * 1.05, s * 0.72);
+        d.updateMatrix();
+        shrubInst.setMatrixAt(i, d.matrix);
+        col.setRGB(
+          THREE.MathUtils.lerp(0.18, 0.30, t.tint),
+          THREE.MathUtils.lerp(0.44, 0.58, t.tint),
+          THREE.MathUtils.lerp(0.14, 0.24, t.tint)
+        );
+        shrubInst.setColorAt(i, col);
+      });
+      shrubInst.instanceMatrix.needsUpdate = true;
+      if (shrubInst.instanceColor) shrubInst.instanceColor.needsUpdate = true;
+      shrubInst.computeBoundingSphere();
+      treesGroup.add(shrubInst);
+    }
+  }
+
+  // Índice espacial de asfalto (OSM + Geoportal) em mundo Three.js para condução do kart
+  const ROAD_CELL = 16;
+  const roadPolyBuckets = new Map();
+  for (const poly of geoportalRoadPolys) {
+    const [x0, y0, x1, y1] = poly.bbox;
+    for (let cx = Math.floor(x0 / ROAD_CELL); cx <= Math.ceil(x1 / ROAD_CELL); cx++) {
+      for (let cy = Math.floor(y0 / ROAD_CELL); cy <= Math.ceil(y1 / ROAD_CELL); cy++) {
+        const k = `${cx},${cy}`;
+        let list = roadPolyBuckets.get(k);
+        if (!list) { list = []; roadPolyBuckets.set(k, list); }
+        list.push(poly);
+      }
+    }
+  }
+
+  function isOnAsphaltWorld(wx, wz) {
+    const mx = wx;
+    const my = -wz;
+    const list = roadPolyBuckets.get(`${Math.floor(mx / ROAD_CELL)},${Math.floor(my / ROAD_CELL)}`);
+    if (list) {
+      for (const p of list) {
+        if (pointInRings(mx, my, p.rings)) return true;
+      }
+    }
+    const nearDr = findNearestRoadForPoint(mx, my);
+    return Boolean(nearDr && nearDr.d <= 4.2);
+  }
+
+  // Índice espacial para os 278 segmentos reais de meio-fio
+  const CURB_CELL = 12;
+  const curbBuckets = new Map();
+  for (const seg of curbWorldSegments) {
+    const minX = Math.min(seg[0], seg[2]);
+    const maxX = Math.max(seg[0], seg[2]);
+    const minZ = Math.min(seg[1], seg[3]);
+    const maxZ = Math.max(seg[1], seg[3]);
+    for (let cx = Math.floor(minX / CURB_CELL); cx <= Math.ceil(maxX / CURB_CELL); cx++) {
+      for (let cz = Math.floor(minZ / CURB_CELL); cz <= Math.ceil(maxZ / CURB_CELL); cz++) {
+        const k = `${cx},${cz}`;
+        let list = curbBuckets.get(k);
+        if (!list) { list = []; curbBuckets.set(k, list); }
+        list.push(seg);
+      }
+    }
+  }
+
+  function checkCurbCollisionWorld(wx, wz, minDist = 0.85) {
+    const cx0 = Math.floor(wx / CURB_CELL);
+    const cz0 = Math.floor(wz / CURB_CELL);
+    let bestD = Infinity;
+    let bestSeg = null;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const list = curbBuckets.get(`${cx0 + dx},${cz0 + dz}`);
+        if (!list) continue;
+        for (const s of list) {
+          const d = distPointToSeg2D(wx, wz, s[0], s[1], s[2], s[3]);
+          if (d < bestD) { bestD = d; bestSeg = s; }
+        }
+      }
+    }
+    if (bestD < minDist && bestSeg) {
+      const sx = bestSeg[2] - bestSeg[0];
+      const sz = bestSeg[3] - bestSeg[1];
+      const sl = Math.hypot(sx, sz) || 1;
+      return { hit: true, tx: sx / sl, tz: sz / sl };
+    }
+    return { hit: false };
+  }
+
+  return {
+    group,
+    streetLabels: rawLabels,
+    radarStreets,
+    roadPoints,
+    sportsLocations,
+    refHouseSpot,
+    svTeleports,
+    placeLocations,
+    unifiedPlaces,
+    pinMeshes,
+    getPlaceByPinHit,
+    mapillaryImages,
+    kartaViewImages,
+    geoportalBuildingsCount: geoportalEntries.length,
+    neighborFacadeQueueCount: neighborFacadeQueue.length,
+    mapillaryConfigured: Boolean(mapillaryData?.configured),
+    osmPoisSource: osmPoisData?.source || 'local',
+    initialQuotaExceeded,
+    streamStreetViewNear,
+    applyOrthoRoofRealism,
+    applyCustomPhotoToNearestHouse,
+    applyPhotoUrlToBuilding,
+    isSpotBlocked,
+    plantTreesFromSpots,
+    isOnAsphaltWorld,
+    checkCurbCollisionWorld,
+    roadGraph,
+    buildingEditor,
+    buildingPickMesh,
+    gisData,
+    cemigPoleCount: lampPositions.length,
+    cemigTransformerCount: Math.ceil(lampPositions.length / 7),
+    getBuildingPhotos,
+    addBuildingHistoricalPhoto,
+    removeBuildingHistoricalPhoto,
+    getHousePhotoCount: () => housePhotoBank.size,
+    layers: {
+      svGroup,
+      signsGroup,
+      storeSignsGroup,
+      placePinsGroup,
+      treesGroup,
+      curbMesh,
+      furnitureGroup,
+      hidrografiaGroup,
+      energiaInfraGroup,
+    },
+    materials: {
+      wallMat,
+      bulbMat,
+      floodLightMat,
+      lampHaloMat,
+    },
+  };
+}
