@@ -1576,6 +1576,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
           const invalidPos = (px, py) =>
             isInsideBuilding(px, py, 0.45) ||
             isInsideCrossing(px, py) ||
+            isInsidePrePoly(px, py, preViarioPolys) ||
+            isInsidePrePoly(px, py, preCourtPolys) ||
             Boolean(findOtherRoadHit(px, py, road.wayId, 0.95));
 
           if (invalidPos(lx, ly)) {
@@ -2762,12 +2764,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       const [fx1, fy1] = pts[(frontEdgeIdx + 1) % pts.length];
       zFront = sampleElev(0.5 * (fx0 + fx1), 0.5 * (fy0 + fy1));
     }
-    const zAnchor = bestRoadHit ? Math.max(zFront + 0.16, zCent - 0.12) : zCent;
-    const slopeDelta = zMaxC - zMinC;
-    const zSill = slopeDelta > 1.25
-      ? Math.max(zAnchor, zMaxC - Math.min(1.45, slopeDelta * 0.42))
-      : zMaxC;
-    const zFound = zMinC - 2.0;
+    const zAnchor = bestRoadHit ? Math.max(zFront + 0.16, zCent - 0.10) : zCent;
+    const zSill = Math.max(zAnchor, zMaxC - 0.12);
+    const zFound = zMinC - 2.2;
     const zTop = Math.max(zMaxC + 2.05, zSill + h);
     const wallH = Math.max(2.0, zTop - zSill);
     const floors = Math.max(1, Math.round(wallH / 3.1));
@@ -5281,19 +5280,27 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   group.add(treesGroup);
 
   function plantTreesFromSpots(treeSpots) {
+    const mergedSpots = Array.isArray(treeSpots) ? [...treeSpots] : [];
+    if (typeof geoportalTreeSpots !== 'undefined' && geoportalTreeSpots.length) {
+      for (const gt of geoportalTreeSpots) {
+        if (!mergedSpots.some((s) => Math.hypot(s.x - gt.x, s.y - gt.y) < 3.5)) {
+          mergedSpots.push(gt);
+        }
+      }
+    }
     while (treesGroup.children.length) {
       const ch = treesGroup.children.pop();
       ch.geometry?.dispose();
       ch.material?.dispose();
     }
-    if (!treeSpots.length) return;
+    if (!mergedSpots.length) return;
 
     const broadleaf = [];
     const ipeBlossoms = [];
     const palms = [];
     const shrubs = [];
 
-    treeSpots.forEach((t, i) => {
+    mergedSpots.forEach((t, i) => {
       const kindBucket = (Math.round(t.tint * 1000) + i * 17) % 100;
       if (kindBucket < 14) {
         palms.push(t);
@@ -5480,20 +5487,51 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     }
   }
 
-  // ── 9. Camadas Oficiais 1:1000 do Geoportal (Calçadas, Muros, Rochas, Escadarias) ──
+  // ── 9. Camadas Oficiais 1:1000 do Geoportal (Calçadas, Muros, Rochas, Escadarias, Árvores) ──
   const geoportal1kGroup = new THREE.Group();
   geoportal1kGroup.name = 'geoportal_1k_urbano';
   group.add(geoportal1kGroup);
 
+  const isPointOnAnyRoad = (px, py, margin = 0.25) => {
+    if (isInsidePrePoly(px, py, preViarioPolys)) return true;
+    const nr = findNearestRoadForPoint(px, py);
+    return Boolean(nr && nr.d < (nr.halfAsph || 3.2) + margin);
+  };
+
   const loadJsonOpt = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [gpPasseios, gpDelim, gpRochas, gpEscadarias] = await Promise.all([
+  const [gpPasseios, gpDelim, gpRochas, gpEscadarias, gpArvores] = await Promise.all([
     loadJsonOpt('referencias_satelite/geoportal_edgv_1000_passeio_poligono_pedreira.geojson'),
     loadJsonOpt('referencias_satelite/geoportal_edgv_1000_delimitacao_fisica_linha_pedreira.geojson'),
     loadJsonOpt('referencias_satelite/geoportal_edgv_1000_rocha_poligono_pedreira.geojson'),
     loadJsonOpt('referencias_satelite/geoportal_edgv_1000_escadaria_poligono_pedreira.geojson'),
+    loadJsonOpt('referencias_satelite/geoportal_edgv_1000_arvore_isolada_ponto_pedreira.geojson'),
   ]);
 
-  const addTerrainPolygonGroup = (gj, targetGroup, color, roughness, elevTop, elevDrop, skipNearRef = false) => {
+  const geoportalTreeSpots = [];
+  if (gpArvores?.features?.length) {
+    let idx = 0;
+    for (const feat of gpArvores.features) {
+      const g = feat?.geometry;
+      if (g?.type !== 'Point' || !Array.isArray(g.coordinates) || g.coordinates.length < 2) continue;
+      const [tx, ty] = utmToLocal(g.coordinates[0], g.coordinates[1]);
+      if (!clampXY(tx, ty)) continue;
+      if (Math.hypot(tx - (-206.0), ty - 194.0) < 14.0) continue;
+      if (isInsideBuilding(tx, ty, 1.4)) continue;
+      if (isPointOnAnyRoad(tx, ty, 1.0)) continue;
+      if (isInsidePrePoly(tx, ty, preCourtPolys)) continue;
+      const tz = sampleElev(tx, ty);
+      const hHash = Math.abs(Math.sin(tx * 12.9898 + ty * 78.233)) % 1;
+      geoportalTreeSpots.push({
+        x: tx,
+        y: ty,
+        z: tz,
+        scale: 0.85 + (hHash * 0.4),
+        tint: ((idx++ * 0.6180339887) % 1),
+      });
+    }
+  }
+
+  const addTerrainPolygonGroup = (gj, targetGroup, color, roughness, elevTop, elevDrop, skipNearRef = false, checkRoadOverlap = false) => {
     if (!gj?.features?.length) return 0;
     const pos = [];
     const uvs = [];
@@ -5516,34 +5554,29 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         cx /= pts.length; cy /= pts.length;
         if (!clampXY(cx, cy)) continue;
         if (skipNearRef && Math.hypot(cx - (-206.0), cy - 194.0) < 16.0) continue;
+        if (checkRoadOverlap && isPointOnAnyRoad(cx, cy, -0.35)) continue;
 
-        let zMin = Infinity, zSum = 0;
-        for (const p of pts) {
-          const z = sampleElev(p[0], p[1]);
-          if (z < zMin) zMin = z;
-          zSum += z;
-        }
-        const zMed = zSum / pts.length;
-        const zTop = zMed + elevTop;
-        const zBot = zMin - elevDrop;
+        const zTops = pts.map((p) => sampleElev(p[0], p[1]) + elevTop);
+        const zBots = pts.map((p) => sampleElev(p[0], p[1]) - elevDrop);
 
         const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
         const tris = THREE.ShapeUtils.triangulateShape(shape.getPoints(), []);
         const baseV = pos.length / 3;
-        for (const p of pts) {
-          pos.push(p[0], p[1], zTop);
-          uvs.push(p[0] * 0.25, p[1] * 0.25);
+        for (let i = 0; i < pts.length; i++) {
+          pos.push(pts[i][0], pts[i][1], zTops[i]);
+          uvs.push(pts[i][0] * 0.25, pts[i][1] * 0.25);
         }
         for (const t of tris) {
           idx.push(baseV + t[0], baseV + t[1], baseV + t[2]);
         }
         for (let i = 0; i < pts.length; i++) {
+          const j = (i + 1) % pts.length;
           const a = pts[i];
-          const b = pts[(i + 1) % pts.length];
+          const b = pts[j];
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
           if (len < 0.05) continue;
           const v0 = pos.length / 3;
-          pos.push(a[0], a[1], zBot, b[0], b[1], zBot, b[0], b[1], zTop, a[0], a[1], zTop);
+          pos.push(a[0], a[1], zBots[i], b[0], b[1], zBots[j], b[0], b[1], zTops[j], a[0], a[1], zTops[i]);
           uvs.push(0, 0, len * 0.25, 0, len * 0.25, 1, 0, 1);
           idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
         }
@@ -5562,9 +5595,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     return count;
   };
 
-  addTerrainPolygonGroup(gpPasseios, geoportal1kGroup, 0xc4c2ba, 0.92, 0.07, 0.14, true);
-  addTerrainPolygonGroup(gpRochas, geoportal1kGroup, 0x605e5c, 0.96, 0.60, 0.40, false);
-  addTerrainPolygonGroup(gpEscadarias, geoportal1kGroup, 0xb9a88c, 0.92, 0.18, 0.22, false);
+  addTerrainPolygonGroup(gpPasseios, geoportal1kGroup, 0xc4c2ba, 0.92, 0.04, 0.14, true, true);
+  addTerrainPolygonGroup(gpRochas, geoportal1kGroup, 0x605e5c, 0.96, 0.45, 0.45, false, true);
+  addTerrainPolygonGroup(gpEscadarias, geoportal1kGroup, 0xb9a88c, 0.92, 0.12, 0.20, false, false);
 
   if (gpDelim?.features?.length) {
     const wallBuckets = {
@@ -5597,7 +5630,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
             if (!clampXY(mx, my)) continue;
             // Preservar muro/portões da casa de referência na Travessa Pardal, 39
             if (Math.hypot(mx - (-206.0), my - 194.0) < 16.5) continue;
-            if (isInsidePrePoly(mx, my, preViarioPolys)) continue;
+            if (isPointOnAnyRoad(mx, my, 0.45)) continue;
+            if (isPointOnAnyRoad(p0[0], p0[1], 0.25) || isPointOnAnyRoad(p1[0], p1[1], 0.25)) continue;
+            if (isInsidePrePoly(mx, my, preCourtPolys)) continue;
 
             const dx = p1[0] - p0[0];
             const dy = p1[1] - p0[1];
