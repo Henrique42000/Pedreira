@@ -1116,7 +1116,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
     const prop = me.feat.properties || {};
     const bId = me.feat.id || prop.source_id || `adj_${bParseCounter++}`;
-    const isRefHouse = prop.tipo === 'pegada_casa_indicada_pelo_usuario';
+    const isRefHouse = bId === REF_HOUSE_ID || prop.tipo === 'pegada_casa_indicada_pelo_usuario';
     for (const poly of polys) {
       const norm = normalizePolygonPts(poly[0], 'lonlat');
       if (!norm) continue;
