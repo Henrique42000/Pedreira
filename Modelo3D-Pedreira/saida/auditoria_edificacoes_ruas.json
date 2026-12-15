@@ -8,7 +8,7 @@
   "buildings_input": 1524,
   "buildings_output": 1517,
   "buildings_trimmed": 246,
-  "asphalt_overlap_area_removed_m2": 1530.33,
+  "asphalt_overlap_area_removed_m2": 1512.61,
   "buildings_intersecting_courts_removed": 2,
   "court_area_overlap_removed_m2": 164.45,
   "official_road_polygons_used": 256

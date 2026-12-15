@@ -2252,14 +2252,6 @@
       "water_tank_detected": false
     },
     {
-      "building_id": "af70e86f-f306-46cd-a3ae-afa83517e829",
-      "footprint_area_m2": 112.78,
-      "roof_type": "flat_slab",
-      "custom_model": true,
-      "floors": 2,
-      "water_tank_detected": false
-    },
-    {
       "building_id": "22f1dd40-c7a2-4db2-ae47-d61d33dfe019",
       "footprint_area_m2": 85.56,
       "sample_count": 49,

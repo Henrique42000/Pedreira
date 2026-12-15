@@ -2335,12 +2335,50 @@ def main():
             print("[-] Erro ao processar GeoJSON de edificações:", ex)
 
     # -------------------------------------------------------------
-    # 9. VEGETAÇÃO REAL DETECTADA NA FOTO DE SATÉLITE
+    # 9. VEGETAÇÃO REAL (GEOPORTAL 1:1000 OU DETECÇÃO SATÉLITE)
     # -------------------------------------------------------------
     arvores_troncos = []
     arvores_copas = []
 
-    if not a.sem_arvores and sat_img is not None:
+    gp_arv_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_arvore_isolada_ponto_pedreira.geojson")
+    if not a.sem_arvores and os.path.exists(gp_arv_path):
+        print("[*] Carregando árvores isoladas oficiais 1:1000 do Geoportal...")
+        gp_arv = json.load(open(gp_arv_path, "r", encoding="utf-8"))
+        tree_bld = cKDTree(casas_centroides) if casas_centroides else None
+        arvores_reais = []
+        for feat in gp_arv.get("features", []):
+            g = feat.get("geometry") or {}
+            coords_g = g.get("coordinates") or []
+            if g.get("type") == "Point" and len(coords_g) >= 2:
+                vx, vy = proj.xy(*utm23s_to_lonlat(coords_g[0], coords_g[1])[::-1])
+                if abs(vx) > R * 0.96 or abs(vy) > R * 0.96:
+                    continue
+                if tree_bld:
+                    d_bld, _ = tree_bld.query([vx, vy])
+                    if d_bld < 2.2:
+                        continue
+                if tree_roads:
+                    d_rd, idx_rd = tree_roads.query([vx, vy])
+                    if d_rd < (all_road_w[idx_rd] / 2.0 + 0.6):
+                        continue
+                arvores_reais.append((vx, vy, float(alt(vx, vy)[0])))
+
+        proto_tronco = trimesh.creation.cylinder(radius=0.18, height=2.4, sections=6)
+        proto_copa = trimesh.creation.icosphere(subdivisions=1, radius=1.6)
+        rng_arv = random.Random(202612)
+        for ax, ay, az in arvores_reais:
+            escala = rng_arv.uniform(0.85, 1.25)
+            t_mesh = proto_tronco.copy()
+            t_mesh.apply_scale([escala, escala, escala * 1.1])
+            t_mesh.apply_translation([ax, ay, az + 1.2 * escala])
+            arvores_troncos.append((t_mesh.vertices, t_mesh.faces))
+
+            c_mesh = proto_copa.copy()
+            c_mesh.apply_scale([escala, escala, escala * 0.95])
+            c_mesh.apply_translation([ax, ay, az + (2.4 + 1.2) * escala])
+            arvores_copas.append((c_mesh.vertices, c_mesh.faces))
+        print(f"[+] {len(arvores_reais)} árvores oficiais 1:1000 posicionadas no modelo.")
+    elif not a.sem_arvores and sat_img is not None:
         print("[*] Detectando vegetação real a partir da ortofoto de satélite (ExG > 30)...")
         w_img, h_img = sat_img.size
         arr_img = np.array(sat_img, dtype=float)
@@ -2409,8 +2447,30 @@ def main():
         print(f"[+] {len(arvores_reais)} árvores posicionadas estritamente em áreas verdes reais do satélite.")
 
     # -------------------------------------------------------------
-    # 10. POSTES CEMIG EM LADO ÚNICO DAS RUAS
+    # 10. POSTES CEMIG (GEOPORTAL 1:1000 OU ALINHAMENTO VIÁRIO)
     # -------------------------------------------------------------
+    gp_poste_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_poste_ponto_pedreira.geojson")
+    if not a.sem_postes and os.path.exists(gp_poste_path):
+        gp_postes = json.load(open(gp_poste_path, "r", encoding="utf-8"))
+        postes_geoportal = []
+        for feat in gp_postes.get("features", []):
+            g = feat.get("geometry") or {}
+            coords_g = g.get("coordinates") or []
+            if g.get("type") == "Point" and len(coords_g) >= 2:
+                px, py = proj.xy(*utm23s_to_lonlat(coords_g[0], coords_g[1])[::-1])
+                if abs(px) > R * 0.96 or abs(py) > R * 0.96:
+                    continue
+                pz = float(alt(px, py)[0])
+                ang = 0.0
+                if tree_roads is not None and len(all_road_pts):
+                    _, idx_rd = tree_roads.query([px, py])
+                    rx, ry = all_road_pts[idx_rd]
+                    ang = math.atan2(ry - py, rx - px)
+                postes_geoportal.append((px, py, pz, ang))
+        if postes_geoportal:
+            pontos_postes_reais = postes_geoportal
+            print(f"[+] {len(pontos_postes_reais)} postes oficiais 1:1000 carregados do Geoportal.")
+
     postes_list = []
     if not a.sem_postes and pontos_postes_reais:
         print("[*] Instalando postes de energia CEMIG em alinhamento real na calçada...")
@@ -2463,6 +2523,102 @@ def main():
             postes_list.append((lum.vertices, lum.faces))
 
         print(f"[+] {len(pontos_luminarias_br)} postes de iluminação da BR instalados.")
+
+    # -------------------------------------------------------------
+    # 10.5 CAMADAS URBANAS 1:1000 DO GEOPORTAL (CALÇADAS, MUROS, ROCHAS, ESCADARIAS)
+    # -------------------------------------------------------------
+    gp_calcadas = []
+    gp_muros = []
+    gp_muros_arrimo = []
+    gp_cercas = []
+    gp_rochas = []
+    gp_escadarias = []
+
+    def extrudir_poligono_terreno(poly, espessura=0.14, elev=0.04, destino=None):
+        if poly.is_empty or poly.area < 0.25 or destino is None:
+            return
+        pts = np.asarray(poly.exterior.coords)
+        zs = alt(pts[:, 0], pts[:, 1])
+        z_top = float(np.median(zs)) + elev
+        z_bot = float(np.min(zs)) - espessura
+        h = max(0.08, z_top - z_bot)
+        try:
+            m = trimesh.creation.extrude_polygon(poly, h)
+            m.apply_translation([0, 0, z_bot])
+            destino.append((m.vertices, m.faces))
+        except Exception:
+            pass
+
+    def extrudir_linha_terreno(line, largura, altura, destino):
+        if line.is_empty or line.length < 0.5:
+            return
+        coords_l = list(line.coords)
+        for i in range(len(coords_l) - 1):
+            p1, p2 = np.asarray(coords_l[i][:2]), np.asarray(coords_l[i + 1][:2])
+            seg_len = float(np.linalg.norm(p2 - p1))
+            if seg_len < 0.25:
+                continue
+            n_sub = max(1, int(math.ceil(seg_len / 4.0)))
+            pts_sub = np.linspace(p1, p2, n_sub + 1)
+            for j in range(n_sub):
+                a_pt, b_pt = pts_sub[j], pts_sub[j + 1]
+                mid = (a_pt + b_pt) / 2.0
+                if abs(mid[0]) > R * 0.96 or abs(mid[1]) > R * 0.96:
+                    continue
+                seg = LineString([a_pt, b_pt]).buffer(largura / 2.0, cap_style=2)
+                if seg.is_empty:
+                    continue
+                z_g = float(alt(mid[0], mid[1])[0]) - 0.15
+                try:
+                    m = trimesh.creation.extrude_polygon(seg, altura + 0.15)
+                    m.apply_translation([0, 0, z_g])
+                    destino.append((m.vertices, m.faces))
+                except Exception:
+                    pass
+
+    gp_passeio_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_passeio_poligono_pedreira.geojson")
+    if os.path.exists(gp_passeio_path):
+        gp_pas = json.load(open(gp_passeio_path, "r", encoding="utf-8"))
+        for feat in gp_pas.get("features", []):
+            g_loc = geoportal_geom_local(feat.get("geometry"))
+            if g_loc is None:
+                continue
+            for p_part in partes_poly(g_loc):
+                extrudir_poligono_terreno(p_part, espessura=0.18, elev=0.10, destino=gp_calcadas)
+        print(f"[+] Calçadas oficiais 1:1000 integradas: {len(gp_calcadas)} polígonos.")
+
+    gp_delim_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_delimitacao_fisica_linha_pedreira.geojson")
+    if os.path.exists(gp_delim_path):
+        gp_del = json.load(open(gp_delim_path, "r", encoding="utf-8"))
+        for feat in gp_del.get("features", []):
+            layer_name = str((feat.get("properties") or {}).get("LAYER", ""))
+            g_loc = geoportal_geom_local(feat.get("geometry"))
+            if g_loc is None:
+                continue
+            for l_part in partes_linha(g_loc):
+                if layer_name == "GE_MURO":
+                    extrudir_linha_terreno(l_part, 0.22, 1.75, gp_muros)
+                elif layer_name == "GE_MURO_DE_ARRIMO":
+                    extrudir_linha_terreno(l_part, 0.36, 2.30, gp_muros_arrimo)
+                elif layer_name == "GE_CERCA":
+                    extrudir_linha_terreno(l_part, 0.10, 1.25, gp_cercas)
+        print(f"[+] Delimitações 1:1000: {len(gp_muros)} segs muro, {len(gp_muros_arrimo)} arrimo, {len(gp_cercas)} cerca.")
+
+    gp_rocha_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_rocha_poligono_pedreira.geojson")
+    if os.path.exists(gp_rocha_path):
+        for feat in json.load(open(gp_rocha_path, "r", encoding="utf-8")).get("features", []):
+            g_loc = geoportal_geom_local(feat.get("geometry"))
+            if g_loc is not None:
+                for p_part in partes_poly(g_loc):
+                    extrudir_poligono_terreno(p_part, espessura=0.40, elev=0.65, destino=gp_rochas)
+
+    gp_esc_path = os.path.join(a.saida, "referencias_satelite", "geoportal_edgv_1000_escadaria_poligono_pedreira.geojson")
+    if os.path.exists(gp_esc_path):
+        for feat in json.load(open(gp_esc_path, "r", encoding="utf-8")).get("features", []):
+            g_loc = geoportal_geom_local(feat.get("geometry"))
+            if g_loc is not None:
+                for p_part in partes_poly(g_loc):
+                    extrudir_poligono_terreno(p_part, espessura=0.25, elev=0.20, destino=gp_escadarias)
 
     # -------------------------------------------------------------
     # 11. MONTAGEM DAS MALHAS NA CENA
@@ -2540,6 +2696,18 @@ def main():
 
     if postes_list:
         adicionar_camada("postes_iluminacao", postes_list, CORES["postes"], metallic=0.35, roughness=0.6)
+    if gp_calcadas:
+        adicionar_camada("geoportal_calcadas", gp_calcadas, CORES["calcadas"], metallic=0.02, roughness=0.92)
+    if gp_muros:
+        adicionar_camada("geoportal_muros", gp_muros, [188, 182, 170, 255], metallic=0.02, roughness=0.94)
+    if gp_muros_arrimo:
+        adicionar_camada("geoportal_muros_arrimo", gp_muros_arrimo, [142, 140, 134, 255], metallic=0.02, roughness=0.95)
+    if gp_cercas:
+        adicionar_camada("geoportal_cercas", gp_cercas, [118, 92, 66, 255], metallic=0.04, roughness=0.88)
+    if gp_rochas:
+        adicionar_camada("geoportal_rochas", gp_rochas, [96, 94, 92, 255], metallic=0.03, roughness=0.96)
+    if gp_escadarias:
+        adicionar_camada("geoportal_escadarias", gp_escadarias, CORES["vias_pedestres"], metallic=0.02, roughness=0.92)
 
     # -------------------------------------------------------------
     # 12. EXPORTAÇÃO DOS ARQUIVOS FINAIS
