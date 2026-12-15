@@ -1,378 +1,760 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bairro Pedreira (Itabira/MG) — Explorar a pé ou de kart</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bairro Pedreira 3D · Itabira, MG</title>
+  <meta name="description" content="Maquete 3D realista do Bairro Pedreira em Itabira (MG) com ortofoto aérea real, relevo de 1 metro, fachadas do Street View, quadras e exploração interativa." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background: #0b0d12;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #e2e8f0;
-      overflow: hidden;
-      height: 100vh;
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b0f18; color: #f1f5f9;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     }
 
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-    }
+    #canvas-container { position: fixed; inset: 0; }
+    canvas#c { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas#c:active { cursor: grabbing; }
 
-    canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
-    }
-
-    /* ---- HUD de mira central ---- */
-    #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.3s;
-    }
-    #crosshair.visible { opacity: 0.7; }
-    #crosshair span {
-      position: absolute;
-      background: #fff;
-      border-radius: 2px;
-    }
-    #crosshair .h { width: 18px; height: 2px; top: -1px; left: -9px; }
-    #crosshair .v { width: 2px; height: 18px; top: -9px; left: -1px; }
-
-    /* ---- Tela de início (Pointer Lock) ---- */
-    #start-screen {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: rgba(8, 10, 15, 0.92);
-      backdrop-filter: blur(14px);
-      z-index: 100;
-      gap: 20px;
-    }
-    #start-screen.hidden { display: none; }
-
-    .start-logo {
-      font-size: 13px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      color: #38bdf8;
-      margin-bottom: 4px;
-    }
-    .start-title {
-      font-size: 32px;
-      font-weight: 800;
-      color: #ffffff;
-      letter-spacing: -0.5px;
-      text-align: center;
-    }
-    .start-sub {
-      font-size: 14px;
-      color: #94a3b8;
-      text-align: center;
-    }
-    .start-btn {
-      margin-top: 10px;
-      padding: 14px 32px;
-      background: linear-gradient(135deg, #2563eb, #1e40af);
-      color: white;
-      font-size: 15px;
-      font-weight: 700;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.2s;
-      box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4);
-    }
-    .start-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 28px rgba(37, 99, 235, 0.55);
-    }
-    .controls-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px 24px;
-      margin-top: 6px;
-    }
-    .ctrl-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      color: #94a3b8;
-    }
-    kbd {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 30px;
-      padding: 3px 7px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 5px;
-      font-size: 11px;
-      font-family: monospace;
-      color: #e2e8f0;
-    }
-    .mode-picker {
-      display: flex;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .mode-choice {
-      min-width: 142px;
-      padding: 10px 14px;
-      border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 8px;
-      background: rgba(255,255,255,0.05);
-      color: #cbd5e1;
-      font: 700 13px 'Plus Jakarta Sans', sans-serif;
-      cursor: pointer;
-      transition: background 0.18s, border-color 0.18s, color 0.18s;
-    }
-    .mode-choice:hover { background: rgba(56,189,248,0.16); color: #fff; }
-    .mode-choice.active {
-      border-color: #38bdf8;
-      background: rgba(14,116,144,0.42);
-      color: #fff;
-    }
-    #mode-help {
-      min-height: 19px;
-      font-size: 12px;
-      color: #7dd3fc;
-      text-align: center;
-    }
-
-    /* ---- HUD canto inferior ---- */
-    #hud {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 14px 20px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.4s;
-    }
-    #hud.visible { opacity: 1; }
-
-    .hud-location {
-      background: rgba(10, 14, 22, 0.82);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
-      padding: 10px 16px;
-      pointer-events: auto;
-    }
-    .hud-location .label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
-    .hud-location .value { font-size: 14px; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
-
-    .hud-controls {
-      display: flex;
-      gap: 8px;
-    }
-    .hud-btn {
-      background: rgba(10, 14, 22, 0.82);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #cbd5e1;
-      cursor: pointer;
-      pointer-events: auto;
-      transition: all 0.18s;
-    }
-    .hud-btn:hover { background: rgba(37, 99, 235, 0.3); color: #fff; }
-
-    /* ---- Carregamento ---- */
+    /* Tela de carregamento */
     #loading {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #0b0d12;
-      z-index: 200;
-      gap: 16px;
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; background: #0b0f18; padding: 24px;
+      transition: opacity 0.4s ease;
     }
-    #loading.hidden { display: none; }
-    .load-title { font-size: 18px; font-weight: 700; color: #f1f5f9; }
-    .load-sub { font-size: 13px; color: #64748b; }
-    .progress-bar {
-      width: 260px;
-      height: 4px;
-      background: rgba(255,255,255,0.06);
-      border-radius: 4px;
-      overflow: hidden;
-      margin-top: 4px;
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    .load-title {
+      font-size: 20px; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; text-align: center;
+    }
+    .load-sub { font-size: 13px; color: #94a3b8; text-align: center; max-width: 420px; }
+    .progress-track {
+      width: min(340px, 82vw); height: 6px; border-radius: 4px;
+      background: rgba(255,255,255,0.10); overflow: hidden;
     }
     .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #2563eb, #38bdf8);
-      border-radius: 4px;
-      transition: width 0.3s;
-      width: 0%;
+      width: 12%; height: 100%; background: #2563eb; transition: width 0.25s ease;
     }
 
-    /* ---- HUD de rua — canto superior esquerdo, sempre visível ---- */
+    /* Tela inicial */
+    #start-screen {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+      background: rgba(11, 15, 24, 0.78);
+      transition: opacity 0.25s ease;
+    }
+    #start-screen.hidden { opacity: 0; pointer-events: none; }
+    .start-card {
+      width: min(490px, 94vw);
+      background: rgba(14, 19, 30, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px; padding: 26px 26px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .start-kicker {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: #38bdf8; margin-bottom: 6px;
+    }
+    .start-title {
+      font-size: 22px; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; margin-bottom: 8px;
+    }
+    .start-sub { font-size: 13.5px; line-height: 1.5; color: #94a3b8; margin-bottom: 18px; }
+
+    .mode-switch {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px; padding: 4px; margin-bottom: 12px;
+    }
+    .mode-choice {
+      border: none; border-radius: 7px; padding: 9px 10px;
+      background: transparent; color: #cbd5e1;
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: background 0.16s, color 0.16s;
+    }
+    .mode-choice.active { background: #2563eb; color: #ffffff; }
+    .mode-choice:hover:not(.active) { background: rgba(255,255,255,0.06); }
+
+    #mode-help { font-size: 12.5px; color: #94a3b8; margin-bottom: 16px; line-height: 1.45; }
+
+    .start-btn {
+      width: 100%; border: none; border-radius: 10px; padding: 12px 18px;
+      background: #2563eb; color: #ffffff;
+      font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer;
+      transition: background 0.16s;
+    }
+    .start-btn:hover { background: #1d4ed8; }
+
+    .controls-grid {
+      margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px;
+    }
+    .ctrl-row {
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1;
+    }
+    kbd {
+      display: inline-block; min-width: 22px; padding: 2px 6px; text-align: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      color: #e2e8f0; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 5px;
+    }
+
+    /* Mira central (somente modo A pé) */
+    #crosshair {
+      position: fixed; left: 50%; top: 50%; width: 14px; height: 14px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+      opacity: 0; transition: opacity 0.2s;
+    }
+    #crosshair.visible { opacity: 0.72; }
+    #crosshair .h, #crosshair .v {
+      position: absolute; background: rgba(255,255,255,0.85);
+      box-shadow: 0 0 2px rgba(0,0,0,0.8);
+    }
+    #crosshair .h { left: 0; right: 0; top: 6px; height: 2px; }
+    #crosshair .v { top: 0; bottom: 0; left: 6px; width: 2px; }
+
+    /* Placa de rua atual (topo esquerdo) */
     #street-label {
-      position: fixed;
-      top: 18px;
-      left: 18px;
-      background: rgba(8, 12, 20, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(59, 130, 246, 0.35);
-      border-left: 3px solid #3b82f6;
-      border-radius: 10px;
-      padding: 10px 16px 10px 14px;
-      pointer-events: none;
-      opacity: 0;
-      transform: translateY(-4px);
-      transition: opacity 0.35s, transform 0.35s;
-      min-width: 180px;
+      position: fixed; top: 14px; left: 14px; z-index: 15;
+      background: rgba(11, 15, 24, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px; padding: 9px 13px;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
     }
-    #street-label.visible {
-      opacity: 1;
-      transform: translateY(0);
+    #street-label.visible { opacity: 1; }
+    .sl-label {
+      font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #38bdf8;
     }
-    #street-label .sl-label {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: #3b82f6;
-      margin-bottom: 3px;
+    .sl-name { font-size: 14px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+    .sl-city { font-size: 11.5px; color: #94a3b8; margin-top: 1px; }
+    .sl-attr {
+      display: none; margin-top: 6px; padding-top: 5px;
+      border-top: 1px solid rgba(255,255,255,0.10);
+      font-size: 10.5px; color: #94a3b8; max-width: 280px; line-height: 1.35;
+      pointer-events: auto;
     }
-    #street-label .sl-name {
-      font-size: 15px;
-      font-weight: 700;
-      color: #f1f5f9;
-      white-space: nowrap;
-    }
-    #street-label .sl-city {
-      font-size: 11px;
-      color: #64748b;
-      margin-top: 2px;
-    }
+    .sl-attr.visible { display: block; }
+    .sl-attr a { color: #7dd3fc; text-decoration: underline; }
 
+    /* Painel Google Street View 360° ao vivo */
+    #sv-panel {
+      display: none; position: fixed; left: 14px; bottom: 82px; z-index: 24;
+      width: min(400px, calc(100vw - 28px));
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
+      flex-direction: column;
+    }
+    #sv-panel.open { display: flex; }
+    .sv-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+      font-size: 12px; font-weight: 700; color: #f8fafc;
+    }
+    .sv-head-actions { display: flex; align-items: center; gap: 6px; }
+    .sv-mini-btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(30,41,59,0.9);
+      color: #e2e8f0; border-radius: 6px; padding: 3px 8px;
+      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .sv-mini-btn:hover { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    #sv-pano { width: 100%; height: 240px; min-height: 200px; background: #0f172a; }
+    .sv-years {
+      display: none; flex-wrap: wrap; align-items: center; gap: 5px;
+      padding: 6px 10px; background: rgba(15, 23, 42, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px; color: #94a3b8;
+    }
+    .sv-years.open { display: flex; }
+    .sv-year-btn {
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(30,41,59,0.9);
+      color: #cbd5e1; border-radius: 5px; padding: 2px 7px;
+      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+    }
+    .sv-year-btn.active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    #sv-msg {
+      display: none; padding: 12px; font-size: 12px; color: #cbd5e1;
+      line-height: 1.45; text-align: center;
+    }
+    #sv-msg.visible { display: block; }
+
+    /* Mini-mapa Radar + GPS (topo direito) */
     #mini-map {
-      position: fixed;
-      bottom: 80px;
-      right: 18px;
-      width: 180px;
-      background: rgba(8, 12, 20, 0.82);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 10px;
-      padding: 10px 14px;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.35s;
-      z-index: 40;
+      position: fixed; top: 14px; right: 14px; z-index: 15;
+      width: 172px;
+      background: rgba(11, 15, 24, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px; padding: 8px;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
     }
     #mini-map.visible { opacity: 1; }
-    .mm-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      color: #94a3b8;
-      margin-bottom: 4px;
+    #radar-canvas {
+      display: block; width: 154px; height: 126px;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,0.10);
+      background: #0f172a;
     }
-    .mm-row:last-child { margin-bottom: 0; }
-    .mm-val { font-size: 12px; font-weight: 700; color: #e2e8f0; font-family: monospace; }
-    .mm-label { font-size: 10px; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.5px; }
+    .mm-meta {
+      margin-top: 6px; display: flex; flex-direction: column; gap: 2px;
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .mm-row { display: flex; justify-content: space-between; color: #94a3b8; }
+    .mm-val { color: #e2e8f0; font-weight: 600; }
+
+    /* Dock inferior colapsável */
+    #hud-wrap {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+      z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    #hud-wrap.visible { opacity: 1; pointer-events: auto; }
+    #hud-wrap.collapsed .hud-dock { display: none; }
+
+    .hud-collapse-btn {
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(11, 15, 24, 0.90); color: #cbd5e1;
+      border-radius: 8px; padding: 4px 10px;
+      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .hud-collapse-btn:hover { color: #ffffff; border-color: rgba(255,255,255,0.28); }
+
+    .hud-dock {
+      position: relative;
+      display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 7px;
+      background: rgba(11, 15, 24, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 8px 10px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      max-width: calc(100vw - 24px);
+    }
+
+    .hud-speed {
+      display: flex; align-items: baseline; gap: 4px;
+      padding: 4px 10px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      min-width: 72px; justify-content: center;
+    }
+    .sp-val { font-size: 16px; font-weight: 600; color: #38bdf8; }
+    .sp-unit { font-size: 10.5px; color: #94a3b8; }
+
+    .hud-select, .hud-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(22, 29, 44, 0.95); color: #e2e8f0;
+      border-radius: 8px; padding: 7px 10px;
+      font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .hud-select { max-width: 215px; }
+    .hud-btn:hover, .hud-select:hover {
+      background: rgba(34, 44, 64, 0.98); border-color: rgba(255, 255, 255, 0.26);
+    }
+    .hud-btn.active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    .hud-btn.danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.28); }
+    .hud-btn.danger:hover { background: rgba(127, 29, 29, 0.45); }
+
+    /* Popover de Camadas */
+    #layers-popover {
+      position: absolute; bottom: calc(100% + 10px); right: 80px;
+      width: 235px; padding: 11px 12px;
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      display: none; flex-direction: column; gap: 8px;
+      z-index: 25;
+    }
+    #layers-popover.open { display: flex; }
+    .lp-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: #94a3b8; margin-bottom: 2px;
+    }
+    .lp-item {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; color: #e2e8f0; cursor: pointer; user-select: none;
+    }
+    .lp-item input { accent-color: #2563eb; width: 15px; height: 15px; cursor: pointer; }
+    .lp-btn {
+      margin-top: 4px; width: 100%; border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(37, 99, 235, 0.22); color: #e0f2fe;
+      border-radius: 7px; padding: 6px 8px; font: inherit; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; text-align: center; transition: background 0.15s;
+    }
+    .lp-btn:hover { background: rgba(37, 99, 235, 0.45); }
+    .lp-status { font-size: 10.5px; color: #94a3b8; line-height: 1.3; min-height: 0; }
+
+    /* Banner de cota Google Maps Platform */
+    #gmp-quota-banner {
+      display: none;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      background: #fffbeb; color: #78350f;
+      border-bottom: 1px solid #fde68a;
+      padding: 8px 16px; text-align: center;
+      font-size: 12.5px; line-height: 1.4;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    #gmp-quota-banner.visible { display: block; }
+    #gmp-quota-banner a {
+      color: #451a03; font-weight: 700; text-decoration: underline;
+    }
+
+    /* Painel Comércios, Estabelecimentos & Galeria de Fotos Reais */
+    #places-drawer {
+      display: none; position: fixed; right: 14px; top: 204px; bottom: 84px; z-index: 23;
+      width: min(370px, calc(100vw - 28px));
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+      flex-direction: column;
+    }
+    #places-drawer.open { display: flex; }
+    .pd-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; background: rgba(15, 23, 42, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .pd-title { font-size: 13px; font-weight: 700; color: #f8fafc; }
+    .pd-count { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .pd-controls {
+      padding: 9px 10px; display: flex; flex-direction: column; gap: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pd-search {
+      width: 100%; padding: 7px 10px; border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+      font: inherit; font-size: 12.5px; outline: none;
+    }
+    .pd-search:focus { border-color: #38bdf8; }
+    .pd-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .pd-tab {
+      border: 1px solid rgba(255, 255, 255, 0.10); background: rgba(22, 29, 44, 0.9);
+      color: #cbd5e1; border-radius: 6px; padding: 5px 3px;
+      font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
+    }
+    .pd-tab.active { background: #2563eb; border-color: #3b82f6; color: #ffffff; }
+    .pd-sources { font-size: 10.5px; color: #94a3b8; line-height: 1.3; }
+    .pd-body { flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; }
+    .pd-card {
+      text-align: left; width: 100%; border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(20, 27, 42, 0.92); border-radius: 8px; padding: 9px 10px;
+      color: #f1f5f9; cursor: pointer; transition: border-color 0.14s, background 0.14s;
+      font: inherit;
+    }
+    .pd-card:hover { border-color: #38bdf8; background: rgba(30, 41, 59, 0.96); }
+    .pd-card-name { font-size: 13px; font-weight: 700; color: #f8fafc; line-height: 1.3; }
+    .pd-card-meta { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+    .pd-detail { display: flex; flex-direction: column; gap: 10px; }
+    .pd-back {
+      align-self: flex-start; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(22,29,44,0.92); color: #e2e8f0; border-radius: 6px;
+      padding: 4px 9px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .pd-back:hover { border-color: #38bdf8; color: #fff; }
+    .pd-det-title { font-size: 15.5px; font-weight: 700; color: #f8fafc; line-height: 1.3; }
+    .pd-det-sub { font-size: 12px; color: #cbd5e1; line-height: 1.4; }
+    .pd-det-links { font-size: 11.5px; color: #7dd3fc; }
+    .pd-det-links a { color: #7dd3fc; text-decoration: underline; }
+    .pd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .pd-act-btn {
+      border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(37, 99, 235, 0.25);
+      color: #e0f2fe; border-radius: 7px; padding: 7px 8px;
+      font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .pd-act-btn:hover { background: #2563eb; color: #ffffff; }
+    .pd-photos { display: flex; flex-direction: column; gap: 10px; }
+    .pd-photo-box {
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9); overflow: hidden;
+    }
+    .pd-photo-img {
+      display: block; width: 100%; height: 155px; object-fit: cover;
+      background: #0f172a;
+    }
+    .pd-photo-fallback {
+      display: none; padding: 18px 12px; text-align: center;
+      font-size: 11.5px; color: #94a3b8; background: #0f172a;
+    }
+    .pd-photo-foot {
+      padding: 7px 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 10.5px; color: #94a3b8;
+    }
+    .pd-photo-foot a { color: #7dd3fc; text-decoration: underline; }
+    .pd-proj-btn {
+      flex-shrink: 0; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(30,41,59,0.95); color: #e2e8f0; border-radius: 6px;
+      padding: 4px 8px; font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer;
+    }
+    .pd-proj-btn:hover { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    .pd-empty { padding: 16px 8px; text-align: center; font-size: 12px; color: #94a3b8; line-height: 1.45; }
+
+    /* Busca Unificada & Rota 3D (Topo Central) */
+    #route-search-wrap {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 22; width: min(370px, calc(100vw - 410px));
+      display: none; flex-direction: column; gap: 6px;
+    }
+    #route-search-wrap.visible { display: flex; }
+    .rs-box {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(11, 15, 24, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px; padding: 6px 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .rs-input {
+      flex: 1; min-width: 0; border: none; background: transparent; color: #f8fafc;
+      font: inherit; font-size: 12.5px; outline: none; padding: 2px 4px;
+    }
+    .rs-input::placeholder { color: #94a3b8; }
+    .rs-results {
+      display: none; flex-direction: column; max-height: 240px; overflow-y: auto;
+      background: rgba(11, 15, 24, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px; padding: 4px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+    .rs-results.open { display: flex; }
+    .rs-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      text-align: left; width: 100%; border: none; background: transparent; color: #e2e8f0;
+      border-radius: 7px; padding: 7px 9px; font: inherit; cursor: pointer;
+    }
+    .rs-item:hover { background: rgba(37, 99, 235, 0.28); color: #ffffff; }
+    .rs-item-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rs-item-kind { font-size: 10.5px; color: #94a3b8; flex-shrink: 0; }
+    .rs-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(12, 22, 38, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px; padding: 7px 10px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
+    }
+    .rs-banner.open { display: flex; }
+    .rs-banner-info { min-width: 0; }
+    .rs-banner-title { font-size: 12px; font-weight: 700; color: #e0f2fe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rs-banner-meta {
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 11px; color: #7dd3fc; margin-top: 2px;
+    }
+    .rs-banner-btns { display: flex; gap: 5px; flex-shrink: 0; }
+
+    /* Editor Visual de Casas (Lateral Direita) */
+    #editor-drawer {
+      display: none; position: fixed; right: 14px; top: 204px; bottom: 84px; z-index: 23;
+      width: min(370px, calc(100vw - 28px));
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+      flex-direction: column;
+    }
+    #editor-drawer.open { display: flex; }
+    .ed-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 11px; }
+    .ed-meta {
+      padding: 8px 10px; border-radius: 8px;
+      background: rgba(20, 27, 42, 0.92); border: 1px solid rgba(255,255,255,0.10);
+    }
+    .ed-meta-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+    .ed-meta-sub {
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 11px; color: #94a3b8; margin-top: 3px;
+    }
+    .ed-field { display: flex; flex-direction: column; gap: 5px; }
+    .ed-label-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 600; color: #cbd5e1;
+    }
+    .ed-val { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; color: #38bdf8; }
+    .ed-range { width: 100%; accent-color: #2563eb; cursor: pointer; }
+    .ed-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .ed-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .ed-color-row { display: flex; align-items: center; gap: 8px; }
+    .ed-color {
+      width: 44px; height: 32px; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 6px; background: transparent; cursor: pointer; padding: 2px;
+    }
+    .ed-select {
+      width: 100%; padding: 7px 9px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc; font: inherit; font-size: 12.5px;
+    }
+    .ed-check {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; color: #e2e8f0; cursor: pointer; padding: 6px 0;
+    }
+    .ed-check input { accent-color: #2563eb; width: 16px; height: 16px; }
+    .ed-footer {
+      padding: 9px 10px; border-top: 1px solid rgba(255,255,255,0.10);
+      background: rgba(15, 23, 42, 0.94); display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+
+    /* Banco Multi-Ano de Fotos por Casa + Drawer Mapas & Terreno */
+    .ed-photos-sec {
+      display: flex; flex-direction: column; gap: 8px; padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .ed-photo-grid { display: flex; flex-direction: column; gap: 7px; }
+    .ed-photo-card {
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92); overflow: hidden;
+    }
+    .ed-photo-card img {
+      display: block; width: 100%; height: 118px; object-fit: cover; background: #0f172a;
+    }
+    .ed-photo-foot {
+      padding: 6px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11px; color: #cbd5e1;
+    }
+    .ed-photo-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-year-tag {
+      display: inline-block; margin-right: 5px; padding: 1px 5px; border-radius: 4px;
+      background: rgba(37, 99, 235, 0.35); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .ed-upload-row { display: grid; grid-template-columns: 78px 1fr; gap: 6px; }
+    .ed-input {
+      width: 100%; padding: 6px 8px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc; font: inherit; font-size: 12px; outline: none;
+    }
+    .ed-input:focus { border-color: #38bdf8; }
+
+    #gis-drawer {
+      display: none; position: fixed; right: 14px; top: 204px; bottom: 84px; z-index: 23;
+      width: min(392px, calc(100vw - 28px));
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+      flex-direction: column;
+    }
+    #gis-drawer.open { display: flex; }
+    .gis-body { flex: 1; overflow-y: auto; padding: 11px; display: flex; flex-direction: column; gap: 10px; }
+    .gis-sec {
+      border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 9px;
+      background: rgba(20, 27, 42, 0.92); padding: 9px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .gis-sec-title {
+      font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      color: #38bdf8;
+    }
+    .gis-kv {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      font-size: 12px; color: #cbd5e1; line-height: 1.35;
+    }
+    .gis-kv strong { color: #f8fafc; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+    .gis-note { font-size: 11px; color: #94a3b8; line-height: 1.4; }
+    .gis-btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    @media (max-width: 920px) {
+      #route-search-wrap {
+        top: 90px; left: 14px; right: 170px; width: auto; transform: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      #mini-map { width: 146px; }
+      #radar-canvas { width: 128px; height: 104px; }
+      .hud-select { max-width: 150px; }
+      #places-drawer, #editor-drawer, #gis-drawer { top: 188px; }
+      #route-search-wrap { right: 14px; top: 88px; }
+    }
   </style>
 </head>
 <body>
 
-<!-- Tela de Carregamento -->
+<div id="gmp-quota-banner" role="alert">
+  Google Maps Platform quota reached. If you are the app owner, visit
+  <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">maps developer site</a>
+  for instructions to update your account.
+</div>
+
 <div id="loading">
-  <div class="load-title">🏘️ Carregando Pedreira...</div>
-  <div class="load-sub">Bairro Pedreira — Itabira, MG</div>
-  <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+  <div class="load-title">Bairro Pedreira · Itabira, MG</div>
+  <div class="load-sub" id="load-status">Preparando cena 3D realista...</div>
+  <div class="progress-track"><div class="progress-fill" id="prog"></div></div>
 </div>
 
-<!-- Tela de Início / Pointer Lock -->
 <div id="start-screen" class="hidden">
-  <div class="start-logo">Bairro Pedreira · Itabira / MG</div>
-  <div class="start-title" id="start-title">Explorar o Bairro a Pé</div>
-  <div class="start-sub" id="start-sub">Use o mouse para olhar e as teclas para se mover pelas ruas reais.</div>
-
-  <div class="mode-picker" role="group" aria-label="Modo de exploração">
-    <button class="mode-choice active" id="choose-walk" type="button">🚶 A pé</button>
-    <button class="mode-choice" id="choose-drive" type="button">🏎️ Kart</button>
-  </div>
-  <div id="mode-help">A pé: W/X anda, A/D desvia e Shift corre.</div>
-
-  <button class="start-btn" id="enter-btn">🚶 Entrar a pé</button>
-
-  <div class="controls-grid">
-    <div class="ctrl-row"><kbd>W</kbd> <kbd>↑</kbd> Andar para frente</div>
-    <div class="ctrl-row"><kbd>X</kbd> <kbd>↓</kbd> Andar para trás</div>
-    <div class="ctrl-row"><kbd>A</kbd> <kbd>←</kbd> Desviar à esquerda</div>
-    <div class="ctrl-row"><kbd>D</kbd> <kbd>→</kbd> Desviar à direita</div>
-    <div class="ctrl-row"><kbd>Mouse</kbd> Olhar ao redor</div>
-    <div class="ctrl-row"><kbd>Shift</kbd> Correr</div>
-    <div class="ctrl-row"><kbd>Esc</kbd> Sair do modo imersivo</div>
-    <div class="ctrl-row"><kbd>E</kbd> <kbd>Q</kbd> Ajustar altura</div>
-    <div class="ctrl-row"><kbd>V</kbd> Alternar a pé / kart</div>
+  <div class="start-card">
+    <div class="start-kicker">Maquete 3D Oficial · Ortofoto &amp; Relevo 1 m</div>
+    <div class="start-title" id="start-title">Explorar o Bairro a Pé</div>
+    <div class="start-sub" id="start-sub">Percorra as ladeiras reais de Pedreira com ortofoto de Itabira, fachadas do Street View e quadras oficiais.</div>
+    <div class="mode-switch" role="group" aria-label="Modo de exploração">
+      <button class="mode-choice active" id="choose-walk" type="button">A pé</button>
+      <button class="mode-choice" id="choose-drive" type="button">Kart</button>
+      <button class="mode-choice" id="choose-aerial" type="button">Vista Aérea</button>
+    </div>
+    <div id="mode-help">A pé: W/X anda, A/D desvia, Shift corre e arraste o mouse para olhar ao redor.</div>
+    <button class="start-btn" id="enter-btn" type="button">Entrar a pé</button>
+    <div class="controls-grid">
+      <div class="ctrl-row"><kbd>W</kbd><kbd>↑</kbd> Frente / Acelerar</div>
+      <div class="ctrl-row"><kbd>X</kbd><kbd>↓</kbd> Ré / Frear</div>
+      <div class="ctrl-row"><kbd>A</kbd><kbd>D</kbd> Lateral / Volante</div>
+      <div class="ctrl-row"><kbd>Shift</kbd> Correr / Turbo</div>
+      <div class="ctrl-row"><kbd>V</kbd> Trocar modo de visão</div>
+      <div class="ctrl-row"><kbd>T</kbd> Tarde / Pôr do sol / Noite</div>
+      <div class="ctrl-row"><kbd>M</kbd> Ligar / Silenciar som</div>
+      <div class="ctrl-row"><kbd>H</kbd> Ocultar painel</div>
+    </div>
   </div>
 </div>
 
-<!-- Canvas Three.js -->
 <div id="canvas-container">
   <canvas id="c"></canvas>
 </div>
 
-<!-- Mira -->
 <div id="crosshair"><span class="h"></span><span class="v"></span></div>
 
-<!-- HUD inferior -->
-<div id="hud">
-  <div class="hud-location">
-    <div class="label">📍 Localização Atual</div>
-    <div class="value" id="hud-street">Bairro Pedreira, Itabira/MG</div>
-  </div>
-  <div class="hud-controls">
-    <button class="hud-btn" id="btn-mode">🏎️ Kart</button>
-    <button class="hud-btn" id="btn-exit">⎋ Sair</button>
-  </div>
-</div>
-
-<!-- Mini-Mapa GPS (canto inferior direito) -->
-<div id="mini-map">
-  <div class="mm-label">📡 GPS · Pedreira, Itabira/MG</div>
-  <div class="mm-row"><span>Lat</span><span class="mm-val" id="mm-lat">-19.5925°</span></div>
-  <div class="mm-row"><span>Lon</span><span class="mm-val" id="mm-lon">-43.1957°</span></div>
-  <div class="mm-row"><span>Alt</span><span class="mm-val" id="mm-alt">— m</span></div>
-</div>
-
-<!-- Label de Rua -->
 <div id="street-label">
-  <div class="sl-label">📍 Você está em</div>
-  <div class="sl-name" id="sl-name">Carregando...</div>
-  <div class="sl-city">Pedreira • Itabira, MG</div>
+  <div class="sl-label">Localização atual</div>
+  <div class="sl-name" id="sl-name">Travessa Pardal</div>
+  <div class="sl-city" id="hud-street">Pedreira · Itabira, MG</div>
+  <div class="sl-attr" id="places-attr"></div>
 </div>
 
+<div id="route-search-wrap" aria-label="Busca e rota 3D">
+  <div class="rs-box">
+    <input type="search" class="rs-input" id="route-search-input" placeholder="Buscar rua, comércio ou traçar rota 3D..." autocomplete="off" />
+    <button class="sv-mini-btn" id="btn-route-clear" type="button" hidden>Limpar</button>
+  </div>
+  <div class="rs-results" id="route-results"></div>
+  <div class="rs-banner" id="route-banner">
+    <div class="rs-banner-info">
+      <div class="rs-banner-title" id="rb-title">Rota ativa</div>
+      <div class="rs-banner-meta" id="rb-meta">0 m</div>
+    </div>
+    <div class="rs-banner-btns">
+      <button class="sv-mini-btn" id="btn-route-go" type="button">Ir</button>
+      <button class="sv-mini-btn" id="btn-route-stop" type="button">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div id="sv-panel" role="dialog" aria-label="Google Street View 360">
+  <div class="sv-head">
+    <span id="sv-title">Street View 360° · Real</span>
+    <div class="sv-head-actions">
+      <button class="sv-mini-btn" id="btn-sv-project" type="button" hidden>Salvar na casa</button>
+      <button class="sv-mini-btn" id="btn-sv-sync" type="button">Atualizar</button>
+      <button class="sv-mini-btn" id="btn-sv-close" type="button">Fechar</button>
+    </div>
+  </div>
+  <div class="sv-years" id="sv-years"></div>
+  <div id="sv-pano"></div>
+  <div id="sv-msg"></div>
+</div>
+
+<div id="mini-map">
+  <canvas id="radar-canvas" width="154" height="126"></canvas>
+  <div class="mm-meta">
+    <div class="mm-row"><span>Latitude</span><span class="mm-val" id="mm-lat">-19.59259°</span></div>
+    <div class="mm-row"><span>Longitude</span><span class="mm-val" id="mm-lon">-43.19578°</span></div>
+    <div class="mm-row"><span>Altitude</span><span class="mm-val" id="mm-alt">818 m</span></div>
+  </div>
+</div>
+
+<div id="places-drawer" role="dialog" aria-label="Comércios e Fotos Reais">
+  <div class="pd-head">
+    <div>
+      <span class="pd-title">Comércios &amp; Fotos Reais</span>
+      <span class="pd-count" id="pd-count"></span>
+    </div>
+    <button class="sv-mini-btn" id="btn-places-close" type="button">Fechar</button>
+  </div>
+  <div class="pd-controls" id="pd-controls">
+    <input type="search" class="pd-search" id="pd-search" placeholder="Buscar comércio, escola, serviço ou rua..." />
+    <div class="pd-tabs" role="group" aria-label="Filtrar locais">
+      <button class="pd-tab active" data-filter="all" type="button">Todos</button>
+      <button class="pd-tab" data-filter="google_places" type="button">Places</button>
+      <button class="pd-tab" data-filter="osm" type="button">OSM</button>
+      <button class="pd-tab" data-filter="neighbor" type="button">Vizinhança</button>
+      <button class="pd-tab" data-filter="photos" type="button">Com Fotos</button>
+    </div>
+    <div class="pd-sources" id="pd-sources">Fontes: Geoportal 1:1000 · Places · Street View · KartaView · OSM</div>
+  </div>
+  <div class="pd-body" id="pd-body"></div>
+</div>
+
+<div id="editor-drawer" role="dialog" aria-label="Editor Visual de Casas">
+  <div class="pd-head">
+    <div>
+      <span class="pd-title">Editor Visual de Casas</span>
+      <span class="pd-count" id="ed-custom-count"></span>
+    </div>
+    <button class="sv-mini-btn" id="btn-editor-close" type="button">Fechar</button>
+  </div>
+  <div class="ed-body" id="ed-body"></div>
+  <div class="ed-footer">
+    <button class="sv-mini-btn" id="btn-ed-export" type="button">Exportar JSON</button>
+    <button class="sv-mini-btn" id="btn-ed-reset-all" type="button">Resetar tudo</button>
+  </div>
+</div>
+
+<div id="gis-drawer" role="dialog" aria-label="Mapas e Informações do Terreno">
+  <div class="pd-head">
+    <div>
+      <span class="pd-title">Mapas &amp; Terreno</span>
+      <span class="pd-count">CEMIG · SAAE · Geo · DEM</span>
+    </div>
+    <button class="sv-mini-btn" id="btn-gis-close" type="button">Fechar</button>
+  </div>
+  <div class="gis-body" id="gis-body"></div>
+</div>
+
+<div id="hud-wrap">
+  <button class="hud-collapse-btn" id="btn-collapse" type="button">▾ Ocultar painel (H)</button>
+  <div class="hud-dock" id="hud">
+    <div id="layers-popover" role="dialog" aria-label="Camadas do mapa">
+      <div class="lp-title">Camadas do Bairro</div>
+      <label class="lp-item"><span>Céu e Nuvens 3D</span><input type="checkbox" id="chk-sky" checked /></label>
+      <label class="lp-item"><span>Ortofoto Real (4K)</span><input type="checkbox" id="chk-ortho" checked /></label>
+      <label class="lp-item"><span>Fachadas Street View</span><input type="checkbox" id="chk-sv" checked /></label>
+      <label class="lp-item"><span>Letreiros 3D de Comércios</span><input type="checkbox" id="chk-store-signs" checked /></label>
+      <label class="lp-item"><span>Pinos 3D Clicáveis</span><input type="checkbox" id="chk-pins" checked /></label>
+      <label class="lp-item"><span>Placas de Rua 3D</span><input type="checkbox" id="chk-signs" checked /></label>
+      <label class="lp-item"><span>Árvores e Ipês (ExG)</span><input type="checkbox" id="chk-trees" checked /></label>
+      <label class="lp-item"><span>Meio-Fio Real e Sarjeta</span><input type="checkbox" id="chk-curbs" checked /></label>
+      <label class="lp-item"><span>Postes CEMIG e Fiação</span><input type="checkbox" id="chk-furniture" checked /></label>
+      <label class="lp-item"><span>SAAE · Hidrografia &amp; Nascentes</span><input type="checkbox" id="chk-hydro" checked /></label>
+      <label class="lp-item"><span>CEMIG/ONS · Alta Tensão 3D</span><input type="checkbox" id="chk-energia-gis" checked /></label>
+      <button class="lp-btn" id="btn-house-photo" type="button">Aplicar foto na casa à frente</button>
+      <input type="file" id="house-photo-input" accept="image/*" hidden />
+      <div class="lp-status" id="house-photo-status"></div>
+    </div>
+
+    <div class="hud-speed">
+      <span class="sp-val" id="hud-speed-val">0</span>
+      <span class="sp-unit" id="hud-speed-unit">km/h</span>
+    </div>
+    <select class="hud-select" id="place-select" aria-label="Ir para local">
+      <option value="">Ir para local...</option>
+    </select>
+    <button class="hud-btn" id="btn-mode" type="button">Modo: A pé (V)</button>
+    <button class="hud-btn" id="btn-edit-mode" type="button">Editar Casas (B)</button>
+    <button class="hud-btn" id="btn-places" type="button">Comércios &amp; Fotos</button>
+    <button class="hud-btn" id="btn-gis" type="button">Mapas &amp; Terreno</button>
+    <button class="hud-btn" id="btn-sv" type="button">Street View 360°</button>
+    <button class="hud-btn" id="btn-layers" type="button">Camadas</button>
+    <button class="hud-btn" id="btn-time" type="button">Tarde (T)</button>
+    <button class="hud-btn" id="btn-sound" type="button">Som: Off (M)</button>
+    <button class="hud-btn danger" id="btn-exit" type="button">Sair</button>
+  </div>
+</div>
 
 <script type="importmap">
 {
@@ -385,374 +767,1322 @@
 
 <script type="module">
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MIN_C, SPAN_C, SPAWN_X, SPAWN_Z, threeToGPS, fixStreetName } from './js/geo.js';
+import { loadTerrainSystem, detectVegetationFromOrtho, ORTHO_RES } from './js/terrain.js';
+import { buildUrbanWorld } from './js/urban.js';
+import { createKartRig, createEngineAudio } from './js/kart.js';
+import { createAtmosphereSystem } from './js/atmosphere.js';
+import { createRouteVisuals } from './js/traffic.js';
+import { resizeImageToDataUrl } from './js/editor.js';
 
-// ── Elementos DOM ─────────────────────────────────────────────────────────────
+// ── Software WebGL Guard ──────────────────────────────────────────────────────
+const isSoftwareGl = (() => {
+  try {
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (!probe) return true;
+    const ext = probe.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+    const gpu = String(probe.getParameter(param) || '');
+    probe.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+})();
+
+// ── DOM ───────────────────────────────────────────────────────────────────────
 const loadEl       = document.getElementById('loading');
+const loadStatus   = document.getElementById('load-status');
 const progEl       = document.getElementById('prog');
 const startEl      = document.getElementById('start-screen');
 const enterBtn     = document.getElementById('enter-btn');
 const crosshair    = document.getElementById('crosshair');
-const hud          = document.getElementById('hud');
+const hudWrap      = document.getElementById('hud-wrap');
 const hudStreet    = document.getElementById('hud-street');
 const btnExit      = document.getElementById('btn-exit');
 const btnMode      = document.getElementById('btn-mode');
+const btnLayers    = document.getElementById('btn-layers');
+const layersPop    = document.getElementById('layers-popover');
+const btnTime      = document.getElementById('btn-time');
+const btnSound     = document.getElementById('btn-sound');
+const btnCollapse  = document.getElementById('btn-collapse');
+const placeSelect  = document.getElementById('place-select');
 const streetLbl    = document.getElementById('street-label');
+const slName       = document.getElementById('sl-name');
 const canvas       = document.getElementById('c');
 const startTitle   = document.getElementById('start-title');
 const startSub     = document.getElementById('start-sub');
 const modeHelp     = document.getElementById('mode-help');
 const chooseWalk   = document.getElementById('choose-walk');
 const chooseDrive  = document.getElementById('choose-drive');
+const chooseAerial = document.getElementById('choose-aerial');
+const miniMap      = document.getElementById('mini-map');
+const radarCanvas  = document.getElementById('radar-canvas');
+const radarCtx     = radarCanvas.getContext('2d');
+const mmLat        = document.getElementById('mm-lat');
+const mmLon        = document.getElementById('mm-lon');
+const mmAlt        = document.getElementById('mm-alt');
+const hudSpeedVal  = document.getElementById('hud-speed-val');
+const hudSpeedUnit = document.getElementById('hud-speed-unit');
 
-let streetLabels = [];
-// O visualizador pode ser aberto na raiz ou dentro de /saida/. Mantém os
-// metadados das vias acessíveis nos dois endereços servidos localmente.
-const dataPath = location.pathname.toLowerCase().includes('/saida/') ? '' : 'saida/';
-fetch(dataPath + 'labels.json')
-  .then(r => r.json())
-  .then(d => {
-    streetLabels = d.labels || [];
-    const pos = travelMode === 'drive' ? car.position : camera.position;
-    updateStreetLabel(pos.x, pos.z, performance.now() + 601);
-  })
-  .catch(() => {
-    if (slName) slName.textContent = 'Nome da via indisponível';
-  });
+const chkSky           = document.getElementById('chk-sky');
+const chkOrtho         = document.getElementById('chk-ortho');
+const chkSv            = document.getElementById('chk-sv');
+const chkStoreSigns    = document.getElementById('chk-store-signs');
+const chkPins          = document.getElementById('chk-pins');
+const chkSigns         = document.getElementById('chk-signs');
+const chkTrees         = document.getElementById('chk-trees');
+const chkCurbs         = document.getElementById('chk-curbs');
+const chkFurniture     = document.getElementById('chk-furniture');
+const chkHydro         = document.getElementById('chk-hydro');
+const chkEnergiaGis    = document.getElementById('chk-energia-gis');
+const btnHousePhoto    = document.getElementById('btn-house-photo');
+const housePhotoInput  = document.getElementById('house-photo-input');
+const housePhotoStatus = document.getElementById('house-photo-status');
+const gmpQuotaBanner   = document.getElementById('gmp-quota-banner');
+const placesAttrEl     = document.getElementById('places-attr');
+const btnSv            = document.getElementById('btn-sv');
+const svPanel          = document.getElementById('sv-panel');
+const svTitle          = document.getElementById('sv-title');
+const svYearsEl        = document.getElementById('sv-years');
+const svPanoEl         = document.getElementById('sv-pano');
+const svMsgEl          = document.getElementById('sv-msg');
+const btnSvProject     = document.getElementById('btn-sv-project');
+const btnSvSync        = document.getElementById('btn-sv-sync');
+const btnSvClose       = document.getElementById('btn-sv-close');
+const btnPlaces        = document.getElementById('btn-places');
+const placesDrawer     = document.getElementById('places-drawer');
+const btnPlacesClose   = document.getElementById('btn-places-close');
+const pdCountEl        = document.getElementById('pd-count');
+const pdControlsEl     = document.getElementById('pd-controls');
+const pdSearchEl       = document.getElementById('pd-search');
+const pdSourcesEl      = document.getElementById('pd-sources');
+const pdBodyEl         = document.getElementById('pd-body');
+const pdTabBtns        = Array.from(document.querySelectorAll('.pd-tab'));
 
-// ── Estado do Street View ────────────────────────────────────────────────────
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const routeSearchWrap  = document.getElementById('route-search-wrap');
+const routeSearchInput = document.getElementById('route-search-input');
+const routeResultsEl   = document.getElementById('route-results');
+const btnRouteClear    = document.getElementById('btn-route-clear');
+const routeBannerEl    = document.getElementById('route-banner');
+const rbTitleEl        = document.getElementById('rb-title');
+const rbMetaEl         = document.getElementById('rb-meta');
+const btnRouteGo       = document.getElementById('btn-route-go');
+const btnRouteStop     = document.getElementById('btn-route-stop');
+
+const btnEditMode      = document.getElementById('btn-edit-mode');
+const editorDrawer     = document.getElementById('editor-drawer');
+const btnEditorClose   = document.getElementById('btn-editor-close');
+const edCustomCountEl  = document.getElementById('ed-custom-count');
+const edBodyEl         = document.getElementById('ed-body');
+const btnEdExport      = document.getElementById('btn-ed-export');
+const btnEdResetAll    = document.getElementById('btn-ed-reset-all');
+
+const btnGis           = document.getElementById('btn-gis');
+const gisDrawer        = document.getElementById('gis-drawer');
+const btnGisClose      = document.getElementById('btn-gis-close');
+const gisBodyEl        = document.getElementById('gis-body');
+
+window.gm_authFailure = () => {
+  window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+};
+const _origConsoleError = console.error;
+console.error = (...args) => {
+  _origConsoleError.apply(console, args);
+  const msg = args.map((a) => String(a)).join(' ');
+  if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+  }
+};
+window.addEventListener('gmp-quota-exceeded', () => {
+  gmpQuotaBanner?.classList.add('visible');
+});
+
+// ── Renderer & Cena ───────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !isSoftwareGl,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+let contextLost = false;
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; });
+canvas.addEventListener('webglcontextrestored', () => { contextLost = false; });
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x92b8d8);
-scene.fog = new THREE.FogExp2(0x92b8d8, 0.0009);
+scene.fog = new THREE.FogExp2(0x92b8d8, 0.00075);
 
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+pmremGenerator.dispose();
 
-// ── Câmera: Altura de Olhos de Pedestre (1.72 m) ──────────────────────────────
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.3, 900);
-
-// ── Ponto de Spawn: Travessa Pardal (interseção com Rua Pardal) ──────────────
-// Coordenadas reais: lat -19.5925, lon -43.1956 → Travessa Pardal
-// Após rotação -PI/2: Three.js X = modelo X, Three.js Z = -modelo Y
-const CENTER_LAT_SPAWN = -19.5944;
-const CENTER_LON_SPAWN = -43.1938;
-const KX_SPAWN = 111320 * Math.cos(CENTER_LAT_SPAWN * Math.PI / 180);
-const KY_SPAWN = 110574;
-const SPAWN_LAT = -19.5925;  // Travessa Pardal
-const SPAWN_LON = -43.1957;  // Travessa Pardal
-const SPAWN_X    =  (SPAWN_LON - CENTER_LON_SPAWN) * KX_SPAWN;   // modelo X → Three.js X
-const SPAWN_Z    = -(SPAWN_LAT - CENTER_LAT_SPAWN) * KY_SPAWN;   // -modelo Y → Three.js Z (invertido)
-const SPAWN_Y_HINT = 80.0;  // alto o suficiente para o raycast de descida achar o chão
-const EYE_HEIGHT  =  1.72;  // metros
-
-// Altura inicial alta para garantir que o raycast acerte o modelo ao carregar
-camera.position.set(SPAWN_X, SPAWN_Y_HINT + EYE_HEIGHT, SPAWN_Z);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.3, 1600);
 camera.rotation.order = 'YXZ';
 
-// Kart aberto com piloto estilizado. O pivô fica no contato dos pneus com o asfalto.
-function createKart() {
-  const kart = new THREE.Group();
-  kart.name = 'kart-dirigivel-com-piloto';
-  const red = new THREE.MeshStandardMaterial({ color: 0xd62d26, metalness: 0.22, roughness: 0.34 });
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xf6b51d, metalness: 0.12, roughness: 0.38 });
-  const frame = new THREE.MeshStandardMaterial({ color: 0x17202b, metalness: 0.65, roughness: 0.34 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.92 });
-  const rim = new THREE.MeshStandardMaterial({ color: 0xaeb7c2, metalness: 0.78, roughness: 0.24 });
-  const seat = new THREE.MeshStandardMaterial({ color: 0x22252c, roughness: 0.72 });
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xffe89a, emissive: 0x765700, emissiveIntensity: 0.7, roughness: 0.24 });
-  const add = (geometry, material, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; kart.add(m); return m;
-  };
+const EYE_HEIGHT = 1.72;
+const WALK_SPEED = 7.5;
+const RUN_SPEED  = 16.5;
 
-  add(new THREE.BoxGeometry(1.16, 0.14, 2.08), frame, 0, 0.34, 0.05);
-  add(new THREE.BoxGeometry(1.30, 0.16, 0.58), red, 0, 0.43, -0.88);
-  add(new THREE.BoxGeometry(0.82, 0.12, 0.72), yellow, 0, 0.52, -1.17);
-  add(new THREE.BoxGeometry(1.10, 0.12, 0.22), frame, 0, 0.34, -1.55);
-  add(new THREE.BoxGeometry(1.02, 0.16, 0.18), frame, 0, 0.40, 1.07);
-  const backBumper = add(new THREE.TorusGeometry(0.55, 0.05, 8, 16, Math.PI), frame, 0, 0.48, 1.15);
-  backBumper.rotation.x = Math.PI / 2;
-  const seatBack = add(new THREE.BoxGeometry(0.78, 0.58, 0.16), seat, 0, 0.82, 0.57);
-  seatBack.rotation.x = -0.22;
-  add(new THREE.BoxGeometry(0.76, 0.12, 0.68), seat, 0, 0.58, 0.24);
-
-  for (const side of [-1, 1]) {
-    for (const axle of [-0.93, 0.84]) {
-      const wheel = add(new THREE.CylinderGeometry(0.27, 0.27, 0.22, 18), rubber, side * 0.70, 0.28, axle);
-      wheel.rotation.z = Math.PI / 2;
-      const hub = add(new THREE.CylinderGeometry(0.105, 0.105, 0.228, 14), rim, side * 0.70, 0.28, axle);
-      hub.rotation.z = Math.PI / 2;
-    }
-    add(new THREE.BoxGeometry(0.16, 0.10, 0.10), lamp, side * 0.42, 0.55, -1.47);
-  }
-  const steeringColumn = add(new THREE.CylinderGeometry(0.035, 0.035, 0.56, 10), frame, 0, 0.92, -0.26);
-  steeringColumn.rotation.x = 0.62;
-  const steering = add(new THREE.TorusGeometry(0.27, 0.038, 8, 18), frame, 0, 1.18, -0.48);
-  steering.rotation.x = Math.PI / 2.65;
-
-  kart.add(createDriver());
-  kart.scale.setScalar(0.72);
-  kart.visible = false;
-  return kart;
-}
-
-function createDriver() {
-  const driver = new THREE.Group();
-  driver.name = 'avatar-piloto-estilizado';
-  const skin = new THREE.MeshStandardMaterial({ color: 0x7d432c, roughness: 0.78 });
-  const skinLight = new THREE.MeshStandardMaterial({ color: 0xa75c3b, roughness: 0.76 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x1d1513, roughness: 0.92 });
-  const beard = new THREE.MeshStandardMaterial({ color: 0x241615, roughness: 0.9 });
-  const jacket = new THREE.MeshStandardMaterial({ color: 0x322827, roughness: 0.9 });
-  const shirt = new THREE.MeshStandardMaterial({ color: 0xb7a08b, roughness: 0.96 });
-  const shorts = new THREE.MeshStandardMaterial({ color: 0x302826, roughness: 0.92 });
-  const sandal = new THREE.MeshStandardMaterial({ color: 0x151a22, roughness: 0.72 });
-  const add = (geometry, material, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; driver.add(m); return m;
-  };
-
-  // Tronco, camisa clara rasgada e jaqueta escura aberta.
-  add(new THREE.BoxGeometry(0.62, 0.62, 0.32), jacket, 0, 1.18, 0.25);
-  add(new THREE.BoxGeometry(0.32, 0.56, 0.035), shirt, 0, 1.17, 0.075);
-  for (const side of [-1, 1]) {
-    const upperArm = add(new THREE.CylinderGeometry(0.105, 0.12, 0.54, 10), jacket, side * 0.42, 1.18, 0.10);
-    upperArm.rotation.z = side * 0.54;
-    const forearm = add(new THREE.CylinderGeometry(0.082, 0.105, 0.46, 10), skinLight, side * 0.34, 1.08, -0.25);
-    forearm.rotation.z = side * 0.94; forearm.rotation.x = 0.48;
-    add(new THREE.SphereGeometry(0.11, 12, 10), skinLight, side * 0.28, 1.04, -0.48);
-  }
-
-  // Pernas dobradas, sandálias e pés sobre os pedais.
-  add(new THREE.BoxGeometry(0.58, 0.24, 0.44), shorts, 0, 0.77, 0.31);
-  for (const side of [-1, 1]) {
-    const thigh = add(new THREE.CylinderGeometry(0.14, 0.16, 0.56, 10), shorts, side * 0.23, 0.65, -0.03);
-    thigh.rotation.x = Math.PI / 2.5;
-    const shin = add(new THREE.CylinderGeometry(0.095, 0.12, 0.55, 10), skinLight, side * 0.23, 0.48, -0.54);
-    shin.rotation.x = -0.30;
-    const foot = add(new THREE.BoxGeometry(0.22, 0.08, 0.34), skinLight, side * 0.23, 0.27, -0.95);
-    add(new THREE.BoxGeometry(0.24, 0.035, 0.36), sandal, side * 0.23, 0.30, -0.95);
-  }
-
-  // Cabeça e traços do avatar de referência.
-  add(new THREE.CylinderGeometry(0.07, 0.08, 0.17, 10), skin, 0, 1.60, 0.22);
-  const head = add(new THREE.SphereGeometry(0.31, 18, 14), skinLight, 0, 1.84, 0.17);
-  head.scale.set(0.88, 1.12, 0.94);
-  add(new THREE.SphereGeometry(0.095, 10, 8), skinLight, -0.31, 1.85, 0.17);
-  add(new THREE.SphereGeometry(0.095, 10, 8), skinLight, 0.31, 1.85, 0.17);
-  const nose = add(new THREE.SphereGeometry(0.065, 10, 8), skin, 0, 1.84, -0.125);
-  nose.scale.set(0.75, 0.9, 1.25);
-  for (const side of [-1, 1]) {
-    const brow = add(new THREE.BoxGeometry(0.15, 0.045, 0.045), beard, side * 0.11, 1.97, -0.105);
-    brow.rotation.z = side * -0.20;
-  }
-  const beardMesh = add(new THREE.SphereGeometry(0.20, 14, 10), beard, 0, 1.66, -0.05);
-  beardMesh.scale.set(0.78, 0.78, 0.42);
-  add(new THREE.BoxGeometry(0.19, 0.10, 0.06), beard, 0, 1.75, -0.16);
-
-  // Couro cabeludo raspado no alto e mechas irregulares nas laterais/traseira.
-  const hairCap = add(new THREE.SphereGeometry(0.305, 16, 12), hair, 0, 1.92, 0.20);
-  hairCap.scale.set(1.0, 0.28, 0.92);
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16) * Math.PI * 2;
-    const tuft = add(new THREE.CylinderGeometry(0.025, 0.052, 0.20 + (i % 3) * 0.035, 6), hair,
-      Math.cos(angle) * 0.30, 1.91 + ((i % 2) * 0.05), 0.20 + Math.sin(angle) * 0.27);
-    tuft.rotation.z = Math.cos(angle) * 0.72;
-    tuft.rotation.x = Math.sin(angle) * 0.55;
-  }
-  // Reduz o conjunto para caber corretamente no kart e deixar as vias legíveis.
-  driver.scale.setScalar(0.88);
-  return driver;
-}
-
-const car = createKart();
-scene.add(car);
-const carState = { speed: 0, heading: 0, steering: 0 };
-let travelMode = 'walk';
-
-// ── Iluminação ambiente realista ────────────────────────────────────────────
-const ambientLight = new THREE.AmbientLight(0xfff5ea, 0.6);
-scene.add(ambientLight);
-
-// Sol com ângulo de tarde (Itabira, MG — latitude -19.5°, horário 15h)
-const sun = new THREE.DirectionalLight(0xfff0cc, 1.75);
-sun.position.set(350, 650, -180);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.near = 10;
-sun.shadow.camera.far  = 1600;
-sun.shadow.camera.left = -800;
-sun.shadow.camera.right = 800;
-sun.shadow.camera.top  = 800;
-sun.shadow.camera.bottom = -800;
-sun.shadow.bias = -0.0003;
-scene.add(sun);
-
-const hemiLight = new THREE.HemisphereLight(0x90ccee, 0x6b8c3e, 0.5);
+// ── Iluminação Natural (Tarde / Pôr do Sol / Noite) ───────────────────────────
+const hemiLight = new THREE.HemisphereLight(0xcbe2ff, 0x52463a, 0.72);
 scene.add(hemiLight);
 
-// ── Carregar o Modelo GLB ───────────────────────────────────────────────────
-const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.167.1/examples/jsm/libs/draco/');
+const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.85);
+sunLight.position.set(220, 320, 140);
+sunLight.castShadow = !isSoftwareGl;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 20;
+sunLight.shadow.camera.far = 900;
+sunLight.shadow.camera.left = -280;
+sunLight.shadow.camera.right = 280;
+sunLight.shadow.camera.top = 280;
+sunLight.shadow.camera.bottom = -280;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.035;
+sunLight.shadow.radius = 3.2;
+scene.add(sunLight);
 
-const loader = new GLTFLoader();
-loader.setDRACOLoader(dracoLoader);
+const atmosphere = createAtmosphereSystem(scene);
+const routeVisuals = createRouteVisuals(scene);
 
-let modelMesh = null;
-let raycasterGround = new THREE.Raycaster();
-let groundY = EYE_HEIGHT; // fallback
-let roadMeshes = [];
-const downVector = new THREE.Vector3(0, -1, 0);
+const TIMES_OF_DAY = [
+  {
+    name: 'Tarde',
+    zenith: 0x3b76ba, sky: 0xb4d5ef, fogDensity: 0.00068, exposure: 1.06,
+    sunPos: [220, 320, 140], sunColor: 0xfff1dc, sunInt: 1.85, sunGlow: 1.0, stars: 0.0,
+    hemiSky: 0xcbe2ff, hemiGround: 0x52463a, hemiInt: 0.72,
+    rimColor: 0xa6c8ef, rimInt: 0.34,
+    cloudLight: 0xffffff, cloudShadow: 0xaac0d8, cloudOpacity: 0.72,
+    lampGlow: 0.0, winGlow: 0.0, headLights: 0.0,
+  },
+  {
+    name: 'Pôr do Sol',
+    zenith: 0x2c3c6b, sky: 0xde8758, fogDensity: 0.00086, exposure: 1.02,
+    sunPos: [-320, 92, 160], sunColor: 0xff944d, sunInt: 2.15, sunGlow: 1.25, stars: 0.18,
+    hemiSky: 0xf4b08a, hemiGround: 0x3b2c32, hemiInt: 0.58,
+    rimColor: 0x7aa2db, rimInt: 0.38,
+    cloudLight: 0xffb88c, cloudShadow: 0x584664, cloudOpacity: 0.80,
+    lampGlow: 1.2, winGlow: 0.38, headLights: 2.8,
+  },
+  {
+    name: 'Noite',
+    zenith: 0x050914, sky: 0x101c36, fogDensity: 0.00112, exposure: 0.96,
+    sunPos: [-120, 260, -180], sunColor: 0x7aa4e8, sunInt: 0.44, sunGlow: 0.12, stars: 1.0,
+    hemiSky: 0x263961, hemiGround: 0x141821, hemiInt: 0.36,
+    rimColor: 0x4b74b8, rimInt: 0.28,
+    cloudLight: 0x24334d, cloudShadow: 0x0b1220, cloudOpacity: 0.45,
+    lampGlow: 2.6, winGlow: 0.95, headLights: 7.5,
+  },
+];
 
-function raycastSurface(x, z, roadOnly = false) {
-  if (!modelMesh) return null;
-  const targets = roadOnly && roadMeshes.length ? roadMeshes : modelMesh.children;
-  const origin = new THREE.Vector3(x, 500, z);
-  raycasterGround.set(origin, downVector);
-  raycasterGround.far = 800;
-  const hits = raycasterGround.intersectObjects(targets, true);
-  return hits.length ? hits[0] : null;
+let timeIndex = 0;
+let urban = null;
+let terrain = null;
+let modelRoot = null;
+
+const car = createKartRig(scene, renderer);
+const engineAudio = createEngineAudio();
+
+function applyTimeOfDay(idx) {
+  timeIndex = idx % TIMES_OF_DAY.length;
+  const t = TIMES_OF_DAY[timeIndex];
+  scene.background.setHex(t.sky);
+  scene.fog.color.setHex(t.sky);
+  scene.fog.density = t.fogDensity;
+  renderer.toneMappingExposure = t.exposure;
+  sunLight.position.set(t.sunPos[0], t.sunPos[1], t.sunPos[2]);
+  sunLight.color.setHex(t.sunColor);
+  sunLight.intensity = t.sunInt;
+  hemiLight.color.setHex(t.hemiSky);
+  hemiLight.groundColor.setHex(t.hemiGround);
+  hemiLight.intensity = t.hemiInt;
+  atmosphere.setTimePreset(t);
+  if (urban?.materials?.bulbMat) urban.materials.bulbMat.emissiveIntensity = t.lampGlow;
+  if (urban?.materials?.floodLightMat) urban.materials.floodLightMat.emissiveIntensity = t.lampGlow * 1.15;
+  if (urban?.materials?.lampHaloMat) {
+    urban.materials.lampHaloMat.opacity = t.lampGlow > 0.2 ? Math.min(0.62, t.lampGlow * 0.24) : 0.0;
+  }
+  if (urban?.materials?.wallMat) urban.materials.wallMat.emissiveIntensity = t.winGlow;
+  if (car?.userData?.headLightSpot) {
+    car.userData.headLightSpot.intensity = t.headLights;
+    car.userData.headLightMat.emissiveIntensity = t.headLights > 0 ? 2.2 : 0.12;
+  }
+  btnTime.textContent = `${t.name} (T)`;
+}
+applyTimeOfDay(0);
+
+// ── Estado do Jogador & Câmera ────────────────────────────────────────────────
+let travelMode = 'walk'; // 'walk' | 'drive' | 'aerial'
+const carState = { speed: 0, heading: 0, steering: 0 };
+const aerialState = {
+  targetX: SPAWN_X,
+  targetZ: SPAWN_Z,
+  distance: 210,
+  azimuth: -0.65,
+  elevation: 0.68,
+};
+
+let yaw = 0;
+let pitch = 0;
+
+function sampleWorldY(wx, wz) {
+  return terrain ? terrain.sampleElevWorld(wx, wz) : 92.0;
 }
 
-function roadHeightAt(x, z) {
-  const hit = raycastSurface(x, z, true);
-  return hit ? hit.point.y : null;
+function findNearestRoadPoint(px, pz) {
+  const list = urban?.roadPoints || [];
+  let best = null;
+  let bestD2 = Infinity;
+  for (const rp of list) {
+    const dx = rp.x - px;
+    const dz = rp.z - pz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = rp;
+    }
+  }
+  return best;
 }
 
 function placeCarOnRoad(preferredX = SPAWN_X, preferredZ = SPAWN_Z) {
-  // Try the requested point, then a small local search. This keeps mode
-  // switches on asphalt even after the pedestrian has wandered off a street.
-  const candidates = [[preferredX, preferredZ], [SPAWN_X, SPAWN_Z]];
-  for (let radius = 6; radius <= 40; radius += 6) {
-    for (let a = 0; a < 8; a++) {
-      const angle = a * Math.PI / 4;
-      candidates.push([SPAWN_X + Math.cos(angle) * radius, SPAWN_Z + Math.sin(angle) * radius]);
-    }
+  const best = findNearestRoadPoint(preferredX, preferredZ);
+  if (best) {
+    car.position.set(best.x, sampleWorldY(best.x, best.z) + 0.32, best.z);
+    carState.heading = best.heading;
+  } else {
+    const onAsph = urban?.isOnAsphaltWorld(preferredX, preferredZ);
+    car.position.set(preferredX, sampleWorldY(preferredX, preferredZ) + (onAsph ? 0.32 : 0.06), preferredZ);
   }
-  for (const [x, z] of candidates) {
-    const y = roadHeightAt(x, z);
-    if (y !== null) {
-      car.position.set(x, y + 0.02, z);
-      return true;
-    }
-  }
-  const ground = raycastSurface(SPAWN_X, SPAWN_Z);
-  car.position.set(SPAWN_X, ground ? ground.point.y + 0.02 : SPAWN_Y_HINT, SPAWN_Z);
-  return false;
+  car.rotation.y = carState.heading;
 }
 
-const modelCandidates = location.pathname.toLowerCase().includes('/saida/')
-  ? ['bairro.glb']
-  : ['saida/bairro.glb', 'bairro.glb'];
-let modelCandidateIndex = 0;
-const loadModel = () => loader.load(
-  modelCandidates[modelCandidateIndex],
-  (gltf) => {
-    modelMesh = gltf.scene;
+// ── População do Seletor Categorizado ("Ir para local...") ───────────────────
+const teleportMap = new Map();
 
-    // ── Corrige orientação: trimesh exporta Z-up, Three.js usa Y-up ──
-    // Sem essa rotação: W sobe, E/Q vai pra frente — que é exatamente o sintoma relatado
-    modelMesh.rotation.x = -Math.PI / 2;
-    roadMeshes = [];
-    modelMesh.traverse(node => {
-      if (node.isMesh) {
-        const nodeId = `${node.name || ''} ${node.geometry?.name || ''}`.toLowerCase();
-        if (nodeId.includes('vias_asfalto')) roadMeshes.push(node);
-        node.castShadow    = true;
-        node.receiveShadow = true;
-        // Ajuste PBR leve para não ficar super plástico
-        if (node.material) {
-          if (Array.isArray(node.material)) {
-            node.material.forEach(m => { if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.55); });
-          } else {
-            if (node.material.roughness !== undefined) node.material.roughness = Math.max(node.material.roughness, 0.55);
-          }
+function populatePlaceSelect() {
+  placeSelect.innerHTML = '<option value="">Ir para local...</option>';
+  teleportMap.clear();
+
+  const addGroup = (label, items) => {
+    if (!items.length) return;
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const item of items) {
+      const id = `loc_${teleportMap.size}`;
+      teleportMap.set(id, item);
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = item.nome;
+      og.appendChild(opt);
+    }
+    placeSelect.appendChild(og);
+  };
+
+  // 1. Pontos de Destaque
+  const highlights = [
+    { nome: 'Travessa Pardal (Início)', x: SPAWN_X, z: SPAWN_Z },
+  ];
+  const brPoints = (urban?.roadPoints || []).filter((p) => p.isBR);
+  if (brPoints.length) {
+    const midBr = brPoints[Math.floor(brPoints.length * 0.5)];
+    highlights.push({ nome: midBr.name || 'Rodovia MG-462 (BR)', x: midBr.x, z: midBr.z });
+  }
+  if (urban?.refHouseSpot) highlights.push(urban.refHouseSpot);
+  for (const sp of urban?.sportsLocations || []) highlights.push(sp);
+  for (const lbl of urban?.streetLabels || []) {
+    if (lbl.tipo === 'escola' && lbl.nome) {
+      highlights.push({ nome: lbl.nome, x: lbl.x, z: -lbl.y });
+    }
+  }
+  addGroup('Pontos de Destaque', highlights);
+
+  // 2. Fachadas Reais Street View
+  addGroup('Fachadas Reais Street View (11 locais)', urban?.svTeleports || []);
+
+  // 3. Comércios e Pontos Reais (Google Places + OpenStreetMap)
+  const extraPlaces = (urban?.unifiedPlaces || [])
+    .filter((up) => up.source === 'google_places' || up.source === 'osm')
+    .map((up) => ({
+      nome: up.category ? `${up.name} (${up.category})` : up.name,
+      x: up.x,
+      z: up.z,
+      lookX: up.lookX,
+      lookZ: up.lookZ,
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  addGroup('Comércios & Pontos (Places / OSM)', extraPlaces.length ? extraPlaces : (urban?.placeLocations || []));
+
+  // 4. Ruas do Bairro (únicas em ordem alfabética)
+  const seenStreet = new Set();
+  const streets = [];
+  for (const lbl of urban?.streetLabels || []) {
+    if (lbl.tipo !== 'rua' || !lbl.nome) continue;
+    const n = fixStreetName(lbl.nome);
+    if (seenStreet.has(n)) continue;
+    seenStreet.add(n);
+    streets.push({ nome: n, x: lbl.x, z: -lbl.y });
+  }
+  streets.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  addGroup('Ruas do Bairro', streets);
+}
+
+const loadedPlaceAttributions = [];
+function handlePlaceAttribution(placeName, attrs) {
+  if (!placesAttrEl || !Array.isArray(attrs) || !attrs.length) return;
+  const first = attrs[0];
+  if (!first?.displayName) return;
+  if (loadedPlaceAttributions.some((x) => x.placeName === placeName)) return;
+  loadedPlaceAttributions.push({ placeName, displayName: first.displayName, uri: first.uri });
+  placesAttrEl.innerHTML = '';
+  const prefix = document.createTextNode('Fotos Google Places: ');
+  placesAttrEl.appendChild(prefix);
+  const shown = loadedPlaceAttributions.slice(-2);
+  shown.forEach((item, idx) => {
+    if (idx > 0) placesAttrEl.appendChild(document.createTextNode(' · '));
+    if (item.uri && /^https?:\/\//i.test(item.uri)) {
+      const a = document.createElement('a');
+      a.href = item.uri;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = `${item.placeName} (${item.displayName})`;
+      placesAttrEl.appendChild(a);
+    } else {
+      placesAttrEl.appendChild(document.createTextNode(`${item.placeName} (${item.displayName})`));
+    }
+  });
+  placesAttrEl.classList.add('visible');
+}
+
+function handleNeighborFacadeLoaded() {
+  if (typeof buildSearchCatalog === 'function') buildSearchCatalog();
+  if (!placesDrawer) return;
+  if (placesDrawer.classList.contains('open') && !selectedPlace) {
+    renderPlacesDrawer();
+  } else if (pdCountEl && urban?.unifiedPlaces) {
+    const list = urban.unifiedPlaces;
+    const photoCount = list.filter((p) => p.photos?.length).length;
+    pdCountEl.textContent = ` · ${list.length} locais (${photoCount} c/ foto)`;
+  }
+}
+
+let lastSvStreamAt = 0;
+function triggerStreetViewStream(wx, wz, force = false) {
+  if (!urban?.streamStreetViewNear) return;
+  const now = performance.now();
+  if (!force && now - lastSvStreamAt < 1400) return;
+  lastSvStreamAt = now;
+  urban.streamStreetViewNear(
+    wx,
+    wz,
+    () => window.dispatchEvent(new CustomEvent('gmp-quota-exceeded')),
+    handlePlaceAttribution,
+    handleNeighborFacadeLoaded
+  );
+}
+
+function teleportToItem(item) {
+  if (!item) return;
+  if (travelMode === 'drive') {
+    carState.speed = 0;
+    placeCarOnRoad(item.x, item.z);
+  } else if (travelMode === 'aerial') {
+    aerialState.targetX = item.x;
+    aerialState.targetZ = item.z;
+    aerialState.distance = Math.min(aerialState.distance, 120);
+  } else {
+    const sy = sampleWorldY(item.x, item.z);
+    const asphOff = urban?.isOnAsphaltWorld(item.x, item.z) ? 0.28 : 0;
+    camera.position.set(item.x, sy + asphOff + EYE_HEIGHT, item.z);
+    if (item.lookX !== undefined && item.lookZ !== undefined) {
+      yaw = Math.atan2(-(item.lookX - item.x), -(item.lookZ - item.z));
+      pitch = -0.02;
+      camera.rotation.set(pitch, yaw, 0);
+    }
+  }
+  triggerStreetViewStream(item.x, item.z, true);
+}
+
+placeSelect.addEventListener('change', () => {
+  const item = teleportMap.get(placeSelect.value);
+  if (item) teleportToItem(item);
+  placeSelect.blur();
+});
+
+// ── Painel & Galeria: Comércios, Estabelecimentos e Fotos Reais ───────────────
+let pdFilter = 'all';
+let selectedPlace = null;
+
+function renderPlacesDrawer() {
+  if (!pdBodyEl) return;
+  const list = urban?.unifiedPlaces || [];
+  const totalCount = list.length;
+  const photoCount = list.filter((p) => p.photos?.length).length;
+  pdCountEl.textContent = ` · ${totalCount} locais (${photoCount} c/ foto)`;
+
+  const activeSources = [];
+  if (urban?.geoportalBuildingsCount) activeSources.push(`Geoportal 1:1000 (${urban.geoportalBuildingsCount})`);
+  activeSources.push('Google Places', 'OpenStreetMap', 'Street View');
+  if (urban?.kartaViewImages?.length) activeSources.push(`KartaView (${urban.kartaViewImages.length})`);
+  if (urban?.mapillaryConfigured) {
+    activeSources.push(`Mapillary (${urban.mapillaryImages?.length || 0})`);
+  }
+  pdSourcesEl.textContent = `Fontes: ${activeSources.join(' · ')}`;
+
+  if (selectedPlace) {
+    pdControlsEl.style.display = 'none';
+    pdBodyEl.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'pd-detail';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'pd-back';
+    backBtn.textContent = '← Voltar para a lista';
+    backBtn.addEventListener('click', () => {
+      selectedPlace = null;
+      renderPlacesDrawer();
+    });
+    wrap.appendChild(backBtn);
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'pd-det-title';
+    titleEl.textContent = selectedPlace.name;
+    wrap.appendChild(titleEl);
+
+    const subEl = document.createElement('div');
+    subEl.className = 'pd-det-sub';
+    const metaParts = [selectedPlace.category, selectedPlace.sourceLabel, selectedPlace.address].filter(Boolean);
+    subEl.textContent = metaParts.join(' · ');
+    wrap.appendChild(subEl);
+
+    if (selectedPlace.phone || selectedPlace.openingHours) {
+      const extraEl = document.createElement('div');
+      extraEl.className = 'pd-det-sub';
+      extraEl.textContent = [selectedPlace.phone, selectedPlace.openingHours].filter(Boolean).join(' · ');
+      wrap.appendChild(extraEl);
+    }
+
+    if (selectedPlace.googleMapsUri && /^https?:\/\//i.test(selectedPlace.googleMapsUri)) {
+      const linksEl = document.createElement('div');
+      linksEl.className = 'pd-det-links';
+      const gmLink = document.createElement('a');
+      gmLink.href = selectedPlace.googleMapsUri;
+      gmLink.target = '_blank';
+      gmLink.rel = 'noopener noreferrer';
+      gmLink.textContent = 'Abrir ficha no Google Maps';
+      linksEl.appendChild(gmLink);
+      wrap.appendChild(linksEl);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'pd-actions';
+
+    const goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'pd-act-btn';
+    goBtn.textContent = 'Ir até o local';
+    goBtn.addEventListener('click', () => teleportToItem(selectedPlace));
+    actions.appendChild(goBtn);
+
+    const svBtn = document.createElement('button');
+    svBtn.type = 'button';
+    svBtn.className = 'pd-act-btn';
+    svBtn.textContent = 'Street View 360°';
+    svBtn.addEventListener('click', () => {
+      svPanel.classList.add('open');
+      btnSv.classList.add('active');
+      const heading =
+        selectedPlace.lookX !== undefined && selectedPlace.lookZ !== undefined
+          ? ((-Math.atan2(-(selectedPlace.lookX - selectedPlace.x), -(selectedPlace.lookZ - selectedPlace.z)) * 180) / Math.PI + 360) % 360
+          : 0;
+      refreshStreetViewAt(selectedPlace.lat, selectedPlace.lon, selectedPlace.name, heading);
+    });
+    actions.appendChild(svBtn);
+    wrap.appendChild(actions);
+
+    const routeBtn = document.createElement('button');
+    routeBtn.type = 'button';
+    routeBtn.className = 'pd-act-btn';
+    routeBtn.textContent = 'Traçar rota 3D pelas ruas';
+    routeBtn.addEventListener('click', () => {
+      startRouteTo({ nome: selectedPlace.name, x: selectedPlace.x, z: selectedPlace.z, lookX: selectedPlace.lookX, lookZ: selectedPlace.lookZ });
+    });
+    wrap.appendChild(routeBtn);
+
+    const photosWrap = document.createElement('div');
+    photosWrap.className = 'pd-photos';
+    const basePhotos = Array.isArray(selectedPlace.photos) ? selectedPlace.photos : [];
+    const bankPhotos = selectedPlace.wall?.buildingId ? (urban.getBuildingPhotos?.(selectedPlace.wall.buildingId) || []) : [];
+    const seenUrls = new Set();
+    const photos = [];
+    for (const ph of [...basePhotos, ...bankPhotos]) {
+      if (!ph?.url || seenUrls.has(ph.url)) continue;
+      seenUrls.add(ph.url);
+      photos.push(ph);
+    }
+    if (!photos.length) {
+      const empty = document.createElement('div');
+      empty.className = 'pd-empty';
+      empty.textContent = 'Sem foto direta anexada a este ponto. Use "Street View 360°" acima para ver a fachada real na rua.';
+      photosWrap.appendChild(empty);
+    } else {
+      photos.forEach((ph) => {
+        const box = document.createElement('div');
+        box.className = 'pd-photo-box';
+
+        const img = document.createElement('img');
+        img.className = 'pd-photo-img';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.alt = selectedPlace.name;
+        img.src = ph.url;
+
+        const fb = document.createElement('div');
+        fb.className = 'pd-photo-fallback';
+        fb.textContent = 'Foto indisponível no momento.';
+        img.addEventListener('error', () => {
+          img.style.display = 'none';
+          fb.style.display = 'block';
+        });
+
+        box.appendChild(img);
+        box.appendChild(fb);
+
+        const foot = document.createElement('div');
+        foot.className = 'pd-photo-foot';
+
+        const attrSpan = document.createElement('span');
+        const dateTag = ph.dateLabel || (ph.year ? String(ph.year) : '');
+        const srcPrefix = dateTag ? `[${dateTag}] ${ph.source}` : ph.source;
+        const firstAttr = Array.isArray(ph.authorAttributions) ? ph.authorAttributions[0] : null;
+        if (firstAttr?.displayName && firstAttr?.uri && /^https?:\/\//i.test(firstAttr.uri)) {
+          attrSpan.textContent = `${srcPrefix} · `;
+          const a = document.createElement('a');
+          a.href = firstAttr.uri;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = firstAttr.displayName;
+          attrSpan.appendChild(a);
+        } else {
+          attrSpan.textContent = firstAttr?.displayName ? `${srcPrefix} · ${firstAttr.displayName}` : srcPrefix;
         }
-      }
+        foot.appendChild(attrSpan);
+
+        const projBtn = document.createElement('button');
+        projBtn.type = 'button';
+        projBtn.className = 'pd-proj-btn';
+        projBtn.textContent = 'Projetar na fachada';
+        projBtn.addEventListener('click', async () => {
+          projBtn.disabled = true;
+          projBtn.textContent = 'Aplicando...';
+          const res = await urban.applyPhotoUrlToBuilding(selectedPlace, ph.url);
+          const bId = selectedPlace.wall?.buildingId;
+          if (bId && urban?.buildingEditor?.getBuildingState(bId)?.isCustomized) {
+            urban.buildingEditor.applyOverride(bId, { customPhotoUrl: ph.url });
+          }
+          if (res?.ok) {
+            chkSv.checked = true;
+            projBtn.textContent = 'Aplicada no 3D';
+            teleportToItem(selectedPlace);
+          } else {
+            projBtn.textContent = 'Indisponível';
+          }
+          setTimeout(() => {
+            projBtn.disabled = false;
+            projBtn.textContent = 'Projetar na fachada';
+          }, 2000);
+        });
+        foot.appendChild(projBtn);
+
+        box.appendChild(foot);
+        photosWrap.appendChild(box);
+      });
+    }
+    wrap.appendChild(photosWrap);
+    pdBodyEl.appendChild(wrap);
+    return;
+  }
+
+  pdControlsEl.style.display = 'flex';
+  const query = String(pdSearchEl?.value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  const filtered = list.filter((p) => {
+    if (pdFilter === 'google_places' && p.source !== 'google_places') return false;
+    if (pdFilter === 'osm' && p.source !== 'osm') return false;
+    if (pdFilter === 'neighbor' && p.source !== 'neighbor_sv' && p.source !== 'street_view') return false;
+    if (pdFilter === 'photos' && (!p.photos || p.photos.length === 0)) return false;
+    if (query) {
+      const hay = `${p.normName} ${p.category} ${p.address}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  pdBodyEl.innerHTML = '';
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'pd-empty';
+    empty.textContent = 'Nenhum estabelecimento encontrado com esse filtro.';
+    pdBodyEl.appendChild(empty);
+    return;
+  }
+
+  for (const p of filtered) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pd-card';
+
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'pd-card-name';
+    nameDiv.textContent = p.name;
+    card.appendChild(nameDiv);
+
+    const metaDiv = document.createElement('div');
+    metaDiv.className = 'pd-card-meta';
+    const extraBankCount = p.wall?.buildingId ? (urban.getBuildingPhotos?.(p.wall.buildingId)?.length || 0) : 0;
+    const nPhotos = Math.max(p.photos?.length || 0, extraBankCount);
+    const photoTxt = nPhotos ? `${nPhotos} foto${nPhotos > 1 ? 's' : ''}` : 'Street View 360°';
+    metaDiv.textContent = `${p.category} · ${p.sourceLabel} · ${photoTxt}`;
+    card.appendChild(metaDiv);
+
+    card.addEventListener('click', () => {
+      selectedPlace = p;
+      renderPlacesDrawer();
+      teleportToItem(p);
+    });
+    pdBodyEl.appendChild(card);
+  }
+}
+
+function openPlaceInDrawer(place) {
+  if (!place) return;
+  if (editorDrawer.classList.contains('open')) editorDrawer.classList.remove('open');
+  if (gisDrawer.classList.contains('open')) {
+    gisDrawer.classList.remove('open');
+    btnGis.classList.remove('active');
+  }
+  selectedPlace = place;
+  placesDrawer.classList.add('open');
+  btnPlaces.classList.add('active');
+  renderPlacesDrawer();
+}
+
+btnPlaces.addEventListener('click', () => {
+  if (document.pointerLockElement) {
+    fallbackExploreActive = true;
+    document.exitPointerLock();
+  }
+  const open = placesDrawer.classList.toggle('open');
+  btnPlaces.classList.toggle('active', open);
+  if (open) {
+    editorDrawer.classList.remove('open');
+    gisDrawer.classList.remove('open');
+    btnGis.classList.remove('active');
+    renderPlacesDrawer();
+  }
+});
+btnPlacesClose.addEventListener('click', () => {
+  placesDrawer.classList.remove('open');
+  btnPlaces.classList.remove('active');
+});
+pdSearchEl.addEventListener('input', () => renderPlacesDrawer());
+pdTabBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    pdFilter = btn.dataset.filter || 'all';
+    pdTabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    renderPlacesDrawer();
+  });
+});
+
+// ── Busca Unificada & Navegação por Rota 3D ───────────────────────────────────
+let searchCatalog = [];
+let activeRoute = null;
+
+function normSearchStr(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function buildSearchCatalog() {
+  const items = [];
+  const seen = new Set();
+  const pushItem = (nome, kind, x, z, lookX, lookZ) => {
+    if (!nome || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    const key = `${normSearchStr(nome)}|${Math.round(x)}|${Math.round(z)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({ nome, kind, norm: normSearchStr(`${nome} ${kind}`), x, z, lookX, lookZ });
+  };
+
+  pushItem('Travessa Pardal (Início)', 'Referência', SPAWN_X, SPAWN_Z);
+  if (urban?.refHouseSpot) {
+    pushItem(urban.refHouseSpot.nome || 'Casa de Referência', 'Referência', urban.refHouseSpot.x, urban.refHouseSpot.z, urban.refHouseSpot.lookX, urban.refHouseSpot.lookZ);
+  }
+  for (const sp of urban?.sportsLocations || []) {
+    pushItem(sp.nome, 'Esporte & Lazer', sp.x, sp.z);
+  }
+  for (const lbl of urban?.streetLabels || []) {
+    if (lbl.tipo === 'escola' && lbl.nome) {
+      pushItem(lbl.nome, 'Escola', lbl.x, -lbl.y);
+    }
+  }
+  for (const up of urban?.unifiedPlaces || []) {
+    pushItem(up.name, up.category || up.sourceLabel || 'Local', up.x, up.z, up.lookX, up.lookZ);
+  }
+  for (const lbl of urban?.streetLabels || []) {
+    if (lbl.tipo !== 'rua' || !lbl.nome) continue;
+    pushItem(fixStreetName(lbl.nome), 'Rua', lbl.x, -lbl.y);
+  }
+  searchCatalog = items;
+}
+
+function clearActiveRoute() {
+  activeRoute = null;
+  routeVisuals.clearRoute();
+  routeBannerEl.classList.remove('open');
+  btnRouteClear.hidden = true;
+  routeResultsEl.classList.remove('open');
+}
+
+function startRouteTo(item) {
+  if (!item || !urban?.roadGraph?.computeRoadRoute) return;
+  const pose = getCurrentPlayerPose();
+  const res = urban.roadGraph.computeRoadRoute(pose.wx, pose.wz, item.x, item.z);
+  if (!res?.ok) return;
+
+  routeVisuals.setRoute(res);
+  activeRoute = { destItem: item, res };
+  rbTitleEl.textContent = item.nome || item.name || 'Destino';
+  const via = res.streetsUsed?.length ? ` · via ${res.streetsUsed[0]}` : '';
+  rbMetaEl.textContent = `${res.distanceM} m · ~${res.walkMinutes} min a pé · ~${res.driveMinutes} min de kart${via}`;
+  routeBannerEl.classList.add('open');
+  btnRouteClear.hidden = false;
+  routeResultsEl.classList.remove('open');
+}
+
+function renderRouteSearchDropdown() {
+  if (!routeResultsEl) return;
+  const q = normSearchStr(routeSearchInput.value);
+  const matches = q
+    ? searchCatalog.filter((it) => it.norm.includes(q)).slice(0, 12)
+    : searchCatalog.slice(0, 8);
+
+  routeResultsEl.innerHTML = '';
+  if (!matches.length) {
+    const empty = document.createElement('div');
+    empty.className = 'pd-empty';
+    empty.textContent = 'Nenhum endereço ou comércio encontrado no bairro.';
+    routeResultsEl.appendChild(empty);
+  } else {
+    for (const item of matches) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rs-item';
+      const nm = document.createElement('span');
+      nm.className = 'rs-item-name';
+      nm.textContent = item.nome;
+      const kd = document.createElement('span');
+      kd.className = 'rs-item-kind';
+      kd.textContent = item.kind;
+      btn.append(nm, kd);
+      btn.addEventListener('click', () => {
+        routeSearchInput.value = item.nome;
+        startRouteTo(item);
+      });
+      routeResultsEl.appendChild(btn);
+    }
+  }
+  routeResultsEl.classList.add('open');
+}
+
+routeSearchInput.addEventListener('input', () => {
+  btnRouteClear.hidden = !routeSearchInput.value && !activeRoute;
+  renderRouteSearchDropdown();
+});
+routeSearchInput.addEventListener('focus', () => {
+  if (searchCatalog.length) renderRouteSearchDropdown();
+});
+routeSearchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const q = normSearchStr(routeSearchInput.value);
+    const first = (q ? searchCatalog.find((it) => it.norm.includes(q)) : searchCatalog[0]);
+    if (first) {
+      routeSearchInput.value = first.nome;
+      startRouteTo(first);
+      routeSearchInput.blur();
+    }
+  } else if (e.key === 'Escape') {
+    routeResultsEl.classList.remove('open');
+    routeSearchInput.blur();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!routeSearchWrap.contains(e.target)) {
+    routeResultsEl.classList.remove('open');
+  }
+});
+btnRouteClear.addEventListener('click', () => {
+  routeSearchInput.value = '';
+  clearActiveRoute();
+});
+btnRouteGo.addEventListener('click', () => {
+  if (activeRoute?.destItem) teleportToItem(activeRoute.destItem);
+});
+btnRouteStop.addEventListener('click', () => {
+  routeSearchInput.value = '';
+  clearActiveRoute();
+});
+
+// ── Inicialização da Cena Realista ────────────────────────────────────────────
+async function initScene() {
+  try {
+    const setProg = (txt, pct) => {
+      loadStatus.textContent = txt;
+      progEl.style.width = `${pct}%`;
+    };
+
+    terrain = await loadTerrainSystem({ renderer, onProgress: setProg });
+    await terrain.composeLocalMunicipalOrtho?.(setProg);
+    urban = await buildUrbanWorld({ renderer, terrain, onProgress: setProg });
+
+    modelRoot = new THREE.Group();
+    modelRoot.name = 'pedreira_zup_root';
+    modelRoot.add(terrain.terrainMesh, terrain.skirtMesh, urban.group);
+    modelRoot.rotation.x = -Math.PI / 2;
+    scene.add(modelRoot);
+
+    // Posicionar câmera inicial no eixo real da Travessa Pardal olhando ao longo da rua (Bar Sinuca, nº 20, Sobrados e BR)
+    const spawnGroundY = sampleWorldY(SPAWN_X, SPAWN_Z);
+    const spawnAsph = urban?.isOnAsphaltWorld(SPAWN_X, SPAWN_Z) ? 0.28 : 0;
+    camera.position.set(SPAWN_X, spawnGroundY + spawnAsph + EYE_HEIGHT, SPAWN_Z);
+    yaw = -1.25;
+    pitch = -0.02;
+    camera.rotation.set(pitch, yaw, 0);
+
+    populatePlaceSelect();
+    buildSearchCatalog();
+    renderPlacesDrawer();
+    updateEdCustomCount();
+    if (urban?.initialQuotaExceeded) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    }
+    applyTimeOfDay(timeIndex);
+    triggerStreetViewStream(SPAWN_X, SPAWN_Z, true);
+
+    setProg('Compondo ortofoto real 4K de Itabira...', 90);
+    terrain.composeOrthophoto((orthoCanvas) => {
+      urban.applyOrthoRoofRealism?.(orthoCanvas);
+      const spots = detectVegetationFromOrtho(
+        orthoCanvas,
+        terrain.sampleElev,
+        urban.isSpotBlocked,
+        1100
+      );
+      urban.plantTreesFromSpots(spots);
     });
 
-    scene.add(modelMesh);
-    modelMesh.updateMatrixWorld(true);
+    progEl.style.width = '100%';
     loadEl.classList.add('hidden');
     startEl.classList.remove('hidden');
+  } catch (err) {
+    console.error('Erro ao montar o bairro:', err);
+    loadStatus.textContent = 'Não foi possível carregar os dados do bairro.';
+  }
+}
 
-    // Snap inicial: encosta a câmera no chão logo que o modelo carrega
-    const snapOrigin = new THREE.Vector3(SPAWN_X, SPAWN_Y_HINT + 200, SPAWN_Z);
-    raycasterGround.set(snapOrigin, new THREE.Vector3(0, -1, 0));
-    raycasterGround.far = 500;
-    const initHits = raycasterGround.intersectObjects(modelMesh.children, true);
-    if (initHits.length > 0) {
-      camera.position.y = initHits[0].point.y + EYE_HEIGHT;
-    } else {
-      camera.position.y = SPAWN_Y_HINT + EYE_HEIGHT; // fallback
+initScene();
+
+// ── Camadas ───────────────────────────────────────────────────────────────────
+btnLayers.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const open = layersPop.classList.toggle('open');
+  btnLayers.classList.toggle('active', open);
+});
+document.addEventListener('click', (e) => {
+  if (!layersPop.contains(e.target) && e.target !== btnLayers) {
+    layersPop.classList.remove('open');
+    btnLayers.classList.remove('active');
+  }
+});
+
+chkSky.addEventListener('change', () => {
+  const on = chkSky.checked;
+  atmosphere.skyDome.visible = on;
+  atmosphere.cloudDome.visible = on;
+});
+chkOrtho.addEventListener('change', () => {
+  if (terrain) terrain.terrainMesh.material = chkOrtho.checked ? terrain.orthoMat : terrain.topoMat;
+});
+chkSv.addEventListener('change', () => {
+  if (urban?.layers?.svGroup) urban.layers.svGroup.visible = chkSv.checked;
+});
+chkStoreSigns.addEventListener('change', () => {
+  if (urban?.layers?.storeSignsGroup) urban.layers.storeSignsGroup.visible = chkStoreSigns.checked;
+});
+chkPins.addEventListener('change', () => {
+  if (urban?.layers?.placePinsGroup) urban.layers.placePinsGroup.visible = chkPins.checked;
+});
+chkSigns.addEventListener('change', () => {
+  if (urban?.layers?.signsGroup) urban.layers.signsGroup.visible = chkSigns.checked;
+});
+chkTrees.addEventListener('change', () => {
+  if (urban?.layers?.treesGroup) urban.layers.treesGroup.visible = chkTrees.checked;
+});
+chkCurbs.addEventListener('change', () => {
+  if (urban?.layers?.curbMesh) urban.layers.curbMesh.visible = chkCurbs.checked;
+});
+chkFurniture.addEventListener('change', () => {
+  if (urban?.layers?.furnitureGroup) urban.layers.furnitureGroup.visible = chkFurniture.checked;
+});
+chkHydro.addEventListener('change', () => {
+  if (urban?.layers?.hidrografiaGroup) urban.layers.hidrografiaGroup.visible = chkHydro.checked;
+});
+chkEnergiaGis.addEventListener('change', () => {
+  if (urban?.layers?.energiaInfraGroup) urban.layers.energiaInfraGroup.visible = chkEnergiaGis.checked;
+});
+
+btnHousePhoto.addEventListener('click', () => {
+  housePhotoInput.value = '';
+  housePhotoInput.click();
+});
+
+housePhotoInput.addEventListener('change', () => {
+  const file = housePhotoInput.files?.[0];
+  if (!file || !urban?.applyCustomPhotoToNearestHouse) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const pose = getCurrentPlayerPose();
+      const activeYaw = travelMode === 'drive' ? carState.heading : travelMode === 'aerial' ? aerialState.azimuth : yaw;
+      const res = urban.applyCustomPhotoToNearestHouse(pose.wx, pose.wz, activeYaw, img);
+      if (res?.ok) {
+        chkSv.checked = true;
+        housePhotoStatus.textContent = `Fachada aplicada (${res.streetName}, ${res.dist} m).`;
+      } else {
+        housePhotoStatus.textContent = 'Aproxime-se a até 45 m de frente para uma casa.';
+      }
+    };
+    img.src = String(reader.result || '');
+  };
+  reader.readAsDataURL(file);
+});
+
+// ── Modos de Exploração (A pé / Kart / Vista Aérea) ───────────────────────────
+let isExploring = false;
+let pointerLockActive = false;
+let fallbackExploreActive = false;
+let isDraggingLook = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+
+function syncExploreUI(active) {
+  isExploring = active;
+  if (active) {
+    startEl.classList.add('hidden');
+    crosshair.classList.toggle('visible', travelMode === 'walk');
+    hudWrap.classList.add('visible');
+    streetLbl.classList.add('visible');
+    miniMap.classList.add('visible');
+    routeSearchWrap.classList.add('visible');
+  } else {
+    startEl.classList.remove('hidden');
+    crosshair.classList.remove('visible');
+    hudWrap.classList.remove('visible');
+    streetLbl.classList.remove('visible');
+    miniMap.classList.remove('visible');
+    routeSearchWrap.classList.remove('visible');
+    routeResultsEl.classList.remove('open');
+    layersPop.classList.remove('open');
+    btnLayers.classList.remove('active');
+    svPanel.classList.remove('open');
+    btnSv.classList.remove('active');
+    placesDrawer.classList.remove('open');
+    btnPlaces.classList.remove('active');
+    gisDrawer.classList.remove('open');
+    btnGis.classList.remove('active');
+    if (editMode) setEditMode(false);
+    engineAudio.update(0, false);
+  }
+}
+
+// ── Google Street View 360° Interativo (Maps JavaScript API) ──────────────────
+let mapsJsPromise = null;
+let gsvService = null;
+let gsvPanorama = null;
+let gsvSourceEnum = null;
+
+function ensureMapsStreetViewLib() {
+  if (mapsJsPromise) return mapsJsPromise;
+  mapsJsPromise = (async () => {
+    const cfgResp = await fetch('/api/maps-client-config');
+    const cfg = await cfgResp.json();
+    if (!cfg?.enabled || !cfg?.apiKey) {
+      throw new Error('MAPS_KEY_UNAVAILABLE');
     }
-    placeCarOnRoad();
-    console.info(`Kart: ${roadMeshes.length ? 'asfalto encontrado' : 'asfalto não identificado; usando terreno'} (${roadMeshes.length} malha/s).`);
-  },
-  (xhr) => {
-    const pct = Math.round((xhr.loaded / xhr.total) * 100);
-    progEl.style.width = pct + '%';
-  },
-  (err) => {
-    console.error('Erro ao carregar GLB:', modelCandidates[modelCandidateIndex], err);
-    modelCandidateIndex++;
-    if (modelCandidateIndex < modelCandidates.length) {
-      loadModel();
+    if (!window.google?.maps?.importLibrary) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.apiKey)}&loading=async&language=pt-BR&region=BR`;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('MAPS_JS_LOAD_ERROR'));
+        document.head.appendChild(s);
+      });
+    }
+    const { StreetViewService, StreetViewPanorama, StreetViewSource } = await window.google.maps.importLibrary('streetView');
+    gsvService = new StreetViewService();
+    gsvSourceEnum = StreetViewSource;
+    if (!gsvPanorama) {
+      gsvPanorama = new StreetViewPanorama(svPanoEl, {
+        visible: false,
+        addressControl: true,
+        linksControl: true,
+        panControl: true,
+        zoomControl: true,
+        fullscreenControl: true,
+        enableCloseButton: false,
+      });
+    }
+    return { gsvService, gsvPanorama };
+  })().catch((err) => {
+    mapsJsPromise = null;
+    throw err;
+  });
+  return mapsJsPromise;
+}
+
+function getCurrentPlayerPose() {
+  if (travelMode === 'drive') {
+    return { wx: car.position.x, wz: car.position.z, headingDeg: ((-carState.heading * 180) / Math.PI + 360) % 360 };
+  }
+  if (travelMode === 'aerial') {
+    return { wx: aerialState.targetX, wz: aerialState.targetZ, headingDeg: ((-aerialState.azimuth * 180) / Math.PI + 360) % 360 };
+  }
+  return { wx: camera.position.x, wz: camera.position.z, headingDeg: ((-yaw * 180) / Math.PI + 360) % 360 };
+}
+
+let activeSvState = { lat: 0, lon: 0, panoId: '', dateLabel: '' };
+
+function formatSvDateLabel(raw) {
+  if (!raw) return '';
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
+    return `${raw.getFullYear()}-${String(raw.getMonth() + 1).padStart(2, '0')}`;
+  }
+  const s = String(raw);
+  const m = s.match(/(20\d{2}|19\d{2})[-/]?(\d{2})?/);
+  return m ? (m[2] ? `${m[1]}-${m[2]}` : m[1]) : s.slice(0, 7);
+}
+
+async function refreshStreetViewAt(lat, lon, label = 'Pedreira', headingDeg = 0) {
+  svMsgEl.textContent = 'Buscando imagem Street View 360° real neste ponto...';
+  svMsgEl.classList.add('visible');
+  svPanoEl.style.display = 'none';
+  svYearsEl.innerHTML = '';
+  svYearsEl.classList.remove('open');
+  btnSvProject.hidden = true;
+  try {
+    await ensureMapsStreetViewLib();
+    svTitle.textContent = `Street View 360° · ${label || 'Pedreira'}`;
+
+    const res = await gsvService.getPanorama({
+      location: { lat, lng: lon },
+      radius: 75,
+      source: gsvSourceEnum.OUTDOOR,
+    });
+    const panoId = res?.data?.location?.pano;
+    if (!panoId) {
+      svMsgEl.textContent = 'Sem cobertura Street View 360° exatamente neste ponto (tente numa rua próxima ou na MG-462).';
+      svMsgEl.classList.add('visible');
+      svPanoEl.style.display = 'none';
       return;
     }
-    document.querySelector('.load-sub').textContent = '⚠️ Não foi possível carregar saida/bairro.glb. Verifique o servidor e tente recarregar.';
+    svMsgEl.classList.remove('visible');
+    svPanoEl.style.display = 'block';
+    gsvPanorama.setPano(panoId);
+    gsvPanorama.setPov({ heading: headingDeg, pitch: 2 });
+    gsvPanorama.setVisible(true);
+
+    activeSvState = {
+      lat,
+      lon,
+      panoId,
+      dateLabel: formatSvDateLabel(res?.data?.imageDate) || 'Atual',
+    };
+    btnSvProject.hidden = false;
+
+    const timeList = Array.isArray(res?.data?.time) ? res.data.time : [];
+    if (timeList.length) {
+      const yrLbl = document.createElement('span');
+      yrLbl.textContent = 'Anos:';
+      svYearsEl.appendChild(yrLbl);
+      const rendered = new Set();
+      for (const entry of timeList) {
+        const tPano = entry?.pano;
+        if (!tPano || rendered.has(tPano)) continue;
+        rendered.add(tPano);
+        const rawDate = Object.values(entry).find((v) => v instanceof Date) || entry?.Sf || entry?.ng || '';
+        const dLbl = formatSvDateLabel(rawDate) || 'Outro ano';
+        const yb = document.createElement('button');
+        yb.type = 'button';
+        yb.className = `sv-year-btn${tPano === panoId ? ' active' : ''}`;
+        yb.textContent = dLbl;
+        yb.addEventListener('click', () => {
+          gsvPanorama.setPano(tPano);
+          activeSvState.panoId = tPano;
+          activeSvState.dateLabel = dLbl;
+          svYearsEl.querySelectorAll('.sv-year-btn').forEach((b) => b.classList.toggle('active', b === yb));
+        });
+        svYearsEl.appendChild(yb);
+      }
+      svYearsEl.classList.add('open');
+    }
+  } catch (err) {
+    const code = String(err?.code || err?.message || '');
+    if (code.includes('OVER_QUERY_LIMIT') || code.includes('Quota')) {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+      svMsgEl.textContent = 'Cota do Google Maps atingida para o modo Street View 360°.';
+    } else if (code.includes('MAPS_KEY_UNAVAILABLE')) {
+      svMsgEl.textContent = 'Chave do Google Maps não configurada para o modo 360°.';
+    } else {
+      svMsgEl.textContent = 'Sem imagem Street View 360° num raio de 75 m deste ponto (tente em outra rua do bairro).';
+    }
+    svMsgEl.classList.add('visible');
+    svPanoEl.style.display = 'none';
   }
-);
-loadModel();
+}
 
+async function refreshStreetViewAtPlayer() {
+  const { wx, wz, headingDeg } = getCurrentPlayerPose();
+  const gps = threeToGPS(wx, wz);
+  return refreshStreetViewAt(gps.lat, gps.lon, slName.textContent || 'Pedreira', headingDeg);
+}
 
-// ── Pointer Lock (modo imersivo) ──────────────────────────────────────────────
-let isLocked = false;
-let yaw   = 0;  // rotação horizontal (em torno de Y)
-let pitch = 0;  // rotação vertical   (em torno de X)
+btnSvProject.addEventListener('click', async () => {
+  if (!gsvPanorama || !urban?.applyPhotoUrlToBuilding) return;
+  const pano = gsvPanorama.getPano?.() || activeSvState.panoId;
+  if (!pano) return;
+  const pov = gsvPanorama.getPov?.() || { heading: 0, pitch: 4 };
+  const pose = getCurrentPlayerPose();
+  const gps = threeToGPS(pose.wx, pose.wz);
+  const url = `/api/streetview-facade?pano=${encodeURIComponent(pano)}&heading=${Math.round(pov.heading || 0)}&pitch=${Math.round(pov.pitch || 4)}&fov=72`;
+  btnSvProject.disabled = true;
+  btnSvProject.textContent = 'Aplicando...';
+  const res = await urban.applyPhotoUrlToBuilding({ localX: pose.wx, localY: -pose.wz }, url);
+  const targetBid = res?.buildingId || selectedBuildingId;
+  if (res?.ok && targetBid && urban?.addBuildingHistoricalPhoto) {
+    urban.addBuildingHistoricalPhoto(targetBid, {
+      url,
+      dateLabel: activeSvState.dateLabel || 'Street View',
+      source: 'Google Street View 360°',
+      panoId: pano,
+      heading: Math.round(pov.heading || 0),
+    });
+    if (urban?.buildingEditor?.getBuildingState(targetBid)?.isCustomized) {
+      urban.buildingEditor.applyOverride(targetBid, { customPhotoUrl: url, customPhotoDataUrl: '' });
+    }
+    if (editorDrawer.classList.contains('open')) renderEditorDrawer();
+  }
+  btnSvProject.textContent = res?.ok ? 'Aplicada!' : 'Sem casa perto';
+  void gps;
+  setTimeout(() => {
+    btnSvProject.disabled = false;
+    btnSvProject.textContent = 'Salvar na casa';
+  }, 1800);
+});
+
+btnSv.addEventListener('click', () => {
+  const open = svPanel.classList.toggle('open');
+  btnSv.classList.toggle('active', open);
+  if (open) refreshStreetViewAtPlayer();
+});
+btnSvSync.addEventListener('click', refreshStreetViewAtPlayer);
+btnSvClose.addEventListener('click', () => {
+  svPanel.classList.remove('open');
+  btnSv.classList.remove('active');
+});
 
 function updateModeUI() {
-  const driving = travelMode === 'drive';
-  chooseWalk.classList.toggle('active', !driving);
-  chooseDrive.classList.toggle('active', driving);
-  startTitle.textContent = driving ? 'Pilotar o Kart pelo Bairro' : 'Explorar o Bairro a Pé';
-  startSub.textContent = driving
-    ? 'Pilote o kart pelas ruas de Pedreira.'
-    : 'Use o mouse para olhar e as teclas para se mover pelas ruas reais.';
-  modeHelp.textContent = driving
-    ? 'Kart: W acelera, X freia ou dá ré, A/D esterça, Shift acelera mais e V troca de modo.'
-    : 'A pé: W/X anda, A/D desvia, Shift corre e V troca de modo.';
-  enterBtn.innerHTML = driving ? '&#127950; Entrar no kart' : '&#128694; Entrar a pé';
-  btnMode.innerHTML = driving ? '&#128694; Andar a pé' : '&#127950; Kart';
+  chooseWalk.classList.toggle('active', travelMode === 'walk');
+  chooseDrive.classList.toggle('active', travelMode === 'drive');
+  chooseAerial.classList.toggle('active', travelMode === 'aerial');
+
+  if (travelMode === 'walk') {
+    startTitle.textContent = 'Explorar o Bairro a Pé';
+    startSub.textContent = 'Caminhe pelas ladeiras reais de Pedreira seguindo o relevo de 1 metro e as fachadas do Street View.';
+    modeHelp.textContent = 'A pé: W/X anda, A/D desvia, Shift corre e arraste o mouse para olhar.';
+    enterBtn.textContent = 'Entrar a pé';
+    btnMode.textContent = 'Modo: A pé (V)';
+  } else if (travelMode === 'drive') {
+    startTitle.textContent = 'Pilotar o Kart pelo Bairro';
+    startSub.textContent = 'Dirija pelas ruas oficiais do Geoportal respeitando o meio-fio alinhado ao asfalto.';
+    modeHelp.textContent = 'Kart: W acelera, X freia/ré, A/D esterça e Shift ativa turbo.';
+    enterBtn.textContent = 'Entrar no kart';
+    btnMode.textContent = 'Modo: Kart (V)';
+  } else {
+    startTitle.textContent = 'Sobrevoar Pedreira (Vista Aérea)';
+    startSub.textContent = 'Observe a ortofoto real de Itabira, os telhados 3D, o Campo do Pedreira e o relevo completo.';
+    modeHelp.textContent = 'Vista Aérea: arraste o mouse para orbitar, WASD move e roda aproxima/afasta.';
+    enterBtn.textContent = 'Entrar na vista aérea';
+    btnMode.textContent = 'Modo: Aérea (V)';
+  }
+  crosshair.classList.toggle('visible', isExploring && travelMode === 'walk');
 }
 
 function setTravelMode(nextMode) {
   if (nextMode === travelMode) return;
+
+  if (travelMode === 'drive' && nextMode !== 'drive') {
+    carState.speed = 0;
+    car.visible = false;
+  }
+
   if (nextMode === 'drive') {
+    const refX = travelMode === 'aerial' ? aerialState.targetX : camera.position.x;
+    const refZ = travelMode === 'aerial' ? aerialState.targetZ : camera.position.z;
     carState.speed = 0;
     carState.steering = 0;
     carState.heading = yaw;
-    placeCarOnRoad(camera.position.x, camera.position.z);
-    car.rotation.y = carState.heading;
+    placeCarOnRoad(refX, refZ);
     car.visible = true;
     camera.fov = 66;
+  } else if (nextMode === 'aerial') {
+    if (document.pointerLockElement) document.exitPointerLock();
+    fallbackExploreActive = isExploring;
+    aerialState.targetX = travelMode === 'drive' ? car.position.x : camera.position.x;
+    aerialState.targetZ = travelMode === 'drive' ? car.position.z : camera.position.z;
+    aerialState.distance = 210;
+    camera.fov = 56;
   } else {
-    carState.speed = 0;
-    camera.position.set(car.position.x, car.position.y + EYE_HEIGHT, car.position.z);
-    yaw = carState.heading;
-    pitch = 0;
+    const px = travelMode === 'drive' ? car.position.x : aerialState.targetX;
+    const pz = travelMode === 'drive' ? car.position.z : aerialState.targetZ;
+    const onAsph = urban?.isOnAsphaltWorld(px, pz) ? 0.28 : 0;
+    camera.position.set(px, sampleWorldY(px, pz) + onAsph + EYE_HEIGHT, pz);
+    if (travelMode === 'drive') yaw = carState.heading;
+    pitch = -0.05;
     camera.rotation.set(pitch, yaw, 0);
-    car.visible = false;
     camera.fov = 72;
   }
+
   travelMode = nextMode;
   camera.updateProjectionMatrix();
   updateModeUI();
@@ -760,255 +2090,1261 @@ function setTravelMode(nextMode) {
 
 chooseWalk.addEventListener('click', () => setTravelMode('walk'));
 chooseDrive.addEventListener('click', () => setTravelMode('drive'));
-btnMode.addEventListener('click', () => setTravelMode(travelMode === 'walk' ? 'drive' : 'walk'));
+chooseAerial.addEventListener('click', () => setTravelMode('aerial'));
+btnMode.addEventListener('click', () => {
+  const order = ['walk', 'drive', 'aerial'];
+  const next = order[(order.indexOf(travelMode) + 1) % order.length];
+  setTravelMode(next);
+});
 updateModeUI();
 
-enterBtn.addEventListener('click', () => {
-  canvas.requestPointerLock();
+btnTime.addEventListener('click', () => applyTimeOfDay(timeIndex + 1));
+btnSound.addEventListener('click', () => {
+  const on = engineAudio.toggle();
+  btnSound.textContent = on ? 'Som: On (M)' : 'Som: Off (M)';
+  btnSound.classList.toggle('active', on);
 });
+btnCollapse.addEventListener('click', () => {
+  const collapsed = hudWrap.classList.toggle('collapsed');
+  btnCollapse.textContent = collapsed ? '▴ Mostrar painel (H)' : '▾ Ocultar painel (H)';
+});
+
+enterBtn.addEventListener('click', () => {
+  if (travelMode === 'aerial') {
+    fallbackExploreActive = true;
+    syncExploreUI(true);
+    return;
+  }
+  try {
+    const req = canvas.requestPointerLock?.();
+    if (req && typeof req.catch === 'function') {
+      req.catch(() => {
+        fallbackExploreActive = true;
+        syncExploreUI(true);
+      });
+    }
+    setTimeout(() => {
+      if (!pointerLockActive && !fallbackExploreActive) {
+        fallbackExploreActive = true;
+        syncExploreUI(true);
+      }
+    }, 150);
+  } catch {
+    fallbackExploreActive = true;
+    syncExploreUI(true);
+  }
+});
+
 btnExit.addEventListener('click', () => {
-  document.exitPointerLock();
+  fallbackExploreActive = false;
+  isDraggingLook = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  syncExploreUI(false);
 });
 
 document.addEventListener('pointerlockchange', () => {
-  isLocked = document.pointerLockElement === canvas;
-  if (isLocked) {
-    startEl.classList.add('hidden');
-    crosshair.classList.add('visible');
-    hud.classList.add('visible');
-    streetLbl.classList.add('visible');       // mostra label de rua no canto
-    if (miniMap) miniMap.classList.add('visible');  // mostra GPS
-  } else {
-    startEl.classList.remove('hidden');
-    crosshair.classList.remove('visible');
-    hud.classList.remove('visible');
-    streetLbl.classList.remove('visible');    // esconde ao sair
-    if (miniMap) miniMap.classList.remove('visible');
+  pointerLockActive = document.pointerLockElement === canvas;
+  if (pointerLockActive) {
+    fallbackExploreActive = false;
+    syncExploreUI(true);
+  } else if (!fallbackExploreActive) {
+    syncExploreUI(false);
   }
 });
 
-
-document.addEventListener('mousemove', (e) => {
-  if (!isLocked) return;
-  // A direção do carro vem do volante (A/D); a câmera externa acompanha o veículo.
-  if (travelMode === 'drive') return;
-  const sens = 0.0018;
-  yaw   -= e.movementX * sens;
-  pitch -= e.movementY * sens;
-  // Limitar pitch: não deixar virar de cabeça para baixo (-80° a +80°)
-  pitch = Math.max(-Math.PI * 0.44, Math.min(Math.PI * 0.44, pitch));
-  camera.rotation.y = yaw;
-  camera.rotation.x = pitch;
+document.addEventListener('pointerlockerror', () => {
+  pointerLockActive = false;
+  fallbackExploreActive = true;
+  syncExploreUI(true);
 });
 
-// ── Movimento de Teclado ──────────────────────────────────────────────────────
-const keys = {};
-document.addEventListener('keydown', e => {
-  if (e.code === 'KeyV' && !e.repeat) {
-    setTravelMode(travelMode === 'walk' ? 'drive' : 'walk');
+// ── Editor Visual de Casas (Seleção 3D + Controles Persistentes) ──────────────
+let editMode = false;
+let selectedBuildingId = null;
+const _bldRaycaster = new THREE.Raycaster();
+_bldRaycaster.layers.set(2);
+
+function updateEdCustomCount() {
+  const cnt = urban?.buildingEditor?.getCustomizedCount?.() || 0;
+  edCustomCountEl.textContent = cnt ? ` · ${cnt} editada${cnt > 1 ? 's' : ''}` : '';
+}
+
+function pickBuildingAtClientXY(clientX, clientY) {
+  if (!urban?.buildingPickMesh) return null;
+  const rect = canvas.getBoundingClientRect();
+  _pinNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  _pinNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  _bldRaycaster.setFromCamera(_pinNdc, camera);
+  const hits = _bldRaycaster.intersectObject(urban.buildingPickMesh, false);
+  if (!hits.length) return null;
+  const idx = hits[0].instanceId;
+  const ids = urban.buildingPickMesh.userData?.buildingIds;
+  return idx !== undefined && ids ? ids[idx] || null : null;
+}
+
+function setEditMode(on, openDrawer = true) {
+  editMode = Boolean(on);
+  btnEditMode.classList.toggle('active', editMode);
+  btnEditMode.textContent = editMode ? 'Editando Casas (B)' : 'Editar Casas (B)';
+
+  if (editMode) {
+    placesDrawer.classList.remove('open');
+    btnPlaces.classList.remove('active');
+    gisDrawer.classList.remove('open');
+    btnGis.classList.remove('active');
+    if (document.pointerLockElement) {
+      fallbackExploreActive = true;
+      document.exitPointerLock();
+    }
+    if (openDrawer) {
+      editorDrawer.classList.add('open');
+      renderEditorDrawer();
+    }
+  } else {
+    editorDrawer.classList.remove('open');
+    urban?.buildingEditor?.clearSelectionHighlight?.();
+    selectedBuildingId = null;
+  }
+}
+
+function openBuildingEditor(bId) {
+  if (!bId) return;
+  selectedBuildingId = bId;
+  urban?.buildingEditor?.showSelectionHighlight?.(bId);
+  if (!editMode) setEditMode(true, false);
+  placesDrawer.classList.remove('open');
+  btnPlaces.classList.remove('active');
+  gisDrawer.classList.remove('open');
+  btnGis.classList.remove('active');
+  editorDrawer.classList.add('open');
+  renderEditorDrawer();
+}
+
+const WALL_STYLE_LABELS = [
+  '0 · Reboco Creme Mineiro',
+  '1 · Reboco Claro + Garagem',
+  '2 · Tijolo Furado + Concreto',
+  '3 · Cinza Urbano + Grade + Garagem',
+  '4 · Pêssego / Veneziana',
+  '5 · Verde Sálvia / Menta',
+  '6 · Comércio · Porta de Aço',
+  '7 · Cerâmica / Pedra Canjiquinha',
+];
+
+function renderEditorDrawer() {
+  updateEdCustomCount();
+  edBodyEl.innerHTML = '';
+
+  const st = selectedBuildingId && urban?.buildingEditor?.getBuildingState(selectedBuildingId);
+  if (!st) {
+    const empty = document.createElement('div');
+    empty.className = 'pd-empty';
+    empty.textContent = 'Modo Editor ativo: clique diretamente sobre qualquer casa ou prédio no mapa 3D para ajustar altura, fachada, telhado, muro ou enviar foto real.';
+    edBodyEl.appendChild(empty);
+
+    const pickFrontBtn = document.createElement('button');
+    pickFrontBtn.type = 'button';
+    pickFrontBtn.className = 'pd-act-btn';
+    pickFrontBtn.textContent = 'Selecionar casa no centro da tela';
+    pickFrontBtn.addEventListener('click', () => {
+      const rect = canvas.getBoundingClientRect();
+      const hitId = pickBuildingAtClientXY(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+      if (hitId) openBuildingEditor(hitId);
+      else empty.textContent = 'Nenhuma casa detectada no centro da visão. Mire diretamente numa edificação e tente novamente.';
+    });
+    edBodyEl.appendChild(pickFrontBtn);
     return;
   }
-  keys[e.code] = true;
-});
-document.addEventListener('keyup', e => { keys[e.code] = false; });
 
-// Botão de alternar fachadas reais
-const miniMap  = document.getElementById('mini-map');
-const mmLat    = document.getElementById('mm-lat');
-const mmLon    = document.getElementById('mm-lon');
-const mmAlt    = document.getElementById('mm-alt');
+  const metaBox = document.createElement('div');
+  metaBox.className = 'ed-meta';
+  const mTitle = document.createElement('div');
+  mTitle.className = 'ed-meta-title';
+  mTitle.textContent = `${st.streetName} · Casa #${st.bId}`;
+  const mSub = document.createElement('div');
+  mSub.className = 'ed-meta-sub';
+  mSub.textContent = `Área ${st.areaM2} m² · ${st.isGeoportal ? 'Geoportal 1:1000' : 'OSM'}${st.isCustomized ? ' · Editada' : ''}`;
+  metaBox.append(mTitle, mSub);
+  edBodyEl.appendChild(metaBox);
 
-// Conversão de coordenadas Three.js → GPS (lat/lon reais)
-// Centro do modelo: lat=-19.5944, lon=-43.1938
-const MODEL_CENTER_LAT = -19.5944;
-const MODEL_CENTER_LON = -43.1938;
-const MODEL_KX = 111320 * Math.cos(MODEL_CENTER_LAT * Math.PI / 180);
-const MODEL_KY = 110574;
+  // Altura / Pavimentos
+  const hField = document.createElement('div');
+  hField.className = 'ed-field';
+  const hRow = document.createElement('div');
+  hRow.className = 'ed-label-row';
+  const hLbl = document.createElement('span');
+  hLbl.textContent = 'Altura da edificação';
+  const hVal = document.createElement('span');
+  hVal.className = 'ed-val';
+  hVal.textContent = `${st.height.toFixed(1)} m`;
+  hRow.append(hLbl, hVal);
+  const hRange = document.createElement('input');
+  hRange.type = 'range';
+  hRange.className = 'ed-range';
+  hRange.min = '2.4';
+  hRange.max = '16.0';
+  hRange.step = '0.2';
+  hRange.value = String(st.height);
+  hRange.addEventListener('input', () => {
+    hVal.textContent = `${Number(hRange.value).toFixed(1)} m`;
+  });
+  hRange.addEventListener('change', () => {
+    urban.buildingEditor.applyOverride(st.bId, { height: Number(hRange.value) });
+    renderEditorDrawer();
+  });
+  const presets = document.createElement('div');
+  presets.className = 'ed-presets';
+  [
+    ['1 andar (3.2m)', 3.15],
+    ['2 andares (6.2m)', 6.2],
+    ['3 andares (9.3m)', 9.3],
+  ].forEach(([label, val]) => {
+    const pb = document.createElement('button');
+    pb.type = 'button';
+    pb.className = 'sv-mini-btn';
+    pb.textContent = label;
+    pb.addEventListener('click', () => {
+      urban.buildingEditor.applyOverride(st.bId, { height: val });
+      renderEditorDrawer();
+    });
+    presets.appendChild(pb);
+  });
+  hField.append(hRow, hRange, presets);
+  edBodyEl.appendChild(hField);
 
-function threeToGPS(x, z) {
-  // Após rotação -PI/2 em X do modelo: three.X = modeloX, three.Z = -modeloY
-  // logo: modeloX = x, modeloY = -z
-  const modelX = x;
-  const modelY = -z;
-  const lat = MODEL_CENTER_LAT + modelY / MODEL_KY;
-  const lon = MODEL_CENTER_LON + modelX / MODEL_KX;
-  return { lat, lon };
+  // Estilo da Fachada
+  const styleField = document.createElement('div');
+  styleField.className = 'ed-field';
+  const styleRow = document.createElement('div');
+  styleRow.className = 'ed-label-row';
+  styleRow.innerHTML = '<span>Estilo de fachada e janelas</span>';
+  const styleSel = document.createElement('select');
+  styleSel.className = 'ed-select';
+  WALL_STYLE_LABELS.forEach((lbl, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    opt.textContent = lbl;
+    if (idx === st.wallStyle) opt.selected = true;
+    styleSel.appendChild(opt);
+  });
+  styleSel.addEventListener('change', () => {
+    urban.buildingEditor.applyOverride(st.bId, { wallStyle: Number(styleSel.value) });
+    renderEditorDrawer();
+  });
+  styleField.append(styleRow, styleSel);
+  edBodyEl.appendChild(styleField);
+
+  // Cor da Parede
+  const wColField = document.createElement('div');
+  wColField.className = 'ed-field';
+  const wColRowLbl = document.createElement('div');
+  wColRowLbl.className = 'ed-label-row';
+  wColRowLbl.innerHTML = `<span>Tonalidade da fachada</span><span class="ed-val">${st.wallColor}</span>`;
+  const wColRow = document.createElement('div');
+  wColRow.className = 'ed-color-row';
+  const wColorInput = document.createElement('input');
+  wColorInput.type = 'color';
+  wColorInput.className = 'ed-color';
+  wColorInput.value = st.wallColor;
+  wColorInput.addEventListener('change', () => {
+    urban.buildingEditor.applyOverride(st.bId, { wallColor: wColorInput.value });
+    renderEditorDrawer();
+  });
+  const wResetBtn = document.createElement('button');
+  wResetBtn.type = 'button';
+  wResetBtn.className = 'sv-mini-btn';
+  wResetBtn.textContent = 'Sem tingimento';
+  wResetBtn.addEventListener('click', () => {
+    urban.buildingEditor.applyOverride(st.bId, { wallColor: '#ffffff' });
+    renderEditorDrawer();
+  });
+  wColRow.append(wColorInput, wResetBtn);
+  wColField.append(wColRowLbl, wColRow);
+  edBodyEl.appendChild(wColField);
+
+  // Tipo de Telhado
+  const rTypeField = document.createElement('div');
+  rTypeField.className = 'ed-field';
+  const rTypeLbl = document.createElement('div');
+  rTypeLbl.className = 'ed-label-row';
+  rTypeLbl.innerHTML = '<span>Cobertura e telhado</span>';
+  const rTypeSeg = document.createElement('div');
+  rTypeSeg.className = 'ed-seg';
+  [
+    ['colonial', 'Telhado Colonial'],
+    ['fibrocimento', 'Telha Ondulada'],
+    ['slab', 'Laje / Platibanda'],
+  ].forEach(([val, lbl]) => {
+    const rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = `pd-tab${st.roofType === val ? ' active' : ''}`;
+    rb.textContent = lbl;
+    rb.addEventListener('click', () => {
+      urban.buildingEditor.applyOverride(st.bId, { roofType: val });
+      renderEditorDrawer();
+    });
+    rTypeSeg.appendChild(rb);
+  });
+  rTypeField.append(rTypeLbl, rTypeSeg);
+  edBodyEl.appendChild(rTypeField);
+
+  // Cor do Telhado
+  const rColField = document.createElement('div');
+  rColField.className = 'ed-field';
+  const rColLbl = document.createElement('div');
+  rColLbl.className = 'ed-label-row';
+  rColLbl.innerHTML = `<span>Cor do telhado / laje</span><span class="ed-val">${st.roofColor}</span>`;
+  const rColRow = document.createElement('div');
+  rColRow.className = 'ed-color-row';
+  const rColorInput = document.createElement('input');
+  rColorInput.type = 'color';
+  rColorInput.className = 'ed-color';
+  rColorInput.value = st.roofColor;
+  rColorInput.addEventListener('change', () => {
+    urban.buildingEditor.applyOverride(st.bId, { roofColor: rColorInput.value });
+    renderEditorDrawer();
+  });
+  [
+    ['Telha', '#c25b3b'],
+    ['Cinza', '#6d737a'],
+    ['Escura', '#464a50'],
+  ].forEach(([name, hex]) => {
+    const sw = document.createElement('button');
+    sw.type = 'button';
+    sw.className = 'sv-mini-btn';
+    sw.textContent = name;
+    sw.addEventListener('click', () => {
+      urban.buildingEditor.applyOverride(st.bId, { roofColor: hex });
+      renderEditorDrawer();
+    });
+    rColRow.appendChild(sw);
+  });
+  rColRow.prepend(rColorInput);
+  rColField.append(rColLbl, rColRow);
+  edBodyEl.appendChild(rColField);
+
+  // Muro frontal
+  const fenceLbl = document.createElement('label');
+  fenceLbl.className = 'ed-check';
+  const fenceSpan = document.createElement('span');
+  fenceSpan.textContent = 'Muro e portão frontal';
+  const fenceChk = document.createElement('input');
+  fenceChk.type = 'checkbox';
+  fenceChk.checked = st.hasFence;
+  fenceChk.addEventListener('change', () => {
+    urban.buildingEditor.applyOverride(st.bId, { hasFence: fenceChk.checked });
+    renderEditorDrawer();
+  });
+  fenceLbl.append(fenceSpan, fenceChk);
+  edBodyEl.appendChild(fenceLbl);
+
+  // Banco de Fotos Multi-Ano da Casa (Street View histórico + Arquivo + Upload por Ano)
+  const bankSec = document.createElement('div');
+  bankSec.className = 'ed-photos-sec';
+  const bankHeader = document.createElement('div');
+  bankHeader.className = 'ed-label-row';
+  const housePhotos = urban.getBuildingPhotos?.(st.bId) || [];
+  bankHeader.innerHTML = `<span>Banco de Fotos por Ano</span><span class="ed-val">${housePhotos.length} registro${housePhotos.length === 1 ? '' : 's'}</span>`;
+  bankSec.appendChild(bankHeader);
+
+  const svHistStatus = document.createElement('div');
+  svHistStatus.className = 'gis-note';
+
+  const svFetchBtn = document.createElement('button');
+  svFetchBtn.type = 'button';
+  svFetchBtn.className = 'pd-act-btn';
+  svFetchBtn.textContent = 'Buscar Street View de vários anos nesta casa';
+  svFetchBtn.addEventListener('click', async () => {
+    svFetchBtn.disabled = true;
+    svFetchBtn.textContent = 'Consultando anos...';
+    try {
+      await ensureMapsStreetViewLib();
+      const gps = threeToGPS(st.x, st.z);
+      const res = await gsvService.getPanorama({
+        location: { lat: gps.lat, lng: gps.lon },
+        radius: 85,
+        source: gsvSourceEnum.OUTDOOR,
+      });
+      const times = Array.isArray(res?.data?.time) ? res.data.time : [];
+      let added = 0;
+      for (const entry of times) {
+        const pId = entry?.pano;
+        if (!pId) continue;
+        const rawDate = Object.values(entry).find((v) => v instanceof Date) || '';
+        const dLbl = formatSvDateLabel(rawDate) || 'Outro ano';
+        const url = `/api/streetview-facade?pano=${encodeURIComponent(pId)}&targetLat=${gps.lat.toFixed(6)}&targetLon=${gps.lon.toFixed(6)}&fov=72&pitch=5`;
+        urban.addBuildingHistoricalPhoto?.(st.bId, {
+          url,
+          dateLabel: dLbl,
+          source: 'Google Street View (Histórico)',
+          panoId: pId,
+        });
+        added++;
+      }
+      if (added > 0) {
+        renderEditorDrawer();
+      } else {
+        svHistStatus.textContent = 'Nenhuma linha do tempo histórica extra do Street View encontrada neste ponto.';
+      }
+    } catch (err) {
+      const code = String(err?.message || '');
+      svHistStatus.textContent = code.includes('MAPS_KEY_UNAVAILABLE')
+        ? 'Chave Maps JS não ativa neste ambiente — exibindo fotos reais salvas, KartaView e arquivos do bairro.'
+        : 'Não foi possível consultar anos adicionais do Street View neste ponto.';
+    } finally {
+      svFetchBtn.disabled = false;
+      svFetchBtn.textContent = 'Buscar Street View de vários anos nesta casa';
+    }
+  });
+  bankSec.append(svFetchBtn, svHistStatus);
+
+  // Enviar nova foto local associada a um ano específico
+  const upMetaRow = document.createElement('div');
+  upMetaRow.className = 'ed-upload-row';
+  const yearIn = document.createElement('input');
+  yearIn.type = 'number';
+  yearIn.className = 'ed-input';
+  yearIn.min = '1990';
+  yearIn.max = '2026';
+  yearIn.value = '2025';
+  yearIn.placeholder = 'Ano';
+  const noteIn = document.createElement('input');
+  noteIn.type = 'text';
+  noteIn.className = 'ed-input';
+  noteIn.placeholder = 'Descrição (ex: reforma muro, pintura...)';
+  upMetaRow.append(yearIn, noteIn);
+
+  const photoRow = document.createElement('div');
+  photoRow.className = 'ed-seg';
+  const fileIn = document.createElement('input');
+  fileIn.type = 'file';
+  fileIn.accept = 'image/*';
+  fileIn.hidden = true;
+  fileIn.addEventListener('change', async () => {
+    const f = fileIn.files?.[0];
+    if (!f) return;
+    try {
+      const dataUrl = await resizeImageToDataUrl(f, 768);
+      const yNum = Number(yearIn.value) || new Date().getFullYear();
+      const note = String(noteIn.value || '').trim();
+      urban.addBuildingHistoricalPhoto?.(st.bId, {
+        url: dataUrl,
+        year: yNum,
+        dateLabel: String(yNum),
+        source: note ? `Foto Local · ${note}` : 'Foto do Usuário',
+      });
+      urban.buildingEditor.applyOverride(st.bId, { customPhotoDataUrl: dataUrl, customPhotoUrl: '' });
+      renderEditorDrawer();
+    } catch (err) {
+      console.error('Erro ao carregar foto:', err);
+    }
+  });
+  const uploadBtn = document.createElement('button');
+  uploadBtn.type = 'button';
+  uploadBtn.className = 'sv-mini-btn';
+  uploadBtn.textContent = 'Salvar foto no banco (com ano)';
+  uploadBtn.addEventListener('click', () => fileIn.click());
+  photoRow.append(fileIn, uploadBtn);
+
+  if (st.hasCustomPhoto) {
+    const remPhotoBtn = document.createElement('button');
+    remPhotoBtn.type = 'button';
+    remPhotoBtn.className = 'sv-mini-btn';
+    remPhotoBtn.textContent = 'Limpar projeção 3D';
+    remPhotoBtn.addEventListener('click', () => {
+      urban.buildingEditor.applyOverride(st.bId, { customPhotoDataUrl: '', customPhotoUrl: '' });
+      renderEditorDrawer();
+    });
+    photoRow.appendChild(remPhotoBtn);
+  }
+  bankSec.append(upMetaRow, photoRow);
+
+  if (housePhotos.length) {
+    const grid = document.createElement('div');
+    grid.className = 'ed-photo-grid';
+    for (const ph of housePhotos) {
+      const card = document.createElement('div');
+      card.className = 'ed-photo-card';
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.src = ph.url;
+      img.alt = `${ph.dateLabel || ph.year || ''} ${ph.source || ''}`;
+      card.appendChild(img);
+
+      const foot = document.createElement('div');
+      foot.className = 'ed-photo-foot';
+      const metaSpan = document.createElement('span');
+      metaSpan.className = 'ed-photo-meta';
+      const yBadge = document.createElement('span');
+      yBadge.className = 'ed-year-tag';
+      yBadge.textContent = ph.dateLabel || (ph.year ? String(ph.year) : 'Atual');
+      metaSpan.appendChild(yBadge);
+      metaSpan.appendChild(document.createTextNode(ph.source || 'Fachada'));
+      foot.appendChild(metaSpan);
+
+      const btns = document.createElement('div');
+      btns.style.display = 'flex';
+      btns.style.gap = '4px';
+      const projB = document.createElement('button');
+      projB.type = 'button';
+      projB.className = 'pd-proj-btn';
+      projB.textContent = 'Projetar';
+      projB.addEventListener('click', async () => {
+        urban.buildingEditor.applyOverride(st.bId, { customPhotoUrl: ph.url, customPhotoDataUrl: '' });
+        await urban.applyPhotoUrlToBuilding?.({ localX: st.cx, localY: st.cy }, ph.url);
+        renderEditorDrawer();
+      });
+      btns.appendChild(projB);
+
+      if (ph.userAdded) {
+        const delB = document.createElement('button');
+        delB.type = 'button';
+        delB.className = 'sv-mini-btn';
+        delB.textContent = '×';
+        delB.title = 'Excluir foto salva';
+        delB.addEventListener('click', () => {
+          urban.removeBuildingHistoricalPhoto?.(st.bId, ph.id);
+          renderEditorDrawer();
+        });
+        btns.appendChild(delB);
+      }
+      foot.appendChild(btns);
+      card.appendChild(foot);
+      grid.appendChild(card);
+    }
+    bankSec.appendChild(grid);
+  }
+  edBodyEl.appendChild(bankSec);
+
+  // Ir até a casa / Restaurar padrão
+  const actRow = document.createElement('div');
+  actRow.className = 'ed-seg';
+  const goHouseBtn = document.createElement('button');
+  goHouseBtn.type = 'button';
+  goHouseBtn.className = 'sv-mini-btn';
+  goHouseBtn.textContent = 'Ir até a casa';
+  goHouseBtn.addEventListener('click', () => teleportToItem({ x: st.x, z: st.z }));
+
+  const resetOneBtn = document.createElement('button');
+  resetOneBtn.type = 'button';
+  resetOneBtn.className = 'sv-mini-btn';
+  resetOneBtn.textContent = 'Restaurar padrão';
+  resetOneBtn.addEventListener('click', () => {
+    urban.buildingEditor.resetBuilding(st.bId);
+    renderEditorDrawer();
+  });
+  actRow.append(goHouseBtn, resetOneBtn);
+  edBodyEl.appendChild(actRow);
 }
 
-// ── Velocidades de Movimento ──────────────────────────────────────────────────
-// O bairro tem raio de 700 m — velocidades altas são necessárias para explorar
-const WALK_SPEED  = 22.0;  // m/s caminhada rápida (≈ jogging urbano)
-const RUN_SPEED   = 60.0;  // m/s com Shift = carro devagar / exploração rápida
-const VERT_SPEED  = 12.0;  // m/s tecla E/Q = ajuste de encosta
+// ── Painel Mapas & Terreno (CEMIG · SAAE · Geologia · Wayback · DEM) ──────────
+let lastTerrainProbe = null;
+let selectedWaybackId = '';
 
-// Vetor de direção (reutilizado para não alocar)
-const moveDir   = new THREE.Vector3();
-const frontVec  = new THREE.Vector3();
-const rightVec  = new THREE.Vector3();
-const upWorld   = new THREE.Vector3(0, 1, 0);
+async function probeTerrainAtPlayer(statusEl) {
+  if (statusEl) statusEl.textContent = 'Consultando Geoportal, SRTM 30m, Open-Elevation e AWS Terrarium...';
+  const pose = getCurrentPlayerPose();
+  const gps = threeToGPS(pose.wx, pose.wz);
+  try {
+    const resp = await fetch(`/api/terrain-probe?lat=${gps.lat.toFixed(6)}&lon=${gps.lon.toFixed(6)}`);
+    if (!resp.ok) throw new Error('HTTP_' + resp.status);
+    lastTerrainProbe = await resp.json();
+    renderGisDrawer();
+  } catch {
+    if (statusEl) statusEl.textContent = 'Falha temporária ao consultar servidores DEM externos.';
+  }
+}
 
-// ── Label de Rua — canto superior esquerdo ───────────────────────────────────
-const slName = document.getElementById('sl-name');
+function renderGisDrawer() {
+  if (!gisBodyEl) return;
+  gisBodyEl.innerHTML = '';
+  const g = urban?.gisData;
+
+  const mkSec = (title) => {
+    const sec = document.createElement('div');
+    sec.className = 'gis-sec';
+    const t = document.createElement('div');
+    t.className = 'gis-sec-title';
+    t.textContent = title;
+    sec.appendChild(t);
+    return sec;
+  };
+  const mkKv = (sec, label, val) => {
+    const row = document.createElement('div');
+    row.className = 'gis-kv';
+    const s1 = document.createElement('span');
+    s1.textContent = label;
+    const s2 = document.createElement('strong');
+    s2.textContent = val;
+    row.append(s1, s2);
+    sec.appendChild(row);
+  };
+
+  // 1. Satélite Histórico (ArcGIS World Imagery Wayback)
+  const satSec = mkSec('Satélite Histórico (ArcGIS Wayback)');
+  const wbSel = document.createElement('select');
+  wbSel.className = 'ed-select';
+  const defOpt = document.createElement('option');
+  defOpt.value = '';
+  defOpt.textContent = 'Ortofoto Oficial Itabira 2020 (4K · Geoportal)';
+  wbSel.appendChild(defOpt);
+  for (const rel of g?.waybackReleases || []) {
+    const opt = document.createElement('option');
+    opt.value = rel.releaseId;
+    opt.textContent = `${rel.year} · ${rel.date} (ArcGIS Wayback)`;
+    if (rel.releaseId === selectedWaybackId) opt.selected = true;
+    wbSel.appendChild(opt);
+  }
+  const wbNote = document.createElement('div');
+  wbNote.className = 'gis-note';
+  wbNote.textContent = selectedWaybackId
+    ? 'Camada histórica aplicada no terreno e minimapa.'
+    : 'Alterne entre anos para comparar evolução das casas, loteamentos e vegetação.';
+  wbSel.addEventListener('change', async () => {
+    selectedWaybackId = wbSel.value;
+    wbSel.disabled = true;
+    wbNote.textContent = 'Carregando mosaico de satélite selecionado...';
+    await terrain?.composeOrthophoto?.(() => {
+      wbNote.textContent = selectedWaybackId
+        ? 'Mosaico histórico carregado no terreno 3D.'
+        : 'Ortofoto Oficial Itabira 2020 (4K) restaurada.';
+    }, selectedWaybackId);
+    wbSel.disabled = false;
+  });
+  satSec.append(wbSel, wbNote);
+  gisBodyEl.appendChild(satSec);
+
+  // 2. Consultor Altimétrico Multi-DEM
+  const demSec = mkSec('Comparador Altimétrico Multi-DEM');
+  const pose = getCurrentPlayerPose();
+  const curGps = threeToGPS(pose.wx, pose.wz);
+  mkKv(demSec, 'Coordenada atual', `${curGps.lat.toFixed(5)}°, ${curGps.lon.toFixed(5)}°`);
+  const probeStatus = document.createElement('div');
+  probeStatus.className = 'gis-note';
+  if (lastTerrainProbe?.elevations) {
+    const el = lastTerrainProbe.elevations;
+    mkKv(demSec, 'Geoportal Itabira 1m', el.geoportal1m != null ? `${el.geoportal1m} m` : '—');
+    mkKv(demSec, 'OpenTopoData SRTM 30m', el.srtm30m != null ? `${el.srtm30m} m` : 'Indisp.');
+    mkKv(demSec, 'AWS Terrarium DEM', el.awsTerrarium != null ? `${el.awsTerrarium} m` : 'Indisp.');
+    mkKv(demSec, 'Open-Elevation API', el.openElevation != null ? `${el.openElevation} m` : 'Indisp.');
+  } else {
+    probeStatus.textContent = 'Compare a cota 1 m local com SRTM 30m, AWS Terrarium e Open-Elevation.';
+  }
+  const probeBtn = document.createElement('button');
+  probeBtn.type = 'button';
+  probeBtn.className = 'pd-act-btn';
+  probeBtn.textContent = 'Consultar ponto atual nos mapas DEM';
+  probeBtn.addEventListener('click', () => probeTerrainAtPlayer(probeStatus));
+  demSec.append(probeStatus, probeBtn);
+  gisBodyEl.appendChild(demSec);
+
+  // 3. CEMIG / Rede Elétrica & Alta Tensão ONS
+  const cemigSec = mkSec('CEMIG & Rede Elétrica');
+  mkKv(cemigSec, 'Concessionária (IDE-MG)', g?.energia?.concessionaria?.empresa || 'CEMIG Distribuição S.A.');
+  mkKv(cemigSec, 'Postes e fiação 3D no bairro', `${urban?.cemigPoleCount || 0} postes · ${urban?.cemigTransformerCount || 0} trafos`);
+  const txLines = g?.energia?.transmissionLines || [];
+  mkKv(cemigSec, 'Linhas Alta Tensão ONS (região)', String(txLines.length));
+  if (txLines[0]?.nome) {
+    const txNote = document.createElement('div');
+    txNote.className = 'gis-note';
+    txNote.textContent = `Linha próxima: ${txLines[0].nome}${txLines[0].tensaoKv ? ` (${txLines[0].tensaoKv} kV)` : ''}`;
+    cemigSec.appendChild(txNote);
+  }
+  const cemigToggle = document.createElement('button');
+  cemigToggle.type = 'button';
+  cemigToggle.className = 'sv-mini-btn';
+  cemigToggle.textContent = chkEnergiaGis.checked ? 'Ocultar linhas ONS 3D' : 'Mostrar linhas ONS 3D';
+  cemigToggle.addEventListener('click', () => {
+    chkEnergiaGis.checked = !chkEnergiaGis.checked;
+    chkEnergiaGis.dispatchEvent(new Event('change'));
+    renderGisDrawer();
+  });
+  cemigSec.appendChild(cemigToggle);
+  gisBodyEl.appendChild(cemigSec);
+
+  // 4. SAAE Itabira & Hidrografia Bacia DO2
+  const saaeSec = mkSec('SAAE Itabira · Água & Bacia DO2');
+  const sh = g?.saaeHidro;
+  mkKv(saaeSec, 'Operadora Água/Esgoto', 'SAAE Itabira');
+  mkKv(saaeSec, 'Bacia Hidrográfica', sh?.bacia?.nome || 'DO2 - Rio Piracicaba');
+  mkKv(saaeSec, "Cursos d'água FBDS", String(sh?.hydroLines?.length || 0));
+  mkKv(saaeSec, 'Faixas APP (30 m)', String(sh?.appZones?.length || 0));
+  mkKv(saaeSec, 'Nascentes mapeadas', String(sh?.nascentes?.length || 0));
+  mkKv(saaeSec, 'Outorgas IGAM (uso água)', String(sh?.recursosHidricos?.length || 0));
+
+  if (sh?.nascentes?.length) {
+    const nRow = document.createElement('div');
+    nRow.className = 'gis-btn-row';
+    sh.nascentes.slice(0, 6).forEach((ns, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sv-mini-btn';
+      b.textContent = `Ir à nascente #${idx + 1}`;
+      b.addEventListener('click', () => teleportToItem({ x: ns.mx, z: -ns.my }));
+      nRow.appendChild(b);
+    });
+    saaeSec.appendChild(nRow);
+  }
+  const hydroToggle = document.createElement('button');
+  hydroToggle.type = 'button';
+  hydroToggle.className = 'sv-mini-btn';
+  hydroToggle.textContent = chkHydro.checked ? 'Ocultar hidrografia & APP 3D' : 'Mostrar hidrografia & APP 3D';
+  hydroToggle.addEventListener('click', () => {
+    chkHydro.checked = !chkHydro.checked;
+    chkHydro.dispatchEvent(new Event('change'));
+    renderGisDrawer();
+  });
+  saaeSec.appendChild(hydroToggle);
+  gisBodyEl.appendChild(saaeSec);
+
+  // 5. Geologia, Geomorfologia, Solos & Geoportal 1:1000
+  const geoSec = mkSec('Geologia, Relevo, Solos & Geoportal');
+  const ti = g?.terrenoInfo;
+  if (ti?.geologia?.length) {
+    mkKv(geoSec, 'Geologia', `${ti.geologia[0].sigla ? ti.geologia[0].sigla + ' · ' : ''}${ti.geologia[0].unidade}`);
+  }
+  if (ti?.geomorfologia?.length) {
+    mkKv(geoSec, 'Geomorfologia (IBGE)', ti.geomorfologia[0].unidade || ti.geomorfologia[0].dominio);
+  }
+  if (ti?.solos?.length) {
+    mkKv(geoSec, 'Classe de Solo', ti.solos[0].classe);
+  }
+  if (ti?.erosao?.length) {
+    mkKv(geoSec, 'Risco de Erosão', ti.erosao[0].risco);
+  }
+  if (ti?.altimetriaRefs?.length) {
+    const r = ti.altimetriaRefs[0];
+    mkKv(geoSec, 'Estação Altimétrica IBGE', `${r.codigo}${r.altitudeM ? ` (${r.altitudeM} m)` : ''}`);
+  }
+  if (g?.geoportalSig?.camadas?.length) {
+    const listTxt = g.geoportalSig.camadas.map((c) => `${c.layer} (${c.feicoes})`).join(' · ');
+    const gpNote = document.createElement('div');
+    gpNote.className = 'gis-note';
+    gpNote.textContent = `Geoportal 1:1000: ${listTxt}`;
+    geoSec.appendChild(gpNote);
+  }
+  gisBodyEl.appendChild(geoSec);
+}
+
+btnGis.addEventListener('click', () => {
+  const open = gisDrawer.classList.toggle('open');
+  btnGis.classList.toggle('active', open);
+  if (open) {
+    placesDrawer.classList.remove('open');
+    btnPlaces.classList.remove('active');
+    if (editMode) setEditMode(false);
+    renderGisDrawer();
+  }
+});
+btnGisClose.addEventListener('click', () => {
+  gisDrawer.classList.remove('open');
+  btnGis.classList.remove('active');
+});
+
+btnEditMode.addEventListener('click', () => setEditMode(!editMode));
+btnEditorClose.addEventListener('click', () => setEditMode(false));
+btnEdExport.addEventListener('click', () => {
+  const json = urban?.buildingEditor?.exportOverridesJson?.();
+  if (!json) return;
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pedreira3d_casas_editadas.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+let resetAllConfirmTimer = null;
+btnEdResetAll.addEventListener('click', () => {
+  if (btnEdResetAll.dataset.confirm !== '1') {
+    btnEdResetAll.dataset.confirm = '1';
+    btnEdResetAll.textContent = 'Confirmar reset?';
+    clearTimeout(resetAllConfirmTimer);
+    resetAllConfirmTimer = setTimeout(() => {
+      btnEdResetAll.dataset.confirm = '';
+      btnEdResetAll.textContent = 'Resetar tudo';
+    }, 3200);
+    return;
+  }
+  clearTimeout(resetAllConfirmTimer);
+  btnEdResetAll.dataset.confirm = '';
+  btnEdResetAll.textContent = 'Resetar tudo';
+  urban?.buildingEditor?.resetAllOverrides?.();
+  renderEditorDrawer();
+});
+
+// Mouse Look + Drag + Raycast em Pinos/Casas 3D + Wheel Zoom
+const _pinRaycaster = new THREE.Raycaster();
+const _pinNdc = new THREE.Vector2();
+let pointerDownX = 0;
+let pointerDownY = 0;
+let lastHoverRayAt = 0;
+
+function pickPlacePinAtClientXY(clientX, clientY) {
+  if (!urban?.pinMeshes?.length || !urban?.layers?.placePinsGroup?.visible) return null;
+  const rect = canvas.getBoundingClientRect();
+  _pinNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  _pinNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  _pinRaycaster.setFromCamera(_pinNdc, camera);
+  const hits = _pinRaycaster.intersectObjects(urban.pinMeshes, false);
+  return hits.length ? urban.getPlaceByPinHit(hits[0]) : null;
+}
+
+document.addEventListener('mousemove', (e) => {
+  if (!isExploring) return;
+  if (pointerLockActive && travelMode === 'walk') {
+    yaw -= e.movementX * 0.0022;
+    pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -Math.PI / 2.1, Math.PI / 2.1);
+    camera.rotation.set(pitch, yaw, 0);
+  } else if (isDraggingLook) {
+    const dx = e.clientX - lastPointerX;
+    const dy = e.clientY - lastPointerY;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    if (travelMode === 'aerial') {
+      aerialState.azimuth -= dx * 0.0055;
+      aerialState.elevation = THREE.MathUtils.clamp(aerialState.elevation + dy * 0.0045, 0.20, 1.42);
+    } else if (travelMode === 'walk') {
+      yaw -= dx * 0.0042;
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0042, -Math.PI / 2.1, Math.PI / 2.1);
+      camera.rotation.set(pitch, yaw, 0);
+    }
+  } else if (e.target === canvas) {
+    const now = performance.now();
+    if (now - lastHoverRayAt > 90) {
+      lastHoverRayAt = now;
+      if (editMode) {
+        const hoverBld = pickBuildingAtClientXY(e.clientX, e.clientY);
+        canvas.style.cursor = hoverBld ? 'pointer' : 'crosshair';
+        canvas.title = hoverBld ? `Editar Casa #${hoverBld}` : 'Clique numa casa para editar';
+      } else {
+        const hoverPlace = pickPlacePinAtClientXY(e.clientX, e.clientY);
+        canvas.style.cursor = hoverPlace ? 'pointer' : 'grab';
+        canvas.title = hoverPlace ? `${hoverPlace.name} (${hoverPlace.category})` : '';
+      }
+    }
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!isExploring) return;
+  pointerDownX = e.clientX;
+  pointerDownY = e.clientY;
+  if (pointerLockActive) return;
+  isDraggingLook = true;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+});
+window.addEventListener('mouseup', (e) => {
+  const wasDragging = isDraggingLook;
+  isDraggingLook = false;
+  if (!isExploring || pointerLockActive) return;
+  if (wasDragging && e.target === canvas && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) < 6) {
+    if (editMode) {
+      const clickedBld = pickBuildingAtClientXY(e.clientX, e.clientY);
+      if (clickedBld) {
+        openBuildingEditor(clickedBld);
+        return;
+      }
+    }
+    const clickedPlace = pickPlacePinAtClientXY(e.clientX, e.clientY);
+    if (clickedPlace) openPlaceInDrawer(clickedPlace);
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (!isExploring || travelMode !== 'aerial') return;
+  e.preventDefault();
+  aerialState.distance = THREE.MathUtils.clamp(aerialState.distance + e.deltaY * 0.25, 36, 720);
+}, { passive: false });
+
+// Teclado
+const keys = {};
+document.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyV') {
+    const order = ['walk', 'drive', 'aerial'];
+    setTravelMode(order[(order.indexOf(travelMode) + 1) % order.length]);
+  } else if (e.code === 'KeyB' && isExploring) {
+    setEditMode(!editMode);
+  } else if (e.code === 'KeyT') {
+    applyTimeOfDay(timeIndex + 1);
+  } else if (e.code === 'KeyM') {
+    btnSound.click();
+  } else if (e.code === 'KeyH') {
+    btnCollapse.click();
+  } else if (e.code === 'Escape' && fallbackExploreActive) {
+    fallbackExploreActive = false;
+    isDraggingLook = false;
+    syncExploreUI(false);
+  }
+});
+document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+// ── Indicador de Rua + Minimapa Radar com Ortofoto Real ───────────────────────
 let lastLabelTime = 0;
 function updateStreetLabel(px, pz, now) {
-  if (now - lastLabelTime < 600) return;
+  if (now - lastLabelTime < 450) return;
   lastLabelTime = now;
-
-  // Após rotação -PI/2 em X: Three.js Z = -modelo Y → modelo Y = -pz
-  const modelX = px;
-  const modelY = -pz;
-
-  // Raio amplo (80 m) para detectar rua mesmo entre quadras
-  let best = null, bestDist = 80;
-  for (const lbl of streetLabels) {
+  const mx = px;
+  const my = -pz;
+  let bestName = '';
+  let bestDist = 85;
+  for (const lbl of urban?.streetLabels || []) {
     if (!lbl.nome) continue;
-    const dx = lbl.x - modelX;
-    const dy = lbl.y - modelY;
-    const d  = Math.sqrt(dx * dx + dy * dy);
-    if (d < bestDist) { bestDist = d; best = lbl; }
+    const d = Math.hypot(lbl.x - mx, lbl.y - my);
+    if (d < bestDist) {
+      bestDist = d;
+      bestName = lbl.nome;
+    }
   }
-
-  const nome = best ? best.nome : 'Área sem nome';
-  if (slName) slName.textContent = nome;
-  hudStreet.textContent = nome + ' — Pedreira, Itabira/MG';
+  for (const rp of urban?.roadPoints || []) {
+    if (!rp.name) continue;
+    const d = Math.hypot(rp.x - px, rp.z - pz);
+    if (d < bestDist) {
+      bestDist = d;
+      bestName = rp.name;
+    }
+  }
+  slName.textContent = bestName || 'Área Verde · Pedreira';
+  hudStreet.textContent = 'Pedreira · Itabira, MG';
 }
 
-// ── Fachadas Reais do Street View ─────────────────────────────────────────────
-const clock = new THREE.Clock();
+let lastRadarTime = 0;
+function drawRadar(px, pz, headingRad, now) {
+  if (now - lastRadarTime < 60) return;
+  lastRadarTime = now;
+  const w = radarCanvas.width;
+  const h = radarCanvas.height;
+  radarCtx.fillStyle = '#0f172a';
+  radarCtx.fillRect(0, 0, w, h);
+
+  const mx = px;
+  const my = -pz;
+  const scale = 0.45; // px/m
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  // Ortofoto real no fundo do radar
+  if (terrain?.orthoCanvas) {
+    const orthoRes = terrain.orthoRes || ORTHO_RES;
+    const orthoPxX = ((mx - MIN_C) / SPAN_C) * orthoRes;
+    const orthoPxY = ((SPAN_C * 0.5 - my) / SPAN_C) * orthoRes;
+    const orthoPxPerM = orthoRes / SPAN_C;
+    const ratio = scale / orthoPxPerM;
+    radarCtx.save();
+    radarCtx.globalAlpha = 0.85;
+    radarCtx.translate(cx, cy);
+    radarCtx.scale(ratio, ratio);
+    radarCtx.drawImage(terrain.orthoCanvas, -orthoPxX, -orthoPxY);
+    radarCtx.restore();
+  }
+
+  // Ruas em sobreposição nítida
+  radarCtx.strokeStyle = 'rgba(226, 232, 240, 0.52)';
+  radarCtx.lineWidth = 1.4;
+  for (const poly of urban?.radarStreets || []) {
+    radarCtx.beginPath();
+    for (let i = 0; i < poly.length; i++) {
+      const sx = cx + (poly[i][0] - mx) * scale;
+      const sy = cy - (poly[i][1] - my) * scale;
+      if (i === 0) radarCtx.moveTo(sx, sy);
+      else radarCtx.lineTo(sx, sy);
+    }
+    radarCtx.stroke();
+  }
+
+  // Pontos esportivos
+  radarCtx.fillStyle = '#22c55e';
+  for (const sp of urban?.sportsLocations || []) {
+    const sx = cx + (sp.x - mx) * scale;
+    const sy = cy - (-sp.z - my) * scale;
+    radarCtx.beginPath();
+    radarCtx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+    radarCtx.fill();
+  }
+
+  // Comércios e estabelecimentos reais no radar
+  radarCtx.fillStyle = '#f59e0b';
+  for (const up of urban?.unifiedPlaces || []) {
+    if (up.source !== 'google_places' && (!up.photos || !up.photos.length)) continue;
+    const sx = cx + (up.localX - mx) * scale;
+    const sy = cy - (up.localY - my) * scale;
+    radarCtx.beginPath();
+    radarCtx.arc(sx, sy, 2.1, 0, Math.PI * 2);
+    radarCtx.fill();
+  }
+
+  // Rota 3D ativa no radar
+  if (activeRoute?.res?.pointsWorld?.length >= 2) {
+    const pts = activeRoute.res.pointsWorld;
+    radarCtx.strokeStyle = '#38bdf8';
+    radarCtx.lineWidth = 2.6;
+    radarCtx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const sx = cx + (pts[i][0] - mx) * scale;
+      const sy = cy - (-pts[i][2] - my) * scale;
+      if (i === 0) radarCtx.moveTo(sx, sy);
+      else radarCtx.lineTo(sx, sy);
+    }
+    radarCtx.stroke();
+    const endPt = pts[pts.length - 1];
+    radarCtx.fillStyle = '#38bdf8';
+    radarCtx.beginPath();
+    radarCtx.arc(cx + (endPt[0] - mx) * scale, cy - (-endPt[2] - my) * scale, 3.6, 0, Math.PI * 2);
+    radarCtx.fill();
+  }
+
+  // Seta do usuário
+  radarCtx.save();
+  radarCtx.translate(cx, cy);
+  radarCtx.rotate(-headingRad);
+  radarCtx.fillStyle = '#38bdf8';
+  radarCtx.strokeStyle = '#0f172a';
+  radarCtx.lineWidth = 1.4;
+  radarCtx.beginPath();
+  radarCtx.moveTo(0, -7.5);
+  radarCtx.lineTo(5.5, 5.5);
+  radarCtx.lineTo(0, 2);
+  radarCtx.lineTo(-5.5, 5.5);
+  radarCtx.closePath();
+  radarCtx.fill();
+  radarCtx.stroke();
+  radarCtx.restore();
+}
+
+function updateGpsDisplay(wx, groundY, wz) {
+  const gps = threeToGPS(wx, wz);
+  mmLat.textContent = gps.lat.toFixed(5) + '°';
+  mmLon.textContent = gps.lon.toFixed(5) + '°';
+  mmAlt.textContent = Math.round(groundY + (terrain?.zMin || 722.6)) + ' m';
+}
+
+// ── Vetores reutilizados no loop (zero alocação por frame) ────────────────────
+const frontVec    = new THREE.Vector3();
+const rightVec    = new THREE.Vector3();
+const moveDir     = new THREE.Vector3();
+const upWorld     = new THREE.Vector3(0, 1, 0);
+const _desiredCam = new THREE.Vector3();
+const _lookAt     = new THREE.Vector3();
 
 function updateDrive(dt, now) {
-  const forwardPressed = keys['KeyW'] || keys['ArrowUp'];
-  const reversePressed = keys['KeyX'] || keys['ArrowDown'];
-  const fast = keys['ShiftLeft'] || keys['ShiftRight'];
-  const maxForward = fast ? 28.0 : 18.0;
-  const maxReverse = 7.0;
+  const forward = keys['KeyW'] || keys['ArrowUp'];
+  const reverse = keys['KeyX'] || keys['ArrowDown'];
+  const fast    = keys['ShiftLeft'] || keys['ShiftRight'];
+  const maxFwd  = fast ? 28.0 : 18.0;
+  const maxRev  = 7.0;
 
-  if (forwardPressed) {
-    carState.speed += (fast ? 13.0 : 8.5) * dt;
-  } else if (reversePressed) {
-    carState.speed += carState.speed > 0 ? -18.0 * dt : -6.0 * dt;
-  } else {
-    carState.speed *= Math.exp(-2.8 * dt);
-  }
-  carState.speed = THREE.MathUtils.clamp(carState.speed, -maxReverse, maxForward);
+  if (forward) carState.speed += (fast ? 14.0 : 8.5) * dt;
+  else if (reverse) carState.speed += carState.speed > 0 ? -18.0 * dt : -6.5 * dt;
+  else carState.speed *= Math.exp(-2.8 * dt);
+
+  carState.speed = THREE.MathUtils.clamp(carState.speed, -maxRev, maxFwd);
 
   const steerInput = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
-  const steeringTarget = steerInput * 0.55;
-  carState.steering += (steeringTarget - carState.steering) * Math.min(1, dt * 7);
+  carState.steering = THREE.MathUtils.damp(carState.steering, steerInput * 0.55, 7, dt);
+
   if (Math.abs(carState.speed) > 0.02) {
-    carState.heading += Math.tan(carState.steering) * carState.speed / 2.55 * dt;
+    carState.heading += (Math.tan(carState.steering) * carState.speed) / 2.55 * dt;
   }
 
   frontVec.set(-Math.sin(carState.heading), 0, -Math.cos(carState.heading));
-  const nextX = car.position.x + frontVec.x * carState.speed * dt;
-  const nextZ = car.position.z + frontVec.z * carState.speed * dt;
-  const roadY = roadHeightAt(nextX, nextZ);
-  if (roadY !== null) {
-    car.position.x = nextX;
-    car.position.z = nextZ;
-    car.position.y += (roadY + 0.02 - car.position.y) * Math.min(1, dt * 14);
-  } else {
-    // Fora do asfalto, o carro para na borda em vez de atravessar casas ou morros.
-    carState.speed = 0;
+  const stepX = frontVec.x * carState.speed * dt;
+  const stepZ = frontVec.z * carState.speed * dt;
+  let nextX = car.position.x + stepX;
+  let nextZ = car.position.z + stepZ;
+
+  // Contenção suave nos 278 segmentos reais de meio-fio (deslize ao longo da guia)
+  const curbHit = urban?.checkCurbCollisionWorld(nextX, nextZ, 0.88);
+  if (curbHit?.hit) {
+    const dot = stepX * curbHit.tx + stepZ * curbHit.tz;
+    nextX = car.position.x + curbHit.tx * dot;
+    nextZ = car.position.z + curbHit.tz * dot;
+    carState.speed *= 0.85;
   }
+
+  // Manter dentro dos limites do mapa com asfalto ou solo próximo
+  nextX = THREE.MathUtils.clamp(nextX, -690, 690);
+  nextZ = THREE.MathUtils.clamp(nextZ, -690, 690);
+
+  const onAsphalt = urban?.isOnAsphaltWorld(nextX, nextZ);
+  const groundY = sampleWorldY(nextX, nextZ);
+  car.position.x = nextX;
+  car.position.z = nextZ;
+  const yOff = onAsphalt ? 0.32 : 0.06;
+  car.position.y = THREE.MathUtils.damp(car.position.y, groundY + yOff, 14, dt);
+  if (!onAsphalt) carState.speed *= Math.exp(-1.2 * dt);
+
   car.rotation.y = carState.heading;
+  car.rotation.z = THREE.MathUtils.damp(car.rotation.z, -carState.steering * (carState.speed / 28) * 0.08, 8, dt);
+
+  const { wheels, frontPivots, steeringPivot } = car.userData;
+  const wheelSpin = (carState.speed * dt) / 0.27;
+  for (const w of wheels) w.rotation.x -= wheelSpin;
+  for (const fp of frontPivots) fp.rotation.y = carState.steering * 0.65;
+  steeringPivot.rotation.y = -carState.steering * 1.4;
 
   rightVec.crossVectors(frontVec, upWorld).normalize();
-  const desiredCamera = car.position.clone()
-    .addScaledVector(frontVec, -6.2)
-    .addScaledVector(rightVec, 0.25);
-  desiredCamera.y += 3.0;
-  camera.position.lerp(desiredCamera, Math.min(1, dt * 7));
-  const lookAt = car.position.clone().addScaledVector(frontVec, 7.0);
-  lookAt.y += 1.1;
-  camera.lookAt(lookAt);
+  _desiredCam.copy(car.position).addScaledVector(frontVec, -6.2).addScaledVector(rightVec, 0.25);
+  _desiredCam.y += 2.95;
+  camera.position.lerp(_desiredCam, 1 - Math.exp(-7 * dt));
+  _lookAt.copy(car.position).addScaledVector(frontVec, 7.0);
+  _lookAt.y += 1.05;
+  camera.lookAt(_lookAt);
 
+  const targetFov = 66 + Math.min(9, Math.abs(carState.speed) * 0.3);
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5, dt);
+    camera.updateProjectionMatrix();
+  }
+
+  hudSpeedVal.textContent = String(Math.round(Math.abs(carState.speed) * 3.6));
+  hudSpeedUnit.textContent = 'km/h';
+  engineAudio.update(Math.abs(carState.speed), true);
   updateStreetLabel(car.position.x, car.position.z, now);
-  const gps = threeToGPS(car.position.x, car.position.z);
-  if (mmLat) mmLat.textContent = gps.lat.toFixed(5) + '°';
-  if (mmLon) mmLon.textContent = gps.lon.toFixed(5) + '°';
-  const altM = Math.round(car.position.y) + 690;
-  if (mmAlt) mmAlt.textContent = altM + ' m';
+  drawRadar(car.position.x, car.position.z, carState.heading, now);
+  updateGpsDisplay(car.position.x, groundY, car.position.z);
+}
+
+function updateAerial(dt, now) {
+  const fast = keys['ShiftLeft'] || keys['ShiftRight'];
+  const panSpeed = (fast ? 160 : 85) * (aerialState.distance / 200);
+  const fX = -Math.sin(aerialState.azimuth);
+  const fZ = -Math.cos(aerialState.azimuth);
+  const rX = Math.cos(aerialState.azimuth);
+  const rZ = -Math.sin(aerialState.azimuth);
+
+  let panX = 0;
+  let panZ = 0;
+  if (keys['KeyW'] || keys['ArrowUp'])    { panX += fX; panZ += fZ; }
+  if (keys['KeyX'] || keys['ArrowDown'])  { panX -= fX; panZ -= fZ; }
+  if (keys['KeyA'] || keys['ArrowLeft'])  { panX -= rX; panZ -= rZ; }
+  if (keys['KeyD'] || keys['ArrowRight']) { panX += rX; panZ += rZ; }
+
+  const pLen = Math.hypot(panX, panZ);
+  if (pLen > 0) {
+    aerialState.targetX = THREE.MathUtils.clamp(aerialState.targetX + (panX / pLen) * panSpeed * dt, -680, 680);
+    aerialState.targetZ = THREE.MathUtils.clamp(aerialState.targetZ + (panZ / pLen) * panSpeed * dt, -680, 680);
+  }
+  if (keys['KeyE']) aerialState.distance = THREE.MathUtils.clamp(aerialState.distance - 140 * dt, 36, 720);
+  if (keys['KeyQ']) aerialState.distance = THREE.MathUtils.clamp(aerialState.distance + 140 * dt, 36, 720);
+
+  const groundY = sampleWorldY(aerialState.targetX, aerialState.targetZ);
+  const cosEl = Math.cos(aerialState.elevation);
+  const sinEl = Math.sin(aerialState.elevation);
+  _desiredCam.set(
+    aerialState.targetX - fX * aerialState.distance * cosEl,
+    groundY + aerialState.distance * sinEl,
+    aerialState.targetZ - fZ * aerialState.distance * cosEl
+  );
+  camera.position.lerp(_desiredCam, 1 - Math.exp(-9 * dt));
+  _lookAt.set(aerialState.targetX, groundY + 4, aerialState.targetZ);
+  camera.lookAt(_lookAt);
+
+  hudSpeedVal.textContent = String(Math.round(aerialState.distance));
+  hudSpeedUnit.textContent = 'm zoom';
+  engineAudio.update(0, false);
+  updateStreetLabel(aerialState.targetX, aerialState.targetZ, now);
+  drawRadar(aerialState.targetX, aerialState.targetZ, aerialState.azimuth, now);
+  updateGpsDisplay(aerialState.targetX, groundY, aerialState.targetZ);
+}
+
+// ── Loop Principal ────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+let elapsedTimeSec = 0;
+
+function afterDraw(cb) {
+  const gl = renderer.getContext();
+  if (!gl || typeof gl.fenceSync !== 'function') {
+    window.setTimeout(cb, 80);
+    return;
+  }
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  const poll = () => {
+    const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+    if (state === gl.UNSIGNALED) {
+      window.setTimeout(poll, 5);
+    } else {
+      if (sync) gl.deleteSync(sync);
+      window.setTimeout(cb, 80);
+    }
+  };
+  window.setTimeout(poll, 5);
 }
 
 function animate() {
-  requestAnimationFrame(animate);
-  const dt  = clock.getDelta();
+  if (contextLost) {
+    requestAnimationFrame(animate);
+    return;
+  }
+  const dt = Math.min(clock.getDelta(), 0.08);
+  elapsedTimeSec += dt;
   const now = performance.now();
 
-  if (isLocked && travelMode === 'walk') {
-    const speed = keys['ShiftLeft'] || keys['ShiftRight'] ? RUN_SPEED : WALK_SPEED;
-
-    // Vetor frontal correto para Three.js:
-    // Câmera aponta em -Z quando yaw=0, então front = (-sin, 0, -cos)
-    frontVec.set(
-      -Math.sin(yaw),
-      0,
-      -Math.cos(yaw)
-    );
-
-    // Vetor direita = cross(front, up) — sem negar
+  if (isExploring && travelMode === 'walk') {
+    const running = keys['ShiftLeft'] || keys['ShiftRight'];
+    const speed = running ? RUN_SPEED : WALK_SPEED;
+    frontVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     rightVec.crossVectors(frontVec, upWorld).normalize();
-
     moveDir.set(0, 0, 0);
-    if (keys['KeyW'] || keys['ArrowUp'])    moveDir.addScaledVector(frontVec,  1);
+    if (keys['KeyW'] || keys['ArrowUp'])    moveDir.addScaledVector(frontVec, 1);
     if (keys['KeyX'] || keys['ArrowDown'])  moveDir.addScaledVector(frontVec, -1);
     if (keys['KeyA'] || keys['ArrowLeft'])  moveDir.addScaledVector(rightVec, -1);
-    if (keys['KeyD'] || keys['ArrowRight']) moveDir.addScaledVector(rightVec,  1);
+    if (keys['KeyD'] || keys['ArrowRight']) moveDir.addScaledVector(rightVec, 1);
 
-    if (moveDir.lengthSq() > 0) moveDir.normalize();
-    moveDir.multiplyScalar(speed * dt);
-
-    camera.position.x += moveDir.x;
-    camera.position.z += moveDir.z;
-
-    // Tecla E: ajuste manual de elevação (subir / descer vista para encostas)
-    if (keys['KeyE'])       camera.position.y += VERT_SPEED * dt;
-    if (keys['KeyQ'])       camera.position.y -= VERT_SPEED * dt;
-
-    // ── Snap de terreno: câmera flutua 1.72 m acima do solo real ────────────
-    if (modelMesh) {
-      // Raycast de cima (margem de 80 unidades para ladeiras íngremes)
-      const snapOrigin = new THREE.Vector3(camera.position.x, camera.position.y + 80, camera.position.z);
-      raycasterGround.set(snapOrigin, new THREE.Vector3(0, -1, 0));
-      raycasterGround.far = 200;
-      const hits = raycasterGround.intersectObjects(modelMesh.children, true);
-      if (hits.length > 0) {
-        const targetY = hits[0].point.y + EYE_HEIGHT;
-        // Suavização cossenoidal: sobe rápido (escada/morro), desce suave
-        const diff = targetY - camera.position.y;
-        const alpha = diff > 0 ? Math.min(1, dt * 14) : Math.min(1, dt * 6);
-        camera.position.y += diff * alpha;
-      }
+    let activeSpeed = 0;
+    if (moveDir.lengthSq() > 0) {
+      moveDir.normalize().multiplyScalar(speed * dt);
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveDir.x, -695, 695);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z + moveDir.z, -695, 695);
+      activeSpeed = speed;
     }
 
-    // Atualiza label de rua próxima
+    const groundY = sampleWorldY(camera.position.x, camera.position.z);
+    const walkAsph = urban?.isOnAsphaltWorld(camera.position.x, camera.position.z) ? 0.28 : 0;
+    if (keys['KeyE']) camera.position.y += 12 * dt;
+    else if (keys['KeyQ']) camera.position.y -= 12 * dt;
+    else {
+      const targetY = groundY + walkAsph + EYE_HEIGHT;
+      const lambda = targetY > camera.position.y ? 14 : 7;
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, lambda, dt);
+    }
+
+    hudSpeedVal.textContent = String(Math.round(activeSpeed * 3.6));
+    hudSpeedUnit.textContent = 'km/h';
+    engineAudio.update(0, false);
     updateStreetLabel(camera.position.x, camera.position.z, now);
-
-    // Atualiza mini-mapa GPS
-    const gps = threeToGPS(camera.position.x, camera.position.z);
-    if (mmLat) mmLat.textContent = gps.lat.toFixed(5) + '°';
-    if (mmLon) mmLon.textContent = gps.lon.toFixed(5) + '°';
-    const altM = Math.round((camera.position.y - EYE_HEIGHT) * 1) + 690; // aprox altitude SRTM30 local
-    if (mmAlt) mmAlt.textContent = altM + ' m';
-  }
-
-  if (isLocked && travelMode === 'drive') {
+    drawRadar(camera.position.x, camera.position.z, yaw, now);
+    updateGpsDisplay(camera.position.x, groundY, camera.position.z);
+    triggerStreetViewStream(camera.position.x, camera.position.z);
+  } else if (isExploring && travelMode === 'drive') {
     updateDrive(dt, now);
+    triggerStreetViewStream(car.position.x, car.position.z);
+  } else if (isExploring && travelMode === 'aerial') {
+    updateAerial(dt, now);
+    triggerStreetViewStream(aerialState.targetX, aerialState.targetZ);
   }
+
+  const focusX = travelMode === 'drive' ? car.position.x : travelMode === 'aerial' ? aerialState.targetX : camera.position.x;
+  const focusZ = travelMode === 'drive' ? car.position.z : travelMode === 'aerial' ? aerialState.targetZ : camera.position.z;
+  atmosphere.update(elapsedTimeSec, focusX, focusZ);
+  routeVisuals.update(dt, elapsedTimeSec);
 
   renderer.render(scene, camera);
+  if (isSoftwareGl) afterDraw(animate);
+  else requestAnimationFrame(animate);
 }
-
 animate();
 
-// ── Resize ────────────────────────────────────────────────────────────────────
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
 });
 </script>
 </body>
 </html>
-
