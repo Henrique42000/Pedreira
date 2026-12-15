@@ -5480,6 +5480,169 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     }
   }
 
+  // ── 9. Camadas Oficiais 1:1000 do Geoportal (Calçadas, Muros, Rochas, Escadarias) ──
+  const geoportal1kGroup = new THREE.Group();
+  geoportal1kGroup.name = 'geoportal_1k_urbano';
+  group.add(geoportal1kGroup);
+
+  const loadJsonOpt = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [gpPasseios, gpDelim, gpRochas, gpEscadarias] = await Promise.all([
+    loadJsonOpt('referencias_satelite/geoportal_edgv_1000_passeio_poligono_pedreira.geojson'),
+    loadJsonOpt('referencias_satelite/geoportal_edgv_1000_delimitacao_fisica_linha_pedreira.geojson'),
+    loadJsonOpt('referencias_satelite/geoportal_edgv_1000_rocha_poligono_pedreira.geojson'),
+    loadJsonOpt('referencias_satelite/geoportal_edgv_1000_escadaria_poligono_pedreira.geojson'),
+  ]);
+
+  const addTerrainPolygonGroup = (gj, targetGroup, color, roughness, elevTop, elevDrop, skipNearRef = false) => {
+    if (!gj?.features?.length) return 0;
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    let count = 0;
+
+    for (const feat of gj.features) {
+      const geom = feat?.geometry;
+      if (!geom) continue;
+      const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : [];
+      for (const poly of polys) {
+        if (!poly[0] || poly[0].length < 3) continue;
+        const pts = poly[0].map((c) => utmToLocal(c[0], c[1]));
+        if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.01) {
+          pts.pop();
+        }
+        if (pts.length < 3) continue;
+        let cx = 0, cy = 0;
+        for (const p of pts) { cx += p[0]; cy += p[1]; }
+        cx /= pts.length; cy /= pts.length;
+        if (!clampXY(cx, cy)) continue;
+        if (skipNearRef && Math.hypot(cx - (-206.0), cy - 194.0) < 16.0) continue;
+
+        let zMin = Infinity, zSum = 0;
+        for (const p of pts) {
+          const z = sampleElev(p[0], p[1]);
+          if (z < zMin) zMin = z;
+          zSum += z;
+        }
+        const zMed = zSum / pts.length;
+        const zTop = zMed + elevTop;
+        const zBot = zMin - elevDrop;
+
+        const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
+        const tris = THREE.ShapeUtils.triangulateShape(shape.getPoints(), []);
+        const baseV = pos.length / 3;
+        for (const p of pts) {
+          pos.push(p[0], p[1], zTop);
+          uvs.push(p[0] * 0.25, p[1] * 0.25);
+        }
+        for (const t of tris) {
+          idx.push(baseV + t[0], baseV + t[1], baseV + t[2]);
+        }
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i];
+          const b = pts[(i + 1) % pts.length];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < 0.05) continue;
+          const v0 = pos.length / 3;
+          pos.push(a[0], a[1], zBot, b[0], b[1], zBot, b[0], b[1], zTop, a[0], a[1], zTop);
+          uvs.push(0, 0, len * 0.25, 0, len * 0.25, 1, 0, 1);
+          idx.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+        }
+        count++;
+      }
+    }
+    if (idx.length) {
+      const mesh = new THREE.Mesh(
+        buildGeometryFromBuffers(pos, uvs, null, idx),
+        new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02, side: THREE.DoubleSide })
+      );
+      mesh.receiveShadow = true;
+      mesh.castShadow = elevTop > 0.25;
+      targetGroup.add(mesh);
+    }
+    return count;
+  };
+
+  addTerrainPolygonGroup(gpPasseios, geoportal1kGroup, 0xc4c2ba, 0.92, 0.07, 0.14, true);
+  addTerrainPolygonGroup(gpRochas, geoportal1kGroup, 0x605e5c, 0.96, 0.60, 0.40, false);
+  addTerrainPolygonGroup(gpEscadarias, geoportal1kGroup, 0xb9a88c, 0.92, 0.18, 0.22, false);
+
+  if (gpDelim?.features?.length) {
+    const wallBuckets = {
+      GE_MURO: { pos: [], uvs: [], idx: [], w: 0.22, h: 1.75, color: 0xbcb6aa },
+      GE_MURO_DE_ARRIMO: { pos: [], uvs: [], idx: [], w: 0.34, h: 2.25, color: 0x8e8c86 },
+      GE_CERCA: { pos: [], uvs: [], idx: [], w: 0.10, h: 1.25, color: 0x765c42 },
+    };
+    for (const feat of gpDelim.features) {
+      const layer = String(feat?.properties?.LAYER || '');
+      const bucket = wallBuckets[layer];
+      if (!bucket) continue;
+      const geom = feat?.geometry;
+      if (!geom) continue;
+      const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [];
+      for (const line of lines) {
+        if (!line || line.length < 2) continue;
+        for (let i = 0; i < line.length - 1; i++) {
+          const a = utmToLocal(line[i][0], line[i][1]);
+          const b = utmToLocal(line[i + 1][0], line[i + 1][1]);
+          const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (segLen < 0.3) continue;
+          const nSub = Math.max(1, Math.ceil(segLen / 5.0));
+          for (let s = 0; s < nSub; s++) {
+            const t0 = s / nSub;
+            const t1 = (s + 1) / nSub;
+            const p0 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0];
+            const p1 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+            const mx = 0.5 * (p0[0] + p1[0]);
+            const my = 0.5 * (p0[1] + p1[1]);
+            if (!clampXY(mx, my)) continue;
+            // Preservar muro/portões da casa de referência na Travessa Pardal, 39
+            if (Math.hypot(mx - (-206.0), my - 194.0) < 16.5) continue;
+            if (isInsidePrePoly(mx, my, preViarioPolys)) continue;
+
+            const dx = p1[0] - p0[0];
+            const dy = p1[1] - p0[1];
+            const sl = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / sl) * (bucket.w * 0.5);
+            const ny = (dx / sl) * (bucket.w * 0.5);
+            const z0 = sampleElev(p0[0], p0[1]) - 0.12;
+            const z1 = sampleElev(p1[0], p1[1]) - 0.12;
+            const z0t = z0 + bucket.h + 0.12;
+            const z1t = z1 + bucket.h + 0.12;
+
+            const v0 = bucket.pos.length / 3;
+            bucket.pos.push(
+              p0[0] + nx, p0[1] + ny, z0, p1[0] + nx, p1[1] + ny, z1, p1[0] + nx, p1[1] + ny, z1t, p0[0] + nx, p0[1] + ny, z0t,
+              p0[0] - nx, p0[1] - ny, z0, p1[0] - nx, p1[1] - ny, z1, p1[0] - nx, p1[1] - ny, z1t, p0[0] - nx, p0[1] - ny, z0t,
+              p0[0] + nx, p0[1] + ny, z0t, p1[0] + nx, p1[1] + ny, z1t, p1[0] - nx, p1[1] - ny, z1t, p0[0] - nx, p0[1] - ny, z0t
+            );
+            const uR = Math.max(0.25, sl / 3.0);
+            bucket.uvs.push(
+              0, 0, uR, 0, uR, 1, 0, 1,
+              0, 0, uR, 0, uR, 1, 0, 1,
+              0, 0, uR, 0, uR, 0.15, 0, 0.15
+            );
+            bucket.idx.push(
+              v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3,
+              v0 + 4, v0 + 6, v0 + 5, v0 + 4, v0 + 7, v0 + 6,
+              v0 + 8, v0 + 9, v0 + 10, v0 + 8, v0 + 10, v0 + 11
+            );
+          }
+        }
+      }
+    }
+    for (const [layer, b] of Object.entries(wallBuckets)) {
+      if (!b.idx.length) continue;
+      const m = new THREE.Mesh(
+        buildGeometryFromBuffers(b.pos, b.uvs, null, b.idx),
+        new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.94, metalness: 0.02 })
+      );
+      m.name = `geoportal_${layer.toLowerCase()}`;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      geoportal1kGroup.add(m);
+    }
+  }
+
   // Índice espacial de asfalto (OSM + Geoportal) em mundo Three.js para condução do kart
   const ROAD_CELL = 16;
   const roadPolyBuckets = new Map();
