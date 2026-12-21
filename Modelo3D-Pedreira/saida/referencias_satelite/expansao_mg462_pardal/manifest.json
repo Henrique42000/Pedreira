@@ -1,0 +1,138 @@
+{
+  "28675": [
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28675_2025-08_0.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "IDdiiVFIJyaFvNWVFluUMg",
+      "heading": 234,
+      "angleType": "obliquo",
+      "distM": 11.7
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28675_2025-08_1.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "72YW4mf47xP-EQgJF7KCjw",
+      "heading": 279,
+      "angleType": "frontal",
+      "distM": 28
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28675_2023-08_2.jpg",
+      "dateLabel": "2023-08",
+      "panoId": "WWqPnFN4gBiWlkyMTrKgUg",
+      "heading": 235,
+      "angleType": "obliquo_historico",
+      "distM": 13.2
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28675_2022-07_3.jpg",
+      "dateLabel": "2022-07",
+      "panoId": "zs9_FgwtgQTDJ0eHAdVMIQ",
+      "heading": 282,
+      "angleType": "historico",
+      "distM": 28.7
+    }
+  ],
+  "28683": [
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28683_2025-08_0.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "iJcbu_e2XnxdY2eXKDaXGA",
+      "heading": 63,
+      "angleType": "obliquo",
+      "distM": 12.4
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28683_2025-08_1.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "liRyHVas3T_Kf6s2hqR5Gw",
+      "heading": 36,
+      "angleType": "obliquo",
+      "distM": 19.2
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28683_2025-08_2.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "X45NYXK4HKMxhsR8QpeB2w",
+      "heading": 129,
+      "angleType": "obliquo",
+      "distM": 21.9
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28683_2023-08_3.jpg",
+      "dateLabel": "2023-08",
+      "panoId": "hI0Vy3BQL_TkIsxJFbXexg",
+      "heading": 129,
+      "angleType": "obliquo_historico",
+      "distM": 22.3
+    }
+  ],
+  "28704": [
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28704_2025-08_0.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "IDdiiVFIJyaFvNWVFluUMg",
+      "heading": 330,
+      "angleType": "obliquo",
+      "distM": 16.1
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28704_2025-08_1.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "qJztbSTqHEHJdoHhDRxfAA",
+      "heading": 264,
+      "angleType": "frontal",
+      "distM": 20.3
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28704_2023-08_2.jpg",
+      "dateLabel": "2023-08",
+      "panoId": "WWqPnFN4gBiWlkyMTrKgUg",
+      "heading": 324,
+      "angleType": "obliquo_historico",
+      "distM": 16.2
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28704_2022-05_3.jpg",
+      "dateLabel": "2022-05",
+      "panoId": "Tnou6BkdDKNvMYqaNrLd_g",
+      "heading": 318,
+      "angleType": "obliquo_historico",
+      "distM": 17.2
+    }
+  ],
+  "28785": [
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28785_2025-08_0.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "LhPvf58Lk4Q1Rab2CdRRQA",
+      "heading": 86,
+      "angleType": "obliquo",
+      "distM": 8.1
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28785_2025-08_1.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "qJztbSTqHEHJdoHhDRxfAA",
+      "heading": 31,
+      "angleType": "obliquo",
+      "distM": 12.4
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28785_2025-08_2.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "41L9idH9wBLzwWg5P09LHw",
+      "heading": 139,
+      "angleType": "obliquo",
+      "distM": 12.8
+    },
+    {
+      "url": "referencias_satelite/expansao_mg462_pardal/28785_2025-08_3.jpg",
+      "dateLabel": "2025-08",
+      "panoId": "fgPfAV0QLfGOxCIonpT-uA",
+      "heading": 222,
+      "angleType": "frontal",
+      "distM": 33.1
+    }
+  ]
+}

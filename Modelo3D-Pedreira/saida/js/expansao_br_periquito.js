@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { computeRigidPoleAssembly } from '/lib/pole_classifier.js';
 
 export const CUSTOM_EXPANSAO_BIDS = new Set([
   'gp1k_28637',
@@ -11,10 +12,31 @@ export const CUSTOM_EXPANSAO_BIDS = new Set([
   'gp1k_28778',
   'gp1k_28782',
   'gp1k_28783',
+  'gp1k_28683',
+  'gp1k_28704',
+  'gp1k_28785',
 ]);
 
 // Fotos multi-ângulo e multi-ano (2012–2025) verificadas no Street View para expansão Rua Periquito & início da BR (MG-462)
 export const EXPANSAO_PHOTO_SETS = {
+  gp1k_28683: [
+    { url: 'referencias_satelite/expansao_mg462_pardal/28683_2025-08_0.jpg', dateLabel: '2025-08', source: 'Street View · Muro Bloco Cinza #108 & Tijolo Baiano', panoId: 'iJcbu_e2XnxdY2eXKDaXGA', heading: 205 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28683_2025-08_1.jpg', dateLabel: '2025-08', source: 'Street View · Vista Oblíqua #108 (2025)', panoId: 'liRyHVas3T_Kf6s2hqR5Gw', heading: 215 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28683_2025-08_2.jpg', dateLabel: '2025-08', source: 'Street View · Lateral & Rua Periquito (2025)', panoId: 'X45NYXK4HKMxhsR8QpeB2w', heading: 185 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28683_2023-08_3.jpg', dateLabel: '2023-08', source: 'Street View Histórico · Casa #108 (2023)', panoId: 'hI0Vy3BQL_TkIsxJFbXexg', heading: 200 },
+  ],
+  gp1k_28704: [
+    { url: 'referencias_satelite/expansao_mg462_pardal/28704_2025-08_1.jpg', dateLabel: '2025-08', source: 'Street View · Frontal Tijolo & Janela Grade Losango', panoId: 'qJztbSTqHEHJdoHhDRxfAA', heading: 133 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28704_2025-08_0.jpg', dateLabel: '2025-08', source: 'Street View · Vista Oblíqua Norte (2025)', panoId: 'IDdiiVFIJyaFvNWVFluUMg', heading: 155 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28704_2023-08_2.jpg', dateLabel: '2023-08', source: 'Street View Histórico · Fachada Trav. Pardal (2023)', panoId: 'WWqPnFN4gBiWlkyMTrKgUg', heading: 145 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28704_2022-05_3.jpg', dateLabel: '2022-05', source: 'Street View Histórico · Muro & Garagem (2022)', panoId: 'Tnou6BkdDKNvMYqaNrLd_g', heading: 140 },
+  ],
+  gp1k_28785: [
+    { url: 'referencias_satelite/expansao_mg462_pardal/28785_2025-08_3.jpg', dateLabel: '2025-08', source: 'Street View · Muro Reboco, Portão Cinza & Tijolo (MG-462)', panoId: 'fgPfAV0QLfGOxCIonpT-uA', heading: 187 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28785_2025-08_0.jpg', dateLabel: '2025-08', source: 'Street View · Vista MG-462 Norte (2025)', panoId: 'LhPvf58Lk4Q1Rab2CdRRQA', heading: 205 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28785_2025-08_1.jpg', dateLabel: '2025-08', source: 'Street View · Perspectiva Esquina (2025)', panoId: 'qJztbSTqHEHJdoHhDRxfAA', heading: 55 },
+    { url: 'referencias_satelite/expansao_mg462_pardal/28785_2025-08_2.jpg', dateLabel: '2025-08', source: 'Street View · Lateral Superior (2025)', panoId: '41L9idH9wBLzwWg5P09LHw', heading: 195 },
+  ],
   gp1k_28637: [
     {
       url: 'referencias_satelite/expansao_br_periquito/28637_front_2025-08_0.jpg',
@@ -577,9 +599,11 @@ function addFrameBox(parent, frame, u0, u1, v0, v1, z0, z1, mat, cast = true) {
   const hZ = Math.max(0.03, Math.abs(z1 - z0));
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(wU, wV, hZ), mat);
   mesh.position.set(wx, wy, 0.5 * (z0 + z1));
+  const det = frame.ux * frame.ny - frame.uy * frame.nx;
+  const ySign = det >= 0 ? 1 : -1;
   const m4 = new THREE.Matrix4().makeBasis(
     new THREE.Vector3(frame.ux, frame.uy, 0),
-    new THREE.Vector3(frame.nx, frame.ny, 0),
+    new THREE.Vector3(frame.nx * ySign, frame.ny * ySign, 0),
     new THREE.Vector3(0, 0, 1)
   );
   mesh.quaternion.setFromRotationMatrix(m4);
@@ -831,6 +855,7 @@ export function buildExpansaoBrPeriquito({
     // Térreo frente: porta madeira esquerda, medidor 39, 2 portões canelados cinza + trilho
     addFrameBox(g28640, f, 0.32, 1.48, -0.08, 0.12, zBase + 0.02, zBase + 2.28, mats.matWoodDoor);
     addFrameBox(g28640, f, 1.62, 1.98, -0.14, 0.04, zBase + 1.22, zBase + 1.74, mats.matMeterBox);
+    addFrameBox(g28640, f, 1.76, 1.84, -0.12, -0.02, zBase + 1.72, zTop2 + 0.35, mats.matGalvMetal);
     addFrameBox(g28640, f, 2.08, 4.72, -0.08, 0.12, zBase + 0.02, zBase + 2.32, mats.matGrayGate);
     addFrameBox(g28640, f, 4.82, 7.65, -0.08, 0.12, zBase + 0.02, zBase + 2.32, mats.matGrayGate);
     addFrameBox(g28640, f, 0.28, 7.72, -0.14, -0.02, zBase + 2.33, zBase + 2.41, mats.matGalvMetal);
@@ -976,17 +1001,21 @@ export function buildExpansaoBrPeriquito({
     addFrameBox(g28718, f, 0.0, 0.26, 0.22, 3.5, zPortalTop - 0.36, zPortalTop, mats.matConcrete);
     addFrameBox(g28718, f, f.len - 0.28, f.len, 0.22, 3.5, zPortalTop - 0.36, zPortalTop, mats.matConcrete);
 
-    // Casa recuada atrás do quintal (#183): térreo em ocre envelhecido + 2º pav tijolo cerâmico
-    const fHouse = makeWallFrame(-190.17, 221.80, -189.19, 218.58, -197.0, 221.0);
-    addPolyExtrude(g28718, ptsMain, zFound, zBase + 0.05, mats.matFoundation);
-    addPolyExtrude(g28718, ptsMain, zBase, zHouseFloor2, mats.matOchre183);
-    addPolyExtrude(g28718, ptsMain, zHouseFloor2, zHouseTop, mats.matBrick);
-    // Pilastra central manchada + porta madeira + janela losango no térreo recuado (v ~ 3.25)
-    addFrameBox(g28718, fHouse, 1.35, 1.65, 3.15, 3.45, zBase, zHouseFloor2, mats.matConcreteDark);
-    addFrameBox(g28718, fHouse, 0.38, 1.24, 3.15, 3.45, zBase + 0.05, zBase + 2.15, mats.matWoodDoor);
-    addFrameBox(g28718, fHouse, 1.82, 3.02, 3.15, 3.45, zBase + 0.92, zBase + 2.08, mats.matDiamond183);
+    // Casa recuada atrás do quintal (#183 em gp1k_28718): térreo em ocre envelhecido + 2º pav tijolo cerâmico
+    addFrameBox(g28718, f, 0.0, f.len, 3.30, 8.35, zFound, zHouseFloor2, mats.matOchre183);
+    addFrameBox(g28718, f, 0.0, f.len, 3.30, 8.35, zHouseFloor2, zHouseTop, mats.matBrick);
+    // Pilastra central manchada + porta madeira + janela losango na face frontal da casa recuada (v ~ 3.22..3.34)
+    addFrameBox(g28718, f, 1.35, 1.65, 3.16, 3.34, zBase, zHouseFloor2, mats.matConcreteDark);
+    addFrameBox(g28718, f, 0.38, 1.24, 3.18, 3.34, zBase + 0.05, zBase + 2.15, mats.matWoodDoor);
+    addFrameBox(g28718, f, 1.82, 3.02, 3.18, 3.34, zBase + 0.92, zBase + 2.08, mats.matDiamond183);
+    addSlopedSlabRoof(g28718, f, -0.1, f.len + 0.1, 3.2, 8.5, zHouseTop + 0.35, zHouseTop + 0.05, 0.10, mats.matFibro);
 
-    addSlopedSlabRoof(g28718, fHouse, -0.1, fHouse.len + 0.1, 3.2, 10.2, zHouseTop + 0.35, zHouseTop + 0.05, 0.10, mats.matFibro);
+    // Anexo contíguo ao norte (gp1k_28719): térreo reboco creme + platibanda telha colonial + 2º pav tijolo cerâmico
+    const fHouse = makeWallFrame(-190.17, 221.80, -189.06, 225.00, -197.0, 221.0);
+    addPolyExtrude(g28718, ptsMain, zFound, zBase + 0.05, mats.matFoundation);
+    addPolyExtrude(g28718, ptsMain, zBase, zHouseFloor2, mats.matBeige39);
+    addPolyExtrude(g28718, ptsMain, zHouseFloor2, zHouseTop, mats.matBrick);
+    addSlopedSlabRoof(g28718, fHouse, -0.1, fHouse.len + 0.1, -0.25, 4.2, zHouseFloor2 + 0.25, zHouseFloor2 - 0.12, 0.10, mats.matTileRoof);
 
     expGroup.add(g28718);
     registerCustomWallAndPick(
@@ -1060,13 +1089,13 @@ export function buildExpansaoBrPeriquito({
     addPolyExtrude(gEast, pts783, zFound, zTopMain, mats.matEastBeige);
 
     // Janela blindex com cortina verde no bloco norte + janela escura/cortina bege + pequeno respiro
-    const fUpper = makeWallFrame(-180.60, 215.62, -182.24, 222.53, -174.0, 218.0);
-    addFrameBox(gEast, fUpper, 1.65, 3.95, -0.08, 0.12, zWallRetain + 0.55, zWallRetain + 1.85, mats.matAlumCurtain);
-    addFrameBox(gEast, fEast, 5.45, 7.15, 0.90, 1.25, zWallRetain + 0.25, zWallRetain + 1.75, mats.matDarkInterior);
-    addFrameBox(gEast, fEast, 3.85, 4.45, 0.22, 0.45, zWallRetain + 1.55, zWallRetain + 2.15, mats.matDarkInterior);
+    const fUpper = makeWallFrame(-181.14, 218.13, -182.24, 222.53, -174.0, 220.0);
+    addFrameBox(gEast, fUpper, 1.05, 3.35, -0.10, 0.12, zWallRetain + 0.55, zWallRetain + 1.85, mats.matAlumCurtain);
+    addFrameBox(gEast, fEast, 6.95, 8.65, -0.98, -0.68, zWallRetain + 0.25, zWallRetain + 1.75, mats.matDarkInterior);
+    addFrameBox(gEast, fEast, 4.15, 4.75, 0.52, 0.72, zWallRetain + 1.55, zWallRetain + 2.15, mats.matDarkInterior);
 
     // Lajes/fibrocimento dos blocos leste
-    addSlopedSlabRoof(gEast, fEast, 2.1, fEast.len + 0.1, 0.85, 8.8, zTopMain + 0.40, zTopMain + 0.02, 0.10, mats.matFibro);
+    addSlopedSlabRoof(gEast, fEast, 2.1, fEast.len + 0.1, -0.85, 8.8, zTopMain + 0.40, zTopMain + 0.02, 0.10, mats.matFibro);
 
     expGroup.add(gEast);
     registerCustomWallAndPick(
@@ -1103,16 +1132,22 @@ export function buildExpansaoBrPeriquito({
   //    + Cruzamento aéreo conectando à Travessa Pardal
   // ═══════════════════════════════════════════════════════════════════════════
   const poleConfigs = [
-    { x: -179.5, y: 209.8, duploT: false, yaw: 0.35 }, // Esquina MG-462 × Rua Pardal (28778 foto)
-    { x: -219.4, y: 194.2, duploT: true, yaw: -0.35 }, // Poste perfurado Duplo-T na Rua Periquito em frente #39 (28640 foto)
+    { x: -179.5, y: 209.8, duploT: false, yaw: 0.35, h: 7.8 }, // Esquina MG-462 × Rua Pardal (28778 foto)
+    { x: -219.4, y: 194.2, duploT: true, yaw: 1.22, h: 7.6 }, // Poste perfurado Duplo-T na Rua Periquito em frente #39 (28640 foto)
   ];
   const poleTops = [];
   for (const pc of poleConfigs) {
-    const pz = sampleElev(pc.x, pc.y) + 0.16;
+    const pz = sampleElev(pc.x, pc.y) + 0.08;
+    const asm = computeRigidPoleAssembly(pc.x, pc.y, pz, pc.yaw, {
+      shaftHeight: pc.h,
+      armLength: 1.28,
+      armHeight: pc.h - 0.55,
+      lampLen: 0.48,
+    });
     if (pc.duploT) {
       const colMat = mats.matConcrete;
-      const flangeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, 7.6), colMat);
-      flangeL.position.set(pc.x, pc.y, pz + 3.7);
+      const flangeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, asm.shaft.height), colMat);
+      flangeL.position.set(asm.shaft.x, asm.shaft.y, asm.shaft.z);
       flangeL.rotation.z = pc.yaw;
       flangeL.castShadow = true;
       expGroup.add(flangeL);
@@ -1124,32 +1159,30 @@ export function buildExpansaoBrPeriquito({
         expGroup.add(hole);
       }
     } else {
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.125, 7.8, 8), mats.matConcrete);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.125, asm.shaft.height, 8), mats.matConcrete);
       cyl.rotation.x = Math.PI / 2;
-      cyl.position.set(pc.x, pc.y, pz + 3.8);
+      cyl.position.set(asm.shaft.x, asm.shaft.y, asm.shaft.z);
       cyl.castShadow = true;
       expGroup.add(cyl);
     }
 
-    const crossArm = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.09, 0.09), mats.matGalvMetal);
-    crossArm.position.set(pc.x, pc.y, pz + 7.25);
-    crossArm.rotation.z = pc.yaw;
+    const crossArm = new THREE.Mesh(new THREE.BoxGeometry(asm.arm.length, 0.085, 0.09), mats.matGalvMetal);
+    crossArm.position.set(asm.arm.x, asm.arm.y, asm.arm.z);
+    crossArm.rotation.z = asm.arm.yaw;
     expGroup.add(crossArm);
 
-    const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.08), mats.matGalvMetal);
-    lampArm.position.set(pc.x - Math.sin(pc.yaw) * 0.45, pc.y + Math.cos(pc.yaw) * 0.45, pz + 6.25);
-    expGroup.add(lampArm);
+    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(asm.lamp.length, 0.18, 0.09), mats.matGalvMetal);
+    lampHead.position.set(asm.lamp.x, asm.lamp.y, asm.lamp.z);
+    lampHead.rotation.z = asm.lamp.yaw;
+    expGroup.add(lampHead);
 
-    poleTops.push(new THREE.Vector3(pc.x, pc.y, pz + 7.25));
+    poleTops.push(new THREE.Vector3(asm.wireAnchor.x, asm.wireAnchor.y, asm.wireAnchor.z));
   }
 
-  // Cruzamentos aéreos reais conectando aos postes da Travessa Pardal (-184.4, 209.6 e -215.2, 195.9)
+  // Ramal aéreo real do poste Duplo-T (-219.4, 194.2) para o padrão do sobrado nº 39 em frente (gp1k_28640)
+  // (Removidos ramais que apontavam para postes inexistentes da Travessa Pardal)
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x16191e });
-  const tvMouthTop = new THREE.Vector3(-184.4, 209.6, sampleElev(-184.4, 209.6) + 6.84);
-  const tvPeriquitoTop = new THREE.Vector3(-215.2, 195.9, sampleElev(-215.2, 195.9) + 6.84);
   const crossLinks = [
-    [poleTops[0], tvMouthTop],
-    [poleTops[1], tvPeriquitoTop],
     [poleTops[1], new THREE.Vector3(-219.6, 191.5, sampleElev(-219.6, 191.5) + 4.9)],
   ];
   for (const [pA, pB] of crossLinks) {
@@ -1158,6 +1191,77 @@ export function buildExpansaoBrPeriquito({
     const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
     expGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), wireMat));
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 5. EXPANSÃO SEQUENCIAL: MG-462 NORTE & TRAVESSA PARDAL (gp1k_28683, 28704, 28785, 28675)
+  // ═══════════════════════════════════════════════════════════════════════════
+  // gp1k_28683 (#108): Muro bloco cinza + portão branco canelado + volume superior tijolo baiano c/ telha ondulada
+  {
+    const f = makeWallFrame(-197.7, 183.6, -207.6, 185.6, -203.4, 185.2);
+    const z0 = sampleElev(-203.4, 182.5) - 0.5;
+    const zG = sampleElev(-202.5, 184.5) + 0.14;
+    // Muro frontal bloco de concreto cinza + portão canelado claro na esquerda
+    addFrameBox(expGroup, f, 0.0, 2.3, -0.1, 0.18, z0, zG + 2.25, mats.matGrayGate);
+    addFrameBox(expGroup, f, 2.3, 2.7, -0.16, 0.24, z0, zG + 2.42, mats.matConcrete);
+    addFrameBox(expGroup, f, 2.7, f.len, -0.12, 0.20, z0, zG + 2.32, mats.matConcreteBlock);
+    // Corpo principal tijolo baiano aparente + pilares de concreto + abertura
+    addFrameBox(expGroup, f, 0.6, f.len - 0.4, 0.9, 6.2, z0, zG + 2.65, mats.matOchre183);
+    addFrameBox(expGroup, f, 0.8, 7.6, 1.0, 5.4, zG + 2.65, zG + 5.10, mats.matBrick);
+    addFrameBox(expGroup, f, 0.78, 1.15, 0.95, 1.35, zG + 2.65, zG + 5.18, mats.matConcrete);
+    addFrameBox(expGroup, f, 7.25, 7.62, 0.95, 1.35, zG + 2.65, zG + 5.18, mats.matConcrete);
+    addFrameBox(expGroup, f, 2.9, 5.2, 0.92, 1.12, zG + 3.05, zG + 4.72, mats.matDarkInterior);
+    addSlopedSlabRoof(expGroup, f, 0.5, 7.9, 0.7, 5.65, zG + 5.02, zG + 5.48, 0.12, mats.matFibro);
+    // Caixa d'água azul apoiada sobre laje no telhado de gp1k_28683
+    const wtPad = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 0.24), mats.matConcrete);
+    wtPad.position.set(-203.2, 187.8, zG + 5.30);
+    wtPad.castShadow = true;
+    expGroup.add(wtPad);
+    const wt = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.58, 0.92, 14), mats.matBlueBasket);
+    wt.rotation.x = Math.PI / 2;
+    wt.position.set(-203.2, 187.8, zG + 5.88);
+    wt.castShadow = true;
+    expGroup.add(wt);
+  }
+
+  // gp1k_28704: Muro frontal bloco cerâmico inacabado + viga concreto + fachada interna reboco ocre c/ janela losango
+  {
+    const f = makeWallFrame(-200.7, 213.8, -210.5, 214.4, -206.0, 218.0);
+    const z0 = sampleElev(-205.5, 216.0) - 0.5;
+    const zG = sampleElev(-205.5, 214.2) + 0.14;
+    // Muro dianteiro tijolo baiano aberto + viga superior concreto
+    addFrameBox(expGroup, f, 0.0, f.len, -0.1, 0.16, z0, zG + 1.32, mats.matBrick);
+    addFrameBox(expGroup, f, 0.0, 1.4, -0.12, 0.20, zG + 1.32, zG + 3.2, mats.matBrick);
+    addFrameBox(expGroup, f, f.len - 1.4, f.len, -0.12, 0.20, zG + 1.32, zG + 3.2, mats.matBrick);
+    addFrameBox(expGroup, f, 0.0, f.len, -0.16, 0.26, zG + 3.05, zG + 3.45, mats.matConcrete);
+    // Corpo principal recuado reboco ocre com porta madeira e janela quadriculada com grade losango
+    addFrameBox(expGroup, f, 0.4, f.len - 0.4, 2.2, 8.2, z0, zG + 3.55, mats.matOchre183);
+    addFrameBox(expGroup, f, 2.1, 3.2, 2.12, 2.28, zG + 0.15, zG + 2.32, mats.matWoodDoor);
+    addFrameBox(expGroup, f, 4.7, 6.7, 2.12, 2.28, zG + 0.95, zG + 2.28, mats.matDiamond183);
+    addFrameBox(expGroup, f, 4.2, 4.5, 2.10, 2.32, z0, zG + 3.55, mats.matConcrete);
+    addSlopedSlabRoof(expGroup, f, 0.2, f.len - 0.2, 1.8, 8.4, zG + 3.55, zG + 3.92, 0.14, mats.matFibro);
+  }
+
+  // gp1k_28785 (MG-462 Norte): Muro alto reboco áspero + portão cinza escuro + tijolo superior c/ telha ondulada
+  {
+    const f = makeWallFrame(-174.6, 225.7, -183.9, 223.7, -179.0, 228.8);
+    const z0 = sampleElev(-179.0, 228.8) - 0.5;
+    const zG = sampleElev(-179.2, 224.8) + 0.14;
+    addFrameBox(expGroup, f, 0.0, 4.8, -0.14, 0.18, z0, zG + 2.55, mats.matConcrete);
+    addFrameBox(expGroup, f, 4.8, 8.3, -0.06, 0.16, z0, zG + 2.32, mats.matGrayGate);
+    addFrameBox(expGroup, f, 8.3, f.len, -0.14, 0.20, z0, zG + 2.58, mats.matConcrete);
+    addFrameBox(expGroup, f, 4.6, 8.5, -0.18, 0.28, zG + 2.32, zG + 2.66, mats.matConcreteDark);
+    // Guarda-corpo superior metálico improvisado sobre o muro
+    addFrameBox(expGroup, f, 0.2, 4.7, -0.02, 0.05, zG + 3.15, zG + 3.22, mats.matBlackSteel);
+    for (const uPost of [0.4, 2.4, 4.5]) {
+      addFrameBox(expGroup, f, uPost, uPost + 0.06, -0.02, 0.05, zG + 2.55, zG + 3.22, mats.matBlackSteel);
+    }
+    // Volume residencial superior em tijolo baiano + cobertura ondulada
+    addFrameBox(expGroup, f, 0.6, f.len - 0.6, 1.4, 6.8, z0, zG + 5.25, mats.matBrick);
+    addFrameBox(expGroup, f, 2.0, 4.4, 1.32, 1.48, zG + 3.45, zG + 4.75, mats.matWhitePvc);
+    addSlopedSlabRoof(expGroup, f, 0.4, f.len - 0.4, 1.1, 7.0, zG + 5.22, zG + 5.58, 0.12, mats.matFibro);
+  }
+
+  // Nota: gp1k_28675 coincide com a pegada da Casa de Referência (Travessa Pardal, 39) — preservada intacta no modelo original buildReferenceHouse.
 
   group.add(expGroup);
 }

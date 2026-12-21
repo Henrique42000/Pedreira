@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { computeRigidPoleAssembly } from '/lib/pole_classifier.js';
 
 export const CUSTOM_TV_PARDAL_BIDS = new Set([
   'gp1k_28720',
@@ -505,9 +506,11 @@ function addFrameBox(parent, frame, u0, u1, v0, v1, z0, z1, mat, cast = true) {
   const hZ = Math.max(0.03, Math.abs(z1 - z0));
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(wU, wV, hZ), mat);
   mesh.position.set(wx, wy, 0.5 * (z0 + z1));
+  const det = frame.ux * frame.ny - frame.uy * frame.nx;
+  const ySign = det >= 0 ? 1 : -1;
   const m4 = new THREE.Matrix4().makeBasis(
     new THREE.Vector3(frame.ux, frame.uy, 0),
-    new THREE.Vector3(frame.nx, frame.ny, 0),
+    new THREE.Vector3(frame.nx * ySign, frame.ny * ySign, 0),
     new THREE.Vector3(0, 0, 1)
   );
   mesh.quaternion.setFromRotationMatrix(m4);
@@ -1102,62 +1105,37 @@ export function buildTravessaPardalShowcase({
     }
   }
 
-  // Grelhas metálicas de drenagem pluvial na sarjeta / boca da BR e meio da ladeira
+  // Grelhas metálicas de drenagem pluvial rentes à sarjeta e inclinadas conforme o relevo real
   const grateSpecs = [
-    [-186.2, 206.3, 1.35, 0.55, -0.22],
-    [-195.8, 205.7, 1.25, 0.42, -0.28],
-    [-192.2, 203.2, 1.25, 0.42, -0.24],
+    [-186.2, 206.3, 1.15, 0.44, -0.22],
+    [-195.8, 205.7, 1.10, 0.38, -0.28],
+    [-192.2, 203.2, 1.10, 0.38, -0.24],
   ];
   for (const [gx, gy, gw, gd, gYaw] of grateSpecs) {
-    const gz = sampleElev(gx, gy) + 0.29;
-    const grate = new THREE.Mesh(new THREE.BoxGeometry(gw, gd, 0.06), mats.matBlackSteel);
-    grate.position.set(gx, gy, gz);
-    grate.rotation.z = gYaw;
+    const dx = Math.cos(gYaw) * 0.6;
+    const dy = Math.sin(gYaw) * 0.6;
+    const nx = -Math.sin(gYaw) * 0.25;
+    const ny = Math.cos(gYaw) * 0.25;
+    const zC = sampleElev(gx, gy) + 0.08;
+    const zF = sampleElev(gx + dx, gy + dy) + 0.08;
+    const zB = sampleElev(gx - dx, gy - dy) + 0.08;
+    const zL = sampleElev(gx + nx, gy + ny) + 0.08;
+    const zR = sampleElev(gx - nx, gy - ny) + 0.08;
+    const pitchY = -Math.atan2(zF - zB, 1.2);
+    const rollX = Math.atan2(zL - zR, 0.5);
+    const grate = new THREE.Mesh(new THREE.BoxGeometry(gw, gd, 0.045), mats.matBlackSteel);
+    grate.position.set(gx, gy, zC);
+    grate.rotation.order = 'ZYX';
+    grate.rotation.set(rollX, pitchY, gYaw);
     grate.receiveShadow = true;
     showcaseGroup.add(grate);
   }
 
-  // Rede elétrica aérea CEMIG específica da Travessa Pardal (3 postes reais + ramais)
-  const tvPoles = [
-    [-184.4, 209.6], // Boca Norte MG-462 × Tv. Pardal
-    [-197.8, 206.3], // Em frente ao nº 20 (poste padrão e distribuição)
-    [-215.2, 195.9], // Esquina Tv. Pardal × Rua Periquito
-  ];
-  const poleTops = [];
-  for (const [px, py] of tvPoles) {
-    const pz = sampleElev(px, py) + 0.16;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 7.2, 8), mats.matConcreteDark);
-    pole.rotation.x = Math.PI / 2;
-    pole.position.set(px, py, pz + 3.4);
-    pole.castShadow = true;
-    showcaseGroup.add(pole);
-
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.09, 0.09), mats.matGalvMetal);
-    arm.position.set(px, py, pz + 6.65);
-    arm.rotation.z = 0.45;
-    showcaseGroup.add(arm);
-
-    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.08), mats.matGalvMetal);
-    lampHead.position.set(px, py - 0.55, pz + 5.75);
-    showcaseGroup.add(lampHead);
-    poleTops.push(new THREE.Vector3(px, py, pz + 6.68));
-  }
-
-  // Fios aéreos em catenária ligando os postes ao longo da Travessa Pardal + ramais
-  const wireMat = new THREE.MeshBasicMaterial({ color: 0x16191e });
-  const linkPairs = [
-    [poleTops[0], poleTops[1]],
-    [poleTops[1], poleTops[2]],
-    [poleTops[1], new THREE.Vector3(-198.1, 206.0, sampleElev(-198.1, 206.0) + 4.45)],
-    [poleTops[1], new THREE.Vector3(-196.2, 201.4, sampleElev(-196.2, 201.4) + 5.65)],
-  ];
-  for (const [pA, pB] of linkPairs) {
-    const mid = pA.clone().lerp(pB, 0.5);
-    mid.z -= 0.36;
-    const curve = new THREE.QuadraticBezierCurve3(pA, mid, pB);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), wireMat);
-    showcaseGroup.add(tube);
-  }
+  // Auditoria Street View (12_tv_top_east_down_2025.jpg, 06_tv_low_east_br_2025.jpg, 04_tv_low_north_28720_28703_2025.jpg):
+  // Não há postes de concreto de rua ao longo da Travessa Pardal; o poste da esquina oeste fica do outro lado da
+  // Rua Periquito (-219.4, 194.2, em expansao_br_periquito.js) e o da boca leste fica na calçada oposta da MG-462 (-179.5, 209.8).
+  // Em frente ao nº 20 existe apenas o padrão CEMIG da própria casa (já modelado acima na fachada).
+  void computeRigidPoleAssembly;
 
   group.add(showcaseGroup);
   void furnitureGroup;

@@ -153,7 +153,7 @@ export function createAtmosphereSystem(scene) {
   });
 
   const cloudDome = new THREE.Mesh(
-    new THREE.SphereGeometry(1140, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    new THREE.SphereGeometry(1140, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
     cloudMat
   );
   cloudDome.name = 'nuvens_procedurais';
@@ -183,11 +183,11 @@ export function createAtmosphereSystem(scene) {
     rimLight.intensity = preset.rimInt;
   }
 
-  function update(elapsed, centerX = 0, centerZ = 0) {
+  function update(elapsed, centerX = 0, centerZ = 0, centerY = 0) {
     skyUniforms.uTime.value = elapsed;
     cloudUniforms.uTime.value = elapsed;
-    skyDome.position.set(centerX, 0, centerZ);
-    cloudDome.position.set(centerX, 0, centerZ);
+    skyDome.position.set(centerX, centerY, centerZ);
+    cloudDome.position.set(centerX, centerY, centerZ);
   }
 
   return {

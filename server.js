@@ -14,6 +14,29 @@ import {
   distMetersApprox,
 } from './lib/streetview_helpers.js';
 import { harmonizeRoadNodes } from './lib/road_smoothing.js';
+import {
+  GEOPORTAL_LAYER_SPECS,
+  GEOPORTAL_ORTHOPHOTO_LAYERS,
+  GEOPORTAL_TMS_BASE,
+  fetchItabiraBuffer,
+  syncGeoportalLayers,
+} from './lib/geoportal_sync.js';
+import {
+  normalizeStreetName,
+  groupCatalogByStreet,
+  pointInPoly,
+} from './lib/street_cleanup_and_catalog.js';
+import {
+  parseBuildingFloors,
+  extractMultiFrontFlags,
+  buildCadastralConfidence,
+} from './lib/cadastral_enrichment.js';
+import {
+  alignRoadToViario,
+  buildSpatialPolyIndex,
+  buildRoadJunctionLockFn,
+  formatArruamentoLayer,
+} from './lib/spatial_realign.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -365,10 +388,10 @@ function buildTerrainGrid() {
 
   // 2. Corte & Aterro Viário Profundo por Segmento Exato (evita triângulos de relevo na pista)
   const IGNORED_OSM_WAYS = new Set([822853991, 822853993]);
-  const IGNORED_VIARIO_OIDS = new Set([3485, 7311]);
+  const IGNORED_VIARIO_OIDS = new Set([3485, 3489, 7311]);
   const realignRoadPolyLocal = (wayId, poly) => {
     if (wayId === 485514441) {
-      // Travessa Pardal realinhada ao polígono municipal (OID 3489) e capturas Street View
+      // Travessa Pardal realinhada ao corredor das casas reais e capturas Street View
       return [
         [-184.6, 206.6],
         [-194.5, 204.75],
@@ -378,14 +401,17 @@ function buildTerrainGrid() {
       ];
     }
     if (wayId === 756122191 && poly.length >= 16) {
-      // Rua Periquito realinhada entre OID 3487 -> OID 6734 -> OID 7895
-      const head = poly.slice(0, 7);
+      // Rua Periquito realinhada entre OID 3487 -> OID 6734 -> OID 7895 com curvas suavizadas
+      const head = poly.slice(0, 6);
       const mid = [
+        [-234.7, 230.0],
         [-234.2, 224.8],
         [-232.0, 217.0],
         [-227.6, 209.5],
         [-222.5, 203.2],
+        [-219.6, 200.0],
         [-217.3, 197.5],
+        [-216.5, 194.0],
         [-216.2, 190.5],
         [-215.3, 184.5],
         [-215.1, 177.5],
@@ -393,6 +419,36 @@ function buildTerrainGrid() {
       ];
       const tail = poly.slice(15);
       return [...head, ...mid, ...tail];
+    }
+    if (wayId === 485514435 && poly.length >= 2) {
+      // Rua Pardal realinhada ao eixo oficial Geoportal (OIDs 3484/7308/3490/7310/3503/7309/3505)
+      // mantendo exatos os nós de conexão com MG-462, Travessa Pardal, 822853990 e Travessa Beija Flor
+      return [
+        poly[0],
+        [-187.4, 240.0],
+        [-187.7, 233.0],
+        [-186.4, 225.0],
+        [-184.9, 215.0],
+        [-184.6, 206.6],
+        [-182.6, 202.5],
+        [-179.4, 195.0],
+        [-177.8, 185.0],
+        [-177.6, 175.0],
+        [-179.1, 165.0],
+        [-181.6, 155.0],
+        [-184.6, 145.0],
+        [-187.8, 136.0],
+        [-188.42, 130.86],
+        [-187.8, 123.0],
+        [-187.86, 114.61],
+        [-188.0, 105.0],
+        [-191.5, 95.0],
+        [-197.1, 85.0],
+        [-203.5, 75.0],
+        [-208.5, 65.0],
+        [-211.0, 55.0],
+        poly[poly.length - 1],
+      ];
     }
     return poly;
   };
@@ -412,13 +468,57 @@ function buildTerrainGrid() {
       if (!w) continue;
       if (el.id === 485514441) w = 3.5;
       else if (el.id === 756122191) w = 4.8;
+      else if (el.id === 485514435) w = 5.4;
       let geomArr = el.geometry;
       if (el.id === 485514441 && geomArr.length > 4) geomArr = geomArr.slice(0, 4);
       const poly = realignRoadPolyLocal(
         el.id,
         geomArr.map((g) => lonLatToLocal(g.lon, g.lat))
       );
+      if (el.id === 485514441 && poly.length >= 2) {
+        // Fechar fenda de 1,14 m na conexão Travessa Pardal × Rua Periquito
+        poly[poly.length - 1] = [-217.3, 197.5];
+      }
       if (poly.length < 2) continue;
+      rawRoadWays.push({ wayId: el.id, hw: el.tags.highway, poly, halfW: w * 0.5 });
+    }
+
+    // Alinhar traçados OSM deslocados ao eixo oficial ST_SISTEMA_VIARIO (1:1000) sem soltar esquinas
+    const LOCKED_MANUAL_WAYS = new Set([485514441, 756122191, 485514435]);
+    const viarioPrePath = path.join(saidaDir, 'referencias_satelite', 'geoportal_edgv_1000_sistema_viario_poligono_pedreira.geojson');
+    const bldPrePath = path.join(saidaDir, 'referencias_satelite', 'geoportal_edgv_1000_edificacao_poligono_pedreira.geojson');
+    const loadPolyRingsLocal = (fp, skipOids = null) => {
+      if (!fs.existsSync(fp)) return [];
+      const gj = JSON.parse(fs.readFileSync(fp, 'utf8'));
+      const out = [];
+      for (const f of gj.features || []) {
+        if (skipOids && skipOids.has(f?.properties?.OBJECTID)) continue;
+        const g = f?.geometry;
+        if (!g) continue;
+        const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates || [];
+        for (const p of polys) {
+          if (!p?.[0] || p[0].length < 3) continue;
+          out.push(p[0].map((c) => utmToLocal(c[0], c[1])));
+        }
+      }
+      return out;
+    };
+    const vIdx = buildSpatialPolyIndex(loadPolyRingsLocal(viarioPrePath, IGNORED_VIARIO_OIDS));
+    const bIdx = buildSpatialPolyIndex(loadPolyRingsLocal(bldPrePath).filter((r) => r.some(([x, y]) => Math.abs(x) <= 740 && Math.abs(y) <= 740)));
+    const lockInput = rawRoadWays.map((rw) => ({ id: rw.wayId, pts: rw.poly }));
+
+    for (const rw of rawRoadWays) {
+      let poly = rw.poly;
+      const isBR = rw.hw === 'primary' || rw.hw === 'trunk' || rw.hw === 'motorway';
+      if (!isBR && !LOCKED_MANUAL_WAYS.has(rw.wayId) && vIdx.length && poly.some((p) => Math.abs(p[0]) <= 720 && Math.abs(p[1]) <= 720)) {
+        const lockFn = buildRoadJunctionLockFn(lockInput, rw.wayId, 0.85);
+        poly = alignRoadToViario(poly, vIdx, bIdx, {
+          isLockedFn: lockFn,
+          maxShift: 4.8,
+          minTrigger: 0.45,
+          maxSegLen: 10.0,
+        });
+      }
 
       const stations = [];
       let distAcc = 0;
@@ -439,10 +539,48 @@ function buildTerrainGrid() {
       const lastP = poly[poly.length - 1];
       stations.push({ x: lastP[0], y: lastP[1], d: distAcc, z: altBruta(lastP[0], lastP[1]) });
 
-      rawRoadWays.push({ wayId: el.id, hw: el.tags.highway, stations, halfW: w * 0.5 });
+      rw.stations = stations;
+      delete rw.poly;
     }
 
-    const roadWays = harmonizeRoadNodes(rawRoadWays, 1.5, 28.0);
+    // Carregar e calibrar as 3.373 cotas GPS reais de rua (fotos_landrunner) do Geoportal de Itabira
+    const landRunnerSamples = [];
+    try {
+      const lrPath = path.join(saidaDir, 'referencias_satelite', 'geoportal_live', 'fotos_landrunner.geojson');
+      if (fs.existsSync(lrPath)) {
+        const lrGeo = JSON.parse(fs.readFileSync(lrPath, 'utf8'));
+        const rawPts = [];
+        const diffs = [];
+        for (const feat of lrGeo.features || []) {
+          const c = feat?.geometry?.coordinates;
+          const h = Number(feat?.properties?.height);
+          if (!Array.isArray(c) || c.length < 2 || !Number.isFinite(h)) continue;
+          const [lx, ly] = utmToLocal(c[0], c[1]);
+          if (lx < MIN_C - 20 || lx > MAX_C + 20 || ly < MIN_C - 20 || ly > MAX_C + 20) continue;
+          const rawLocalZ = h - zmin;
+          const baseZ = altBruta(lx, ly);
+          const diff = rawLocalZ - baseZ;
+          if (Math.abs(diff) < 6.0) diffs.push(diff);
+          rawPts.push({ x: lx, y: ly, z: rawLocalZ });
+        }
+        diffs.sort((a, b) => a - b);
+        const camOffset = diffs.length >= 20 ? diffs[Math.floor(diffs.length / 2)] : 2.2;
+        const clampedOffset = Math.max(0.0, Math.min(4.2, camOffset));
+        for (const p of rawPts) {
+          landRunnerSamples.push({ x: p.x, y: p.y, z: p.z - clampedOffset });
+        }
+      }
+    } catch {
+      // Segue sem amostras LandRunner se o arquivo estiver indisponível
+    }
+
+    const roadWays = harmonizeRoadNodes(rawRoadWays, 1.5, 28.0, {
+      tJunctionDistM: 6.5,
+      tBlendSpanM: 24.0,
+      maxGrade: 0.22,
+      heightSamples: landRunnerSamples,
+      heightOpts: { maxDistM: 3.8, maxDiffM: 1.6, strength: 0.42 },
+    });
     smoothedRoadWays = roadWays.map((rw) => ({
       wayId: rw.wayId,
       hw: rw.hw,
@@ -541,10 +679,26 @@ function buildTerrainGrid() {
             bestCutHalf = cutHalf;
             bestRoadZ = segZ;
           }
-          if (signedMargin <= 0.8) {
-            const wt = 1.0 / Math.max(0.15, d * d);
-            wSum += wt;
-            wzSum += wt * segZ;
+        }
+        // Somente interpolar segmentos na mesma faixa altimétrica (evita vias paralelas esmagarem Rua Pardal)
+        if (Number.isFinite(bestSignedMargin)) {
+          for (let m = 0; m < list.length; m++) {
+            const seg = roadSegments[list[m]];
+            const abx = seg.bx - seg.ax;
+            const aby = seg.by - seg.ay;
+            const len2 = abx * abx + aby * aby;
+            const t = len2 > 1e-8 ? Math.max(0, Math.min(1, ((wx - seg.ax) * abx + (wy - seg.ay) * aby) / len2)) : 0;
+            const px = seg.ax + abx * t;
+            const py = seg.ay + aby * t;
+            const d = Math.hypot(wx - px, wy - py);
+            const cutHalf = seg.halfW + shoulderPad;
+            const signedMargin = d - cutHalf;
+            const segZ = seg.az + (seg.bz - seg.az) * t;
+            if (signedMargin <= 0.8 && Math.abs(segZ - bestRoadZ) <= 1.25) {
+              const wt = 1.0 / Math.max(0.15, d * d);
+              wSum += wt;
+              wzSum += wt * segZ;
+            }
           }
         }
 
@@ -562,10 +716,10 @@ function buildTerrainGrid() {
           const alpha = distOut / blendRadius;
           const s = 0.5 * (1.0 - Math.cos(Math.PI * alpha));
           let target = bedZ * (1.0 - s) + grid[idx] * s;
-          if (distOut < 4.8) {
-            const maxSlopeZ = bedZ + Math.max(0, distOut - 0.5) * 0.28;
-            if (target > maxSlopeZ) target = maxSlopeZ;
-          }
+          // Suavizar taludes tanto em corte (acima) quanto em aterro (abaixo) ao longo de todo o blendRadius
+          const maxDz = Math.max(0.12, distOut * (0.34 + 0.25 * s));
+          if (target > bedZ + maxDz) target = bedZ + maxDz;
+          else if (target < bedZ - maxDz) target = bedZ - maxDz;
           grid[idx] = target;
         }
       }
@@ -664,7 +818,7 @@ function buildTerrainGrid() {
   const courtLevels = {};
   if (fs.existsSync(cqPath)) {
     const cqJson = JSON.parse(fs.readFileSync(cqPath, 'utf8'));
-    const apron = 12.0;
+    const apron = 15.0;
 
     for (const feat of cqJson.features || []) {
       const objId = feat?.properties?.OBJECTID;
@@ -717,6 +871,65 @@ function buildTerrainGrid() {
           }
         }
       }
+    }
+  }
+
+  // 4. Nivelar platô das igrejas oficiais (edif_religiosa) pela cota baixa/rua (percentil 25), evitando subir no paredão
+  const religPath = path.join(saidaDir, 'referencias_satelite', 'geoportal_live', 'edgv_1000_edif_religiosa_poligono.geojson');
+  if (fs.existsSync(religPath)) {
+    try {
+      const religJson = JSON.parse(fs.readFileSync(religPath, 'utf8'));
+      const rApron = 8.0;
+      for (const feat of religJson.features || []) {
+        const geom = feat?.geometry;
+        if (!geom) continue;
+        const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates || [];
+        for (const poly of polys) {
+          const localRings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
+          if (!localRings[0] || localRings[0].length < 3) continue;
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          for (const pt of localRings[0]) {
+            if (pt[0] < minX) minX = pt[0];
+            if (pt[0] > maxX) maxX = pt[0];
+            if (pt[1] < minY) minY = pt[1];
+            if (pt[1] > maxY) maxY = pt[1];
+          }
+          const r0 = Math.max(0, Math.floor(((minY - rApron - MIN_C) / (MAX_C - MIN_C)) * (GRID_N - 1)));
+          const r1 = Math.min(GRID_N - 1, Math.ceil(((maxY + rApron - MIN_C) / (MAX_C - MIN_C)) * (GRID_N - 1)));
+          const c0 = Math.max(0, Math.floor(((minX - rApron - MIN_C) / (MAX_C - MIN_C)) * (GRID_N - 1)));
+          const c1 = Math.min(GRID_N - 1, Math.ceil(((maxX + rApron - MIN_C) / (MAX_C - MIN_C)) * (GRID_N - 1)));
+          const samples = [];
+          for (let r = r0; r <= r1; r++) {
+            const wy = MIN_C + (r / (GRID_N - 1)) * (MAX_C - MIN_C);
+            for (let c = c0; c <= c1; c++) {
+              const wx = MIN_C + (c / (GRID_N - 1)) * (MAX_C - MIN_C);
+              if (distToPolygon(wx, wy, localRings) <= 0.5) samples.push(grid[r * GRID_N + c]);
+            }
+          }
+          if (samples.length < 3) continue;
+          samples.sort((a, b) => a - b);
+          const span = samples[samples.length - 1] - samples[0];
+          if (span < 3.0) continue; // Somente encostas/paredões acentuados
+          const targetZ = samples[Math.floor(samples.length * 0.25)];
+          for (let r = r0; r <= r1; r++) {
+            const wy = MIN_C + (r / (GRID_N - 1)) * (MAX_C - MIN_C);
+            for (let c = c0; c <= c1; c++) {
+              const idx = r * GRID_N + c;
+              if (roadMask[idx]) continue;
+              const wx = MIN_C + (c / (GRID_N - 1)) * (MAX_C - MIN_C);
+              const d = distToPolygon(wx, wy, localRings);
+              if (d <= 0) {
+                grid[idx] = targetZ;
+              } else if (d < rApron) {
+                const t = smoothstep(1 - d / rApron);
+                grid[idx] = grid[idx] * (1 - t) + targetZ * t;
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignora erro de leitura opcional
     }
   }
 
@@ -1861,19 +2074,53 @@ async function buildGisLayersPayload() {
 
   let geoportalSig = null;
   try {
+    const gpLiveDir = path.join(saidaDir, 'referencias_satelite', 'geoportal_live');
+    const gpManifestPath = path.join(gpLiveDir, 'manifest.json');
     const gpPath = path.join(saidaDir, 'referencias_satelite', 'geoportal_camadas_sig_pedreira.json');
+    const baseCamadas = [];
+    let fonte = 'Geoportal Itabira 1:1000 (GeoServer ao vivo)';
+    let dataConsulta = '';
+
     if (fs.existsSync(gpPath)) {
       const raw = JSON.parse(fs.readFileSync(gpPath, 'utf8'));
-      geoportalSig = {
-        fonte: raw.fonte || 'Geoportal Itabira 1:1000',
-        dataConsulta: raw.data_consulta || '',
-        camadas: (raw.camadas || []).map((c) => ({
-          layer: c.layer,
-          descricao: c.descricao || c.layer,
-          feicoes: c.feicoes ?? c.count ?? 0,
-        })),
-      };
+      fonte = raw.fonte || fonte;
+      dataConsulta = raw.data_consulta || dataConsulta;
+      for (const c of raw.camadas || []) {
+        baseCamadas.push({
+          layer: c.tema || c.layer || 'camada',
+          grupo: 'base_1_1000',
+          descricao: c.detalhe || c.descricao || c.tema || c.layer,
+          feicoes: c.feature_count ?? c.feicoes ?? c.count ?? 0,
+        });
+      }
     }
+    let liveCamadas = [];
+    let ortofotosTms = GEOPORTAL_ORTHOPHOTO_LAYERS;
+    if (fs.existsSync(gpManifestPath)) {
+      const live = JSON.parse(fs.readFileSync(gpManifestPath, 'utf8'));
+      fonte = live.fonte || fonte;
+      dataConsulta = live.data_consulta || dataConsulta;
+      if (Array.isArray(live.ortofotos_tms)) ortofotosTms = live.ortofotos_tms;
+      liveCamadas = (live.camadas || []).map((c) => ({
+        layer: c.layer,
+        grupo: c.grupo || 'outros',
+        descricao: c.label || c.layer,
+        feicoes: c.feature_count ?? 0,
+        status: c.status || 'ok',
+      }));
+    }
+    const mergedMap = new Map();
+    for (const c of baseCamadas) mergedMap.set(c.layer, c);
+    for (const c of liveCamadas) mergedMap.set(c.layer, c);
+    const camadas = Array.from(mergedMap.values());
+    geoportalSig = {
+      fonte,
+      dataConsulta,
+      totalCamadas: camadas.length,
+      totalFeicoes: camadas.reduce((s, c) => s + (Number(c.feicoes) || 0), 0),
+      ortofotosTms,
+      camadas,
+    };
   } catch {
     // Segue sem metadados extras
   }
@@ -1897,9 +2144,9 @@ async function buildGisLayersPayload() {
     waybackReleases,
   ] = await Promise.all([
     fetchWfsFeatures('IDE:ide_0501_mg_distribuidoras_energia_pol', PEDREIRA_BBOX_WFS, 8),
-    fetchWfsFeatures('IDE:ide_0501_mg_linhas_transmissao_ons_lin', '-43.25,-19.63,-43.14,-19.55', 25),
-    fetchWfsFeatures('IDE:ide_210603_mg_svm_linha_transmissao_mapcar_os11_lin', PEDREIRA_BBOX_WFS, 35),
-    fetchWfsFeatures('IDE:ide_210603_mg_svm_faixa_linha_transmissao_mapcar_os11_pol', PEDREIRA_BBOX_WFS, 15),
+    fetchWfsFeatures('IDE:ide_0501_mg_linhas_transmissao_ons_lin', '-43.28,-19.66,-43.12,-19.52', 25),
+    fetchWfsFeatures('IDE:ide_210603_mg_svm_linha_transmissao_mapcar_os11_lin', '-43.28,-19.66,-43.12,-19.52', 35),
+    fetchWfsFeatures('IDE:ide_210603_mg_svm_faixa_linha_transmissao_mapcar_os11_pol', '-43.28,-19.66,-43.12,-19.52', 15),
     fetchWfsFeatures('IDE:ide_240901_do2_hidrografia_fbds_lin', PEDREIRA_BBOX_WFS, 60),
     fetchWfsFeatures('IDE:ide_210603_mg_hid_trecho_drenagem_mapcar_os12_lin', PEDREIRA_BBOX_WFS, 60),
     fetchWfsFeatures('IDE:ide_240903_mg_nascentes_fbds_pto', PEDREIRA_BBOX_WFS, 60),
@@ -1954,12 +2201,14 @@ async function buildGisLayersPayload() {
           }
         } else if (el?.type === 'node' && (el.tags?.power === 'tower' || el.tags?.power === 'portal') && el.lat != null && el.lon != null) {
           const [mx, my] = lonLatToLocal(el.lon, el.lat);
-          osmPowerTowers.push({
-            id: el.id,
-            kind: el.tags.power,
-            mx: Math.round(mx * 100) / 100,
-            my: Math.round(my * 100) / 100,
-          });
+          if (Math.abs(mx) <= 745 && Math.abs(my) <= 745) {
+            osmPowerTowers.push({
+              id: el.id,
+              kind: el.tags.power,
+              mx: Math.round(mx * 100) / 100,
+              my: Math.round(my * 100) / 100,
+            });
+          }
         }
       }
     }
@@ -2343,9 +2592,703 @@ app.get('/api/terrain-probe', async (req, res) => {
   });
 });
 
-app.use('/lib', express.static(path.join(__dirname, 'lib')));
-app.use('/saida', express.static(saidaDir));
-app.use(express.static(saidaDir));
+// ── Endpoints diretos do Geoportal de Itabira (55 camadas vivas + TMS Ortofotos) ──
+const geoportalLiveDir = path.join(saidaDir, 'referencias_satelite', 'geoportal_live');
+const ALLOWED_GEOPORTAL_LAYERS = new Set(GEOPORTAL_LAYER_SPECS.map((s) => s.layer));
+const ALLOWED_GEOPORTAL_ORTHOS = new Map(GEOPORTAL_ORTHOPHOTO_LAYERS.map((o) => [o.id, o]));
+const geoportalTileCache = new Map();
+const MAX_GP_TILE_CACHE = 400;
+
+app.get('/api/geoportal/catalog', (_req, res) => {
+  try {
+    const mPath = path.join(geoportalLiveDir, 'manifest.json');
+    if (!fs.existsSync(mPath)) {
+      return res.json({
+        total_camadas: 0,
+        camadas_ok: 0,
+        total_feicoes: 0,
+        ortofotos_tms: GEOPORTAL_ORTHOPHOTO_LAYERS,
+        camadas: [],
+      });
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(mPath);
+  } catch (err) {
+    res.status(500).json({ error: String(err?.message || err) });
+  }
+});
+
+app.get('/api/geoportal/layer/:name', (req, res) => {
+  const layerName = String(req.params.name || '').trim();
+  if (!ALLOWED_GEOPORTAL_LAYERS.has(layerName)) {
+    return res.status(404).json({ error: 'Camada Geoportal não permitida ou desconhecida' });
+  }
+  const filePath = path.join(geoportalLiveDir, `${layerName}.geojson`);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Camada ainda não sincronizada localmente' });
+  }
+  res.setHeader('Content-Type', 'application/geo+json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.sendFile(filePath);
+});
+
+let geoportalSyncRunning = false;
+app.post('/api/geoportal/sync', async (_req, res) => {
+  if (geoportalSyncRunning) {
+    return res.status(409).json({ error: 'Sincronização já está em andamento' });
+  }
+  geoportalSyncRunning = true;
+  try {
+    const manifest = await syncGeoportalLayers(geoportalLiveDir, { concurrency: 5 });
+    cachedGisLayers = null;
+    cachedTerrain = null;
+    cachedHouseCatalog = null;
+    res.json(manifest);
+  } catch (err) {
+    res.status(502).json({ error: `Falha ao sincronizar com GeoServer Itabira: ${String(err?.message || err)}` });
+  } finally {
+    geoportalSyncRunning = false;
+  }
+});
+
+// ── Catálogo Oficial Numerado de Casas por Rua (edificacoes_230310 + CBGE + 1:1000) ──
+let cachedHouseCatalog = null;
+
+function extractPolyCentroidLocal(geom) {
+  if (!geom) return null;
+  let ring = null;
+  if (geom.type === 'Polygon') ring = geom.coordinates?.[0];
+  else if (geom.type === 'MultiPolygon') ring = geom.coordinates?.[0]?.[0];
+  if (!Array.isArray(ring) || ring.length < 3) return null;
+  const localRing = ring.map((c) => utmToLocal(c[0], c[1]));
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of localRing) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    sx += x;
+    sy += y;
+    n++;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!n) return null;
+  return { cx: sx / n, cy: sy / n, ring: localRing, minX, maxX, minY, maxY };
+}
+
+function buildHouseCatalogPayload() {
+  if (cachedHouseCatalog) return cachedHouseCatalog;
+
+  const refDir = path.join(saidaDir, 'referencias_satelite');
+  const readJsonSafe = (p) => {
+    try {
+      return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const ed1kGeo = readJsonSafe(path.join(refDir, 'geoportal_edgv_1000_edificacao_poligono_pedreira.geojson'));
+  const ed23Geo = readJsonSafe(path.join(geoportalLiveDir, 'edificacoes_230310.geojson'));
+  const cbgeAdjGeo = readJsonSafe(path.join(geoportalLiveDir, 'leg_cbge_lotes_ajustados.geojson'));
+  const cbge2016Geo = readJsonSafe(path.join(geoportalLiveDir, 'leg_cbge_lotes_2016_a.geojson'));
+  const lotesCompGeo = readJsonSafe(path.join(geoportalLiveDir, 'lotes_completo.geojson'));
+  const gvwQuadrasGeo = readJsonSafe(path.join(geoportalLiveDir, 'gvw_quadras.geojson'));
+  const zoneQuadrasGeo = readJsonSafe(path.join(geoportalLiveDir, 'leg_zoneamento_quadra.geojson'));
+  const arrLinhaGeo = readJsonSafe(path.join(geoportalLiveDir, 'edgv_1000_trecho_arruamento_linha.geojson'));
+  const logGeoGeo = readJsonSafe(path.join(geoportalLiveDir, 'gvw_trechos_logradouro_geocodificacao.geojson'));
+  const trechos23Geo = readJsonSafe(path.join(geoportalLiveDir, 'trechos_230310.geojson'));
+
+  const extractLineSegsLocal = (geom, meta) => {
+    if (!geom?.coordinates) return [];
+    const lines = geom.type === 'LineString' ? [geom.coordinates] : geom.type === 'MultiLineString' ? geom.coordinates : [];
+    const out = [];
+    for (const ln of lines) {
+      if (!Array.isArray(ln) || ln.length < 2) continue;
+      for (let i = 0; i < ln.length - 1; i++) {
+        const c0 = ln[i];
+        const c1 = ln[i + 1];
+        if (!Array.isArray(c0) || !Array.isArray(c1)) continue;
+        const a = Math.abs(c0[0]) > 1000 ? utmToLocal(c0[0], c0[1]) : lonLatToLocal(c0[0], c0[1]);
+        const b = Math.abs(c1[0]) > 1000 ? utmToLocal(c1[0], c1[1]) : lonLatToLocal(c1[0], c1[1]);
+        if (Math.abs(a[0]) > 900 && Math.abs(b[0]) > 900) continue;
+        if (Math.abs(a[1]) > 900 && Math.abs(b[1]) > 900) continue;
+        out.push({
+          ax: a[0],
+          ay: a[1],
+          bx: b[0],
+          by: b[1],
+          minX: Math.min(a[0], b[0]),
+          maxX: Math.max(a[0], b[0]),
+          minY: Math.min(a[1], b[1]),
+          maxY: Math.max(a[1], b[1]),
+          ...meta,
+        });
+      }
+    }
+    return out;
+  };
+  const findNearestSeg = (x, y, segs, maxDist = 18) => {
+    let best = null;
+    let bestD = maxDist;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (x < s.minX - bestD || x > s.maxX + bestD || y < s.minY - bestD || y > s.maxY + bestD) continue;
+      const d = distPointToSeg(x, y, s.ax, s.ay, s.bx, s.by);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  };
+
+  // 1. Indexar polígonos de edificacoes_230310 (maior riqueza: nº oficial, pavimentos, meio-fio, passeio)
+  const ed23List = [];
+  const curbZones = [];
+  for (const feat of ed23Geo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    const rua = normalizeStreetName(p.loc_tipo_l, p.loc_nome_l, p.loc_titulo);
+    const numRaw = String(p.loc_numero ?? '').trim();
+    const letra = String(p.loc_letra ?? '').trim();
+    const numeroOficial = numRaw && numRaw !== '0' ? `${numRaw}${letra}` : 'S/N';
+    const mf = String(p.meio_fio_1 || '').trim().toLowerCase();
+    const ps = String(p.passeio_1 || '').trim().toLowerCase();
+    const multi = extractMultiFrontFlags(p);
+    const floorInfo = parseBuildingFloors(p);
+    const temMeioFioReal = mf === 'sim' ? true : mf === 'não' || mf === 'nao' ? false : multi.hasAnyCurb;
+    const temCalcadaReal = ps === 'sim' ? true : ps === 'não' || ps === 'nao' ? false : multi.hasAnySidewalk;
+    const entry = {
+      ...info,
+      rua,
+      numeroOficial,
+      complemento: String(p.loc_comple || '').trim(),
+      inscricao: String(p.inscricao || '').trim(),
+      quadra: String(p.quadra || '').trim(),
+      lote: String(p.lote || '').trim(),
+      pavimentos: floorInfo.floors,
+      pavimentosFonte: floorInfo.source,
+      anoConstrucao: Number.parseInt(p.ano_constr || '', 10) || null,
+      padrao: String(p.padrao_con || '').trim(),
+      conservacao: String(p.conservaca || '').trim(),
+      tipologia: String(p.tipologia || '').trim(),
+      demarcFrente: String(p.demarc_fro || '').trim(),
+      implantacao: String(p.implantaca || '').trim(),
+      topografia: String(p.topografia || '').trim(),
+      uso: String(p.uso || '').trim(),
+      areaConstruida: Number(p.area_const) || null,
+      possuiPiscina: /sim/i.test(String(p.piscina || '')),
+      vagasGaragem: Number.parseInt(p.vagas_gara || '', 10) || 0,
+      temMeioFioReal,
+      temCalcadaReal,
+      tipoCalcada: String(p.calcada_1 || '').trim(),
+      frentes: multi.fronts,
+      frentesCount: multi.count,
+      hasAnyCurb: multi.hasAnyCurb,
+      hasAnySidewalk: multi.hasAnySidewalk,
+      fonteCadastro: 'edificacoes_230310',
+    };
+    ed23List.push(entry);
+    if (temMeioFioReal !== null && Math.abs(info.cx) <= 735 && Math.abs(info.cy) <= 735) {
+      curbZones.push({
+        x: Math.round(info.cx * 10) / 10,
+        y: Math.round(info.cy * 10) / 10,
+        mf: temMeioFioReal,
+        ps: temCalcadaReal,
+        frentes: multi.count,
+      });
+    }
+  }
+
+  // 2. Indexar lotes CBGE ajustados e 2016 (cobre Travessa Pardal, Rua Periquito e entorno)
+  const lotPolys = [];
+  for (const feat of cbgeAdjGeo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    const rua = normalizeStreetName('', p.log_nome, '');
+    const numRaw = String(p.numero ?? '').trim();
+    lotPolys.push({
+      ...info,
+      rua,
+      numeroOficial: numRaw && numRaw !== '0' ? numRaw : 'S/N',
+      pavimentoRua: String(p.log_pavto || '').trim(),
+      fonteCadastro: 'cbge_lotes_ajustados',
+    });
+  }
+  const lot2016Polys = [];
+  for (const feat of cbge2016Geo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    const rua = normalizeStreetName(p.tipo_log, p.nome_log, '');
+    const numRaw = String(p.num_lote ?? '').trim();
+    lot2016Polys.push({
+      ...info,
+      rua,
+      numeroOficial: numRaw && numRaw !== '0' ? numRaw : 'S/N',
+      inscricao: String(p.lot_insc_i || '').trim(),
+      quadra: String(p.qd_quadra || '').trim(),
+      lote: String(p.lot_lote || '').trim(),
+      fonteCadastro: 'cbge_lotes_2016',
+    });
+  }
+  const lotesCompPolys = [];
+  for (const feat of lotesCompGeo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    lotesCompPolys.push({
+      ...info,
+      inscricao: String(p.inscricao || '').trim(),
+      quadra: String(p.quadra_cuz || '').trim(),
+      lote: String(p.lote || '').trim(),
+    });
+  }
+
+  // 2B. Indexar quadras fiscais (gvw_quadras), zoneamento (leg_zoneamento_quadra), arruamento 1:1000 e trechos oficiais
+  const quadrasFiscaisPolys = [];
+  for (const feat of gvwQuadrasGeo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    quadrasFiscaisPolys.push({
+      ...info,
+      id: p.id ?? null,
+      inscricao: String(p.inscricao || '').trim(),
+      numero: String(p.numero || '').trim(),
+    });
+  }
+  const zoneQuadrasPolys = [];
+  for (const feat of zoneQuadrasGeo?.features || []) {
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    const p = feat.properties || {};
+    zoneQuadrasPolys.push({
+      ...info,
+      zona: String(p.nome_1 || '').trim(),
+      zonaDesc: String(p.descrica_1 || '').trim(),
+      pavimMax: Number.parseInt(p.pavim_max || '', 10) || null,
+    });
+  }
+  const arrLinhaSegs = [];
+  for (const feat of arrLinhaGeo?.features || []) {
+    const layer = String(feat?.properties?.LAYER || '').trim();
+    const fmt = formatArruamentoLayer(layer);
+    if (!fmt) continue;
+    arrLinhaSegs.push(...extractLineSegsLocal(feat.geometry, { layer, ...fmt }));
+  }
+  const logGeoSegs = [];
+  for (const feat of logGeoGeo?.features || []) {
+    const p = feat?.properties || {};
+    const rua = normalizeStreetName('', p.logradouro, '');
+    if (!rua || rua === 'Sem Denominação Oficial') continue;
+    logGeoSegs.push(
+      ...extractLineSegsLocal(feat.geometry, {
+        rua,
+        logCodigo: p.log_codigo ?? null,
+        docLegal: String(p.doc_legal || '').trim(),
+      })
+    );
+  }
+  const trechos23Segs = [];
+  for (const feat of trechos23Geo?.features || []) {
+    const p = feat?.properties || {};
+    trechos23Segs.push(
+      ...extractLineSegsLocal(feat.geometry, {
+        pavimentoVia: String(p.desc_pav || '').trim(),
+        aguaVia: String(p.desc_agua || '').trim(),
+        esgotoVia: String(p.desc_esgot || '').trim(),
+        drenagemVia: String(p.desc_dren || '').trim(),
+        iluminacaoVia: String(p.desc_ilumi || '').trim(),
+        eletricidadeVia: String(p.desc_elet || '').trim(),
+      })
+    );
+  }
+
+  const findContainingOrNearest = (cx, cy, list, maxDist = 4.5) => {
+    for (const item of list) {
+      if (cx >= item.minX - 0.5 && cx <= item.maxX + 0.5 && cy >= item.minY - 0.5 && cy <= item.maxY + 0.5) {
+        if (pointInPoly(cx, cy, item.ring)) return item;
+      }
+    }
+    let best = null;
+    let bestD = maxDist;
+    for (const item of list) {
+      const d = Math.hypot(cx - item.cx, cy - item.cy);
+      if (d < bestD) {
+        bestD = d;
+        best = item;
+      }
+    }
+    return best;
+  };
+
+  // Imóveis já modelados manualmente com Street View multi-ano
+  const modeledMeta = new Map([
+    ['gp1k_28720', { rua: 'Travessa Pardal', numeroOficial: '189', defaultStatus: 'fiel', fotos: 3 }],
+    ['gp1k_28703', { rua: 'Travessa Pardal', numeroOficial: '20', defaultStatus: 'fiel', fotos: 5 }],
+    ['gp1k_28705', { rua: 'Travessa Pardal', numeroOficial: '36', defaultStatus: 'fiel', fotos: 3 }],
+    ['gp1k_28706', { rua: 'Rua Periquito', numeroOficial: '115', defaultStatus: 'fiel', fotos: 3 }],
+    ['gp1k_28678', { rua: 'Travessa Pardal', numeroOficial: 'S/N', defaultStatus: 'fiel', fotos: 3 }],
+    ['gp1k_79417', { rua: 'Travessa Pardal', numeroOficial: 'S/N', defaultStatus: 'fiel', fotos: 4 }],
+    ['gp1k_28675', { rua: 'Travessa Pardal', numeroOficial: '39', defaultStatus: 'restaurada', fotos: 3, isRefHouse: true }],
+    ['gp1k_28683', { rua: 'Rua Periquito', numeroOficial: '108', defaultStatus: 'revisao', fotos: 4 }],
+    ['gp1k_28704', { rua: 'Travessa Pardal', numeroOficial: 'S/N', defaultStatus: 'revisao', fotos: 4 }],
+    ['gp1k_28785', { rua: 'Rodovia MG-462', numeroOficial: 'S/N', defaultStatus: 'revisao', fotos: 4 }],
+    ['gp1k_28637', { rua: 'Rua Periquito', numeroOficial: 'S/N', defaultStatus: 'fiel', fotos: 4 }],
+    ['gp1k_28638', { rua: 'Rua Periquito', numeroOficial: '126', defaultStatus: 'fiel', fotos: 2 }],
+    ['gp1k_28640', { rua: 'Rua Periquito', numeroOficial: '39', defaultStatus: 'fiel', fotos: 4 }],
+  ]);
+
+  // 3. Cruzar todos os contornos 1:1000 dentro do recorte Pedreira (-720..720)
+  const catalogEntries = [];
+  for (const feat of ed1kGeo?.features || []) {
+    const oid = feat?.properties?.OBJECTID ?? feat?.id;
+    const id = `gp1k_${oid}`;
+    const info = extractPolyCentroidLocal(feat.geometry);
+    if (!info) continue;
+    if (Math.abs(info.cx) > 720 || Math.abs(info.cy) > 720) continue;
+
+    const ed23 = findContainingOrNearest(info.cx, info.cy, ed23List, 5.5);
+    const lAdj = !ed23 ? findContainingOrNearest(info.cx, info.cy, lotPolys, 3.0) : null;
+    const l2016 = !ed23 && !lAdj ? findContainingOrNearest(info.cx, info.cy, lot2016Polys, 3.0) : null;
+    const lComp = findContainingOrNearest(info.cx, info.cy, lotesCompPolys, 2.5);
+    const qFiscal = findContainingOrNearest(info.cx, info.cy, quadrasFiscaisPolys, 1.5);
+    const zQuadra = findContainingOrNearest(info.cx, info.cy, zoneQuadrasPolys, 1.5);
+    const arrNear = findNearestSeg(info.cx, info.cy, arrLinhaSegs, 20);
+    const logNear = findNearestSeg(info.cx, info.cy, logGeoSegs, 22);
+    const trNear = findNearestSeg(info.cx, info.cy, trechos23Segs, 22);
+    const mm = modeledMeta.get(id) || null;
+
+    const rua =
+      mm?.rua && (mm.isRefHouse || !ed23 || ed23.rua === 'Sem Denominação Oficial')
+        ? mm.rua
+        : ed23?.rua && ed23.rua !== 'Sem Denominação Oficial'
+        ? ed23.rua
+        : lAdj?.rua && lAdj.rua !== 'Sem Denominação Oficial'
+        ? lAdj.rua
+        : l2016?.rua && l2016.rua !== 'Sem Denominação Oficial'
+        ? l2016.rua
+        : logNear?.rua
+        ? logNear.rua
+        : mm?.rua || 'Sem Denominação Oficial';
+
+    const numeroOficial =
+      mm?.isRefHouse
+        ? '39'
+        : ed23?.numeroOficial && ed23.numeroOficial !== 'S/N'
+        ? ed23.numeroOficial
+        : lAdj?.numeroOficial && lAdj.numeroOficial !== 'S/N'
+        ? lAdj.numeroOficial
+        : l2016?.numeroOficial && l2016.numeroOficial !== 'S/N'
+        ? l2016.numeroOficial
+        : mm?.numeroOficial || 'S/N';
+
+    const fallbackFloor = parseBuildingFloors(feat?.properties || {});
+    const fonteCadastro = ed23
+      ? 'edificacoes_230310'
+      : lAdj
+      ? 'cbge_lotes_ajustados'
+      : l2016
+      ? 'cbge_lotes_2016'
+      : logNear
+      ? 'gvw_logradouro'
+      : 'edgv_1000';
+    const item = {
+      id,
+      oid,
+      rua,
+      numeroOficial,
+      complemento: ed23?.complemento || '',
+      inscricao: ed23?.inscricao || l2016?.inscricao || lComp?.inscricao || qFiscal?.inscricao || '',
+      quadra: ed23?.quadra || l2016?.quadra || lComp?.quadra || qFiscal?.numero || '',
+      quadraFiscal: qFiscal ? `${qFiscal.inscricao}${qFiscal.numero ? ` (Q${qFiscal.numero})` : ''}` : '',
+      lote: ed23?.lote || l2016?.lote || lComp?.lote || '',
+      zona: zQuadra?.zona || '',
+      zonaDesc: zQuadra?.zonaDesc || '',
+      arruamentoLayer: arrNear?.layer || '',
+      arruamentoTipo: arrNear?.label || '',
+      arruamentoPavimentado: arrNear?.pavimentado ?? null,
+      arruamentoMeioFio: arrNear?.meioFio ?? null,
+      isBeco: Boolean(arrNear?.beco),
+      pavimentoVia: trNear?.pavimentoVia || '',
+      infraVia: trNear
+        ? {
+            agua: trNear.aguaVia === 'Sim',
+            esgoto: trNear.esgotoVia === 'Sim',
+            drenagem: trNear.drenagemVia === 'Sim',
+            iluminacao: trNear.iluminacaoVia === 'Sim',
+          }
+        : null,
+      logCodigo: logNear?.logCodigo ?? null,
+      pavimentos: ed23?.pavimentos || fallbackFloor.floors || null,
+      pavimentosFonte: ed23?.pavimentosFonte || fallbackFloor.source || null,
+      anoConstrucao: ed23?.anoConstrucao || null,
+      padrao: ed23?.padrao || '',
+      conservacao: ed23?.conservacao || '',
+      tipologia: ed23?.tipologia || '',
+      demarcFrente: ed23?.demarcFrente || '',
+      implantacao: ed23?.implantacao || '',
+      topografia: ed23?.topografia || '',
+      uso: ed23?.uso || '',
+      areaConstruida: ed23?.areaConstruida || null,
+      possuiPiscina: Boolean(ed23?.possuiPiscina),
+      vagasGaragem: ed23?.vagasGaragem || 0,
+      temMeioFioReal: ed23 ? ed23.temMeioFioReal : arrNear?.meioFio ?? null,
+      temCalcadaReal: ed23 ? ed23.temCalcadaReal : null,
+      tipoCalcada: ed23?.tipoCalcada || '',
+      frentes: ed23?.frentes || [],
+      frentesCount: ed23?.frentesCount || 0,
+      hasAnyCurb: ed23 ? ed23.hasAnyCurb : null,
+      hasAnySidewalk: ed23 ? ed23.hasAnySidewalk : null,
+      fonteCadastro,
+      fotosCount: mm?.fotos || 0,
+      defaultStatus: mm?.defaultStatus || 'pendente',
+      isRefHouse: Boolean(mm?.isRefHouse),
+      x: Math.round(info.cx * 100) / 100,
+      y: Math.round(info.cy * 100) / 100,
+    };
+    const conf = buildCadastralConfidence(item);
+    item.confiancaScore = conf.score;
+    item.confiancaBadge = conf.badge;
+    item.confiancaTone = conf.tone;
+    catalogEntries.push(item);
+  }
+
+  // Garantir entrada explícita da Casa de Referência (Travessa Pardal, 39) se não estiver nos polígonos 1:1000
+  if (!catalogEntries.some((e) => e.isRefHouse)) {
+    const refEntry = {
+      id: 'casa_ref_tv_pardal_39',
+      oid: 0,
+      rua: 'Travessa Pardal',
+      numeroOficial: '39',
+      complemento: 'Casa de Referência',
+      inscricao: '',
+      quadra: '',
+      lote: '',
+      pavimentos: 2,
+      pavimentosFonte: 'referencia_usuario',
+      anoConstrucao: null,
+      padrao: '',
+      conservacao: '',
+      tipologia: 'Casa',
+      demarcFrente: 'Muro',
+      implantacao: 'Alinhada',
+      topografia: 'Declive',
+      uso: 'Residencial',
+      areaConstruida: null,
+      possuiPiscina: false,
+      vagasGaragem: 1,
+      temMeioFioReal: true,
+      temCalcadaReal: true,
+      tipoCalcada: 'Cimentado',
+      frentes: [],
+      frentesCount: 1,
+      hasAnyCurb: true,
+      hasAnySidewalk: true,
+      fonteCadastro: 'referencia_usuario',
+      fotosCount: 3,
+      defaultStatus: 'restaurada',
+      isRefHouse: true,
+      x: -204.5,
+      y: 193.8,
+    };
+    const refConf = buildCadastralConfidence(refEntry);
+    refEntry.confiancaScore = refConf.score;
+    refEntry.confiancaBadge = refConf.badge;
+    refEntry.confiancaTone = refConf.tone;
+    catalogEntries.unshift(refEntry);
+  }
+
+  const streets = groupCatalogByStreet(catalogEntries);
+  const quadraCountMap = new Map();
+  for (const e of catalogEntries) {
+    if (!e.quadra) continue;
+    quadraCountMap.set(e.quadra, (quadraCountMap.get(e.quadra) || 0) + 1);
+  }
+  const payload = {
+    generatedAt: new Date().toISOString(),
+    totalHouses: catalogEntries.length,
+    totalStreets: streets.length,
+    totalQuadras: quadraCountMap.size,
+    totalQuadrasFiscais: quadrasFiscaisPolys.length,
+    withOfficialNumber: catalogEntries.filter((e) => e.numeroOficial && e.numeroOficial !== 'S/N').length,
+    withQuadra: catalogEntries.filter((e) => Boolean(e.quadra)).length,
+    withQuadraFiscal: catalogEntries.filter((e) => Boolean(e.quadraFiscal)).length,
+    withLote: catalogEntries.filter((e) => Boolean(e.lote)).length,
+    withZoneamento: catalogEntries.filter((e) => Boolean(e.zona)).length,
+    withArruamento: catalogEntries.filter((e) => Boolean(e.arruamentoTipo)).length,
+    withInfraTrecho: catalogEntries.filter((e) => Boolean(e.pavimentoVia)).length,
+    semDenominacaoCount: catalogEntries.filter((e) => e.rua === 'Sem Denominação Oficial').length,
+    withSidewalkReal: catalogEntries.filter((e) => e.temCalcadaReal === true).length,
+    withCurbReal: catalogEntries.filter((e) => e.temMeioFioReal === true).length,
+    withOfficialFloors: catalogEntries.filter((e) => e.pavimentos && e.pavimentos >= 1).length,
+    withTypology: catalogEntries.filter((e) => Boolean(e.tipologia)).length,
+    withMultiFront: catalogEntries.filter((e) => (e.frentesCount || 0) >= 2).length,
+    highConfidence: catalogEntries.filter((e) => (e.confiancaScore || 0) >= 65).length,
+    curbZones,
+    streets,
+  };
+  cachedHouseCatalog = payload;
+  return payload;
+}
+
+app.get('/api/house-catalog', (_req, res) => {
+  try {
+    const data = buildHouseCatalogPayload();
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(data);
+  } catch (err) {
+    console.error('Erro em /api/house-catalog:', err);
+    res.status(500).json({ error: 'HOUSE_CATALOG_ERROR' });
+  }
+});
+
+const catalogReviewsPath = path.join(saidaDir, 'catalog_reviews.json');
+const ALLOWED_REVIEW_STATUSES = new Set(['pendente', 'revisao', 'fiel', 'restaurada']);
+
+function readCatalogReviewsSafe() {
+  try {
+    if (!fs.existsSync(catalogReviewsPath)) {
+      return { version: 1, updatedAt: null, reviews: {} };
+    }
+    const parsed = JSON.parse(fs.readFileSync(catalogReviewsPath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { version: 1, updatedAt: null, reviews: {} };
+    }
+    const reviews = parsed.reviews && typeof parsed.reviews === 'object' && !Array.isArray(parsed.reviews)
+      ? parsed.reviews
+      : {};
+    return {
+      version: 1,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+      reviews,
+    };
+  } catch {
+    return { version: 1, updatedAt: null, reviews: {} };
+  }
+}
+
+function writeCatalogReviewsAtomic(data) {
+  const tmpPath = `${catalogReviewsPath}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmpPath, catalogReviewsPath);
+}
+
+app.get('/api/catalog-reviews', (_req, res) => {
+  const data = readCatalogReviewsSafe();
+  res.set('Cache-Control', 'no-store');
+  res.json(data);
+});
+
+app.post('/api/catalog-reviews', express.json({ limit: '2mb' }), (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'INVALID_BODY' });
+    }
+    const incoming = body.reviews;
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+      return res.status(400).json({ error: 'INVALID_REVIEWS' });
+    }
+    const current = readCatalogReviewsSafe();
+    const merged = { ...current.reviews };
+    const entries = Object.entries(incoming);
+    if (entries.length > 10000) {
+      return res.status(400).json({ error: 'TOO_MANY_REVIEWS' });
+    }
+    for (const [rawId, val] of entries) {
+      const id = String(rawId || '').trim();
+      if (!id || id.length > 80 || !/^[a-zA-Z0-9_-]+$/.test(id)) continue;
+      if (val === null) {
+        delete merged[id];
+        continue;
+      }
+      if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+      const status = typeof val.status === 'string' && ALLOWED_REVIEW_STATUSES.has(val.status)
+        ? val.status
+        : undefined;
+      const note = typeof val.note === 'string' ? val.note.slice(0, 600) : undefined;
+      const updatedAt = typeof val.updatedAt === 'string' ? val.updatedAt : new Date().toISOString();
+      const prev = merged[id] && typeof merged[id] === 'object' ? merged[id] : {};
+      if (prev.updatedAt && updatedAt < prev.updatedAt && !body.force) continue;
+      merged[id] = {
+        ...prev,
+        ...(status !== undefined ? { status } : {}),
+        ...(note !== undefined ? { note } : {}),
+        updatedAt,
+      };
+    }
+    const nextData = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      reviews: merged,
+    };
+    writeCatalogReviewsAtomic(nextData);
+    return res.json(nextData);
+  } catch (err) {
+    console.error('Erro em POST /api/catalog-reviews:', err);
+    return res.status(500).json({ error: 'CATALOG_REVIEWS_WRITE_ERROR' });
+  }
+});
+
+app.get('/api/geoportal/tile/:layerId/:z/:x/:y', async (req, res) => {
+  const layerId = String(req.params.layerId || '');
+  const ortho = ALLOWED_GEOPORTAL_ORTHOS.get(layerId);
+  if (!ortho) return res.status(404).end();
+  const z = Number.parseInt(req.params.z, 10);
+  const x = Number.parseInt(req.params.x, 10);
+  const yRaw = String(req.params.y || '').replace(/\.(png|jpe?g)$/i, '');
+  const ySlippy = Number.parseInt(yRaw, 10);
+  if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(ySlippy) || z < 0 || z > 22) {
+    return res.status(400).end();
+  }
+  // GeoWebCache TMS usa eixo Y invertido em relação ao padrão XYZ (slippy map)
+  const yTms = (1 << z) - 1 - ySlippy;
+  const cacheKey = `${layerId}/${z}/${x}/${yTms}`;
+  const cached = geoportalTileCache.get(cacheKey);
+  if (cached) {
+    res.setHeader('Content-Type', cached.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(cached.buf);
+  }
+  const encodedLayer = encodeURIComponent(`${ortho.layer}@EPSG:900913@png`);
+  const url = `${GEOPORTAL_TMS_BASE}/${encodedLayer}/${z}/${x}/${yTms}.png`;
+  try {
+    const { buf, contentType } = await fetchItabiraBuffer(url, 12000);
+    if (geoportalTileCache.size >= MAX_GP_TILE_CACHE) {
+      const oldest = geoportalTileCache.keys().next().value;
+      if (oldest) geoportalTileCache.delete(oldest);
+    }
+    const ct = contentType || 'image/png';
+    geoportalTileCache.set(cacheKey, { buf, contentType: ct });
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(buf);
+  } catch {
+    return res.status(404).end();
+  }
+});
+
+const staticNoCacheOpts = {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.js') || filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  },
+};
+app.use('/lib', express.static(path.join(__dirname, 'lib'), staticNoCacheOpts));
+app.use('/saida', express.static(saidaDir, staticNoCacheOpts));
+app.use(express.static(saidaDir, staticNoCacheOpts));
 
 app.get('/', (_req, res) => {
   res.sendFile(path.join(saidaDir, 'index.html'));

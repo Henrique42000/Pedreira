@@ -12,6 +12,3 @@ __pycache__/
 .qoder/
 .DS_Store
 Thumbs.db
-
-# Node dependencies
-node_modules/

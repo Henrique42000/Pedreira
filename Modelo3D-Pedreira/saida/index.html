@@ -532,7 +532,7 @@
     .ed-input:focus { border-color: #38bdf8; }
 
     #gis-drawer {
-      display: none; position: fixed; right: 14px; top: 204px; bottom: 84px; z-index: 23;
+      display: none; position: fixed; right: 14px; top: 204px; bottom: 144px; z-index: 23;
       width: min(392px, calc(100vw - 28px));
       background: rgba(11, 15, 24, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.16);
@@ -559,6 +559,58 @@
     .gis-note { font-size: 11px; color: #94a3b8; line-height: 1.4; }
     .gis-btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
 
+    #catalog-drawer {
+      display: none; position: fixed; right: 14px; top: 204px; bottom: 144px; z-index: 23;
+      width: min(410px, calc(100vw - 28px));
+      background: rgba(11, 15, 24, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+      flex-direction: column;
+    }
+    #catalog-drawer.open { display: flex; }
+    .cat-body { flex: 1; overflow-y: auto; padding: 10px 11px; display: flex; flex-direction: column; gap: 9px; }
+    .cat-toolbar { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; background: rgba(11, 15, 24, 0.97); padding-bottom: 6px; z-index: 2; }
+    .cat-filters { display: flex; align-items: center; gap: 6px; }
+    .cat-chk { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #cbd5e1; white-space: nowrap; cursor: pointer; }
+    .cat-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 10px; font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 5px; }
+    .cat-summary-bar strong { color: #f8fafc; font-weight: 600; }
+    .cat-detail { border: 1px solid rgba(245, 158, 11, 0.38); border-radius: 9px; background: rgba(24, 30, 46, 0.96); padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
+    .cat-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .cat-detail-title { font-size: 13px; font-weight: 700; color: #f8fafc; }
+    .cat-detail-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 10.5px; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .cat-mono { font-family: ui-monospace, SFMono-Regular, monospace; color: #fbbf24; }
+    .cat-meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .cat-meta-grid > div { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.07); border-radius: 6px; padding: 4px 6px; display: flex; flex-direction: column; gap: 1px; }
+    .cat-meta-grid span { font-size: 9.5px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+    .cat-meta-grid strong { font-size: 11px; color: #f8fafc; font-weight: 600; }
+    .cat-detail-actions { display: flex; gap: 6px; }
+    .cat-detail-actions select { flex: 1; font-weight: 600; }
+    .cat-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .cat-thumbs img { width: 100%; height: 48px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,0.14); }
+    .cat-list { display: flex; flex-direction: column; gap: 6px; }
+    .cat-street { border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(20, 27, 42, 0.9); overflow: hidden; }
+    .cat-street-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: transparent; border: none; color: #e2e8f0; font: inherit; font-size: 12px; font-weight: 600; padding: 7px 9px; cursor: pointer; text-align: left; }
+    .cat-street-head:hover { background: rgba(255,255,255,0.04); }
+    .cat-street-stats { font-size: 11px; color: #38bdf8; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .cat-street-prog { height: 2px; background: rgba(255,255,255,0.06); }
+    .cat-street-prog > div { height: 100%; background: #34d399; }
+    .cat-items { display: flex; flex-direction: column; border-top: 1px solid rgba(255,255,255,0.07); }
+    .cat-row { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 7px; padding: 5px 8px; border: none; border-bottom: 1px solid rgba(255,255,255,0.04); background: transparent; color: #e2e8f0; font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
+    .cat-row:hover { background: rgba(56,189,248,0.09); }
+    .cat-row.selected { background: rgba(245,158,11,0.14); }
+    .cat-num { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 700; color: #fbbf24; font-size: 11.5px; }
+    .cat-row-main { display: flex; flex-direction: column; min-width: 0; }
+    .cat-row-main > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat-row-main small { font-size: 10px; color: #94a3b8; }
+    .cat-badge { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.03em; }
+    .cat-conf-badge { display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin: 3px 0 0 0; letter-spacing: 0.02em; }
+    .cat-conf-dot { font-weight: 600; margin-left: 4px; }
+    .cat-sync-label { margin-left: auto; font-size: 9.5px; color: #94a3b8; white-space: nowrap; }
+    .cat-sync-label[data-state="synced"] { color: #34d399; }
+    .cat-sync-label[data-state="saving"] { color: #fbbf24; }
+    .cat-more, .cat-empty { padding: 8px 10px; font-size: 11px; color: #94a3b8; text-align: center; }
+
     @media (max-width: 920px) {
       #route-search-wrap {
         top: 90px; left: 14px; right: 170px; width: auto; transform: none;
@@ -570,7 +622,7 @@
       #mini-map { width: 146px; }
       #radar-canvas { width: 128px; height: 104px; }
       .hud-select { max-width: 150px; }
-      #places-drawer, #editor-drawer, #gis-drawer { top: 188px; }
+      #places-drawer, #editor-drawer, #gis-drawer, #catalog-drawer { top: 188px; }
       #route-search-wrap { right: 14px; top: 88px; }
     }
   </style>
@@ -716,6 +768,17 @@
   <div class="gis-body" id="gis-body"></div>
 </div>
 
+<div id="catalog-drawer" role="dialog" aria-label="Catálogo Numerado de Casas por Rua">
+  <div class="pd-head">
+    <div>
+      <span class="pd-title">Catálogo de Casas</span>
+      <span class="pd-count" id="cat-count">Carregando...</span>
+    </div>
+    <button class="sv-mini-btn" id="btn-catalog-close" type="button">Fechar</button>
+  </div>
+  <div class="cat-body" id="cat-body"></div>
+</div>
+
 <div id="hud-wrap">
   <button class="hud-collapse-btn" id="btn-collapse" type="button">▾ Ocultar painel (H)</button>
   <div class="hud-dock" id="hud">
@@ -725,13 +788,13 @@
       <label class="lp-item"><span>Ortofoto Real (4K)</span><input type="checkbox" id="chk-ortho" checked /></label>
       <label class="lp-item"><span>Fachadas Street View</span><input type="checkbox" id="chk-sv" checked /></label>
       <label class="lp-item"><span>Letreiros 3D de Comércios</span><input type="checkbox" id="chk-store-signs" checked /></label>
-      <label class="lp-item"><span>Pinos 3D Clicáveis</span><input type="checkbox" id="chk-pins" checked /></label>
+      <label class="lp-item"><span>Pinos 3D (desativados)</span><input type="checkbox" id="chk-pins" /></label>
       <label class="lp-item"><span>Placas de Rua 3D</span><input type="checkbox" id="chk-signs" checked /></label>
       <label class="lp-item"><span>Árvores e Ipês (ExG)</span><input type="checkbox" id="chk-trees" checked /></label>
-      <label class="lp-item"><span>Meio-Fio Real e Sarjeta</span><input type="checkbox" id="chk-curbs" checked /></label>
+      <label class="lp-item"><span>Meio-Fio em Blocos e Sarjeta</span><input type="checkbox" id="chk-curbs" checked /></label>
       <label class="lp-item"><span>Postes CEMIG e Fiação</span><input type="checkbox" id="chk-furniture" checked /></label>
-      <label class="lp-item"><span>SAAE · Hidrografia &amp; Nascentes</span><input type="checkbox" id="chk-hydro" checked /></label>
-      <label class="lp-item"><span>CEMIG/ONS · Alta Tensão 3D</span><input type="checkbox" id="chk-energia-gis" checked /></label>
+      <label class="lp-item"><span>SAAE · Hidrografia</span><input type="checkbox" id="chk-hydro" /></label>
+      <label class="lp-item"><span>CEMIG/ONS · Alta Tensão 3D</span><input type="checkbox" id="chk-energia-gis" /></label>
       <button class="lp-btn" id="btn-house-photo" type="button">Aplicar foto na casa à frente</button>
       <input type="file" id="house-photo-input" accept="image/*" hidden />
       <div class="lp-status" id="house-photo-status"></div>
@@ -746,6 +809,7 @@
     </select>
     <button class="hud-btn" id="btn-mode" type="button">Modo: A pé (V)</button>
     <button class="hud-btn" id="btn-edit-mode" type="button">Editar Casas (B)</button>
+    <button class="hud-btn" id="btn-catalog" type="button">Catálogo de Casas</button>
     <button class="hud-btn" id="btn-places" type="button">Comércios &amp; Fotos</button>
     <button class="hud-btn" id="btn-gis" type="button">Mapas &amp; Terreno</button>
     <button class="hud-btn" id="btn-sv" type="button">Street View 360°</button>
@@ -775,6 +839,7 @@ import { createKartRig, createEngineAudio } from './js/kart.js';
 import { createAtmosphereSystem } from './js/atmosphere.js';
 import { createRouteVisuals } from './js/traffic.js';
 import { resizeImageToDataUrl } from './js/editor.js';
+import { createHouseCatalogUI } from './js/house_catalog_ui.js';
 
 // ── Software WebGL Guard ──────────────────────────────────────────────────────
 const isSoftwareGl = (() => {
@@ -884,6 +949,12 @@ const gisDrawer        = document.getElementById('gis-drawer');
 const btnGisClose      = document.getElementById('btn-gis-close');
 const gisBodyEl        = document.getElementById('gis-body');
 
+const btnCatalog       = document.getElementById('btn-catalog');
+const catalogDrawer    = document.getElementById('catalog-drawer');
+const btnCatalogClose  = document.getElementById('btn-catalog-close');
+const catBodyEl        = document.getElementById('cat-body');
+const catCountEl       = document.getElementById('cat-count');
+
 window.gm_authFailure = () => {
   window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
 };
@@ -925,7 +996,7 @@ const pmremGenerator = new THREE.PMREMGenerator(renderer);
 scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
 pmremGenerator.dispose();
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.3, 1600);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.3, 3000);
 camera.rotation.order = 'YXZ';
 
 const EYE_HEIGHT = 1.72;
@@ -1035,6 +1106,7 @@ let yaw = 0;
 let pitch = 0;
 
 function sampleWorldY(wx, wz) {
+  if (urban?.sampleSmoothWorldY) return urban.sampleSmoothWorldY(wx, wz);
   return terrain ? terrain.sampleElevWorld(wx, wz) : 92.0;
 }
 
@@ -1105,6 +1177,12 @@ function populatePlaceSelect() {
     }
   }
   addGroup('Pontos de Destaque', highlights);
+
+  // 1B. Expansão 3D Fiel (Rua Periquito & Rodovia MG-462)
+  const expansaoLocs = (urban?.unifiedPlaces || [])
+    .filter((up) => String(up.id || '').startsWith('expansao_'))
+    .map((up) => ({ nome: up.name, x: up.x, z: up.z, lookX: up.lookX, lookZ: up.lookZ }));
+  addGroup('Casas 3D Fiéis (Periquito & BR)', expansaoLocs);
 
   // 2. Fachadas Reais Street View
   addGroup('Fachadas Reais Street View (11 locais)', urban?.svTeleports || []);
@@ -2739,22 +2817,32 @@ function renderGisDrawer() {
   demSec.append(probeStatus, probeBtn);
   gisBodyEl.appendChild(demSec);
 
-  // 3. CEMIG / Rede Elétrica & Alta Tensão ONS
+  // 3. CEMIG / Rede Elétrica & Alta Tensão ONS + OSM + MAPCAR
   const cemigSec = mkSec('CEMIG & Rede Elétrica');
   mkKv(cemigSec, 'Concessionária (IDE-MG)', g?.energia?.concessionaria?.empresa || 'CEMIG Distribuição S.A.');
   mkKv(cemigSec, 'Postes e fiação 3D no bairro', `${urban?.cemigPoleCount || 0} postes · ${urban?.cemigTransformerCount || 0} trafos`);
+  if (g?.energia?.substation) {
+    mkKv(cemigSec, 'Subestação mapeada', `${g.energia.substation.name} (${g.energia.substation.voltageKv} kV)`);
+  }
+  const osmLineCount = g?.energia?.osmLines?.length || 0;
+  const osmTowerCount = g?.energia?.osmTowers?.length || 0;
+  const mapcarLineCount = g?.energia?.mapcarLines?.length || 0;
+  const mapcarCorrCount = g?.energia?.mapcarCorridors?.length || 0;
   const txLines = g?.energia?.transmissionLines || [];
-  mkKv(cemigSec, 'Linhas Alta Tensão ONS (região)', String(txLines.length));
-  if (txLines[0]?.nome) {
+  mkKv(cemigSec, 'Linhas 230/69 kV (OSM / MAPCAR)', `${osmLineCount} OSM · ${mapcarLineCount} MAPCAR · ${txLines.length} ONS`);
+  mkKv(cemigSec, 'Torres & Pórticos 3D', `${osmTowerCount} estruturas · ${mapcarCorrCount} faixas`);
+  if (g?.energia?.substation || txLines[0]?.nome) {
     const txNote = document.createElement('div');
     txNote.className = 'gis-note';
-    txNote.textContent = `Linha próxima: ${txLines[0].nome}${txLines[0].tensaoKv ? ` (${txLines[0].tensaoKv} kV)` : ''}`;
+    txNote.textContent = g?.energia?.substation
+      ? `Subestação Itabira 2 e ${osmLineCount} ramais 230/69 kV georreferenciados no bairro.`
+      : `Linha próxima: ${txLines[0].nome}${txLines[0].tensaoKv ? ` (${txLines[0].tensaoKv} kV)` : ''}`;
     cemigSec.appendChild(txNote);
   }
   const cemigToggle = document.createElement('button');
   cemigToggle.type = 'button';
   cemigToggle.className = 'sv-mini-btn';
-  cemigToggle.textContent = chkEnergiaGis.checked ? 'Ocultar linhas ONS 3D' : 'Mostrar linhas ONS 3D';
+  cemigToggle.textContent = chkEnergiaGis.checked ? 'Ocultar rede alta tensão 3D' : 'Mostrar rede alta tensão 3D';
   cemigToggle.addEventListener('click', () => {
     chkEnergiaGis.checked = !chkEnergiaGis.checked;
     chkEnergiaGis.dispatchEvent(new Event('change'));
@@ -2768,7 +2856,7 @@ function renderGisDrawer() {
   const sh = g?.saaeHidro;
   mkKv(saaeSec, 'Operadora Água/Esgoto', 'SAAE Itabira');
   mkKv(saaeSec, 'Bacia Hidrográfica', sh?.bacia?.nome || 'DO2 - Rio Piracicaba');
-  mkKv(saaeSec, "Cursos d'água FBDS", String(sh?.hydroLines?.length || 0));
+  mkKv(saaeSec, "Cursos d'água (FBDS + MAPCAR)", `${sh?.hydroLines?.length || 0} FBDS · ${sh?.drenagemMapcar?.length || 0} MAPCAR`);
   mkKv(saaeSec, 'Faixas APP (30 m)', String(sh?.appZones?.length || 0));
   mkKv(saaeSec, 'Nascentes mapeadas', String(sh?.nascentes?.length || 0));
   mkKv(saaeSec, 'Outorgas IGAM (uso água)', String(sh?.recursosHidricos?.length || 0));
@@ -2798,8 +2886,76 @@ function renderGisDrawer() {
   saaeSec.appendChild(hydroToggle);
   gisBodyEl.appendChild(saaeSec);
 
-  // 5. Geologia, Geomorfologia, Solos & Geoportal 1:1000
-  const geoSec = mkSec('Geologia, Relevo, Solos & Geoportal');
+  // 5. Geoportal Itabira (55 camadas oficiais ao vivo — GeoServer WFS 1.0.0)
+  const gpSec = mkSec('Geoportal Itabira · Camadas Oficiais 1:1000');
+  const gpSig = g?.geoportalSig;
+  const gpCounts = urban?.geoportalLive?.counts || {};
+  mkKv(gpSec, 'Camadas carregadas', `${gpSig?.totalCamadas || 55} camadas (${(gpSig?.totalFeicoes || 0).toLocaleString('pt-BR')} feições)`);
+
+  const gpLayerDefs = [
+    ['postes1kGroup', `Postes (${gpCounts.postesRua ?? gpCounts.postes1k ?? 0}) · Padrões (${gpCounts.padroesEntrada ?? 0})`],
+    ['energia10kGroup', `Linhas & Torres 1:10k (${gpCounts.torresEnergia || 44})`],
+    ['passeios1kGroup', `Calçadas & Escadarias (${gpCounts.passeios1k || 271}+${gpCounts.escadarias1k || 3})`],
+    ['muros1kGroup', `Muros & Alinhamentos (${gpCounts.muros1k || 1896})`],
+    ['arvores1kGroup', `Árvores Isoladas 1:1000 (${gpCounts.arvores1k || 1888})`],
+    ['saaeGroup', `SAAE Água, Esgoto & Tampões (${gpCounts.saaeAgua || 597}/${gpCounts.saaePv || 173})`],
+    ['drenagem1kGroup', `Drenagem, Valas & Bueiros (${gpCounts.drenagem1k || 89})`],
+    ['lotesZoneamentoGroup', `Lotes & Zoneamento 2024 (${gpCounts.lotes || 884}/${gpCounts.zoneamento2024 || 65})`],
+    ['equipamentos1kGroup', `Piscinas, Escolas & Igrejas (${gpCounts.piscinas1k || 7})`],
+    ['relevoCortesGroup', `Cortes, Aterros, Rochas & Campos (${(gpCounts.cortes1k || 0) + (gpCounts.aterros1k || 0) + (gpCounts.rochas1k || 0) + (gpCounts.campos1k || 0)})`],
+    ['landrunnerPtsGroup', `Cotas GPS LandRunner (${gpCounts.landrunner || 3373})`],
+  ];
+  const gpBtnGrid = document.createElement('div');
+  gpBtnGrid.className = 'gis-btn-row';
+  gpBtnGrid.style.flexWrap = 'wrap';
+  for (const [key, label] of gpLayerDefs) {
+    const grp = urban?.layers?.[key];
+    if (!grp) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `sv-mini-btn${grp.visible ? ' active' : ''}`;
+    b.style.borderColor = grp.visible ? 'rgba(56,189,248,0.75)' : '';
+    b.style.background = grp.visible ? 'rgba(14,165,233,0.22)' : '';
+    b.textContent = `${grp.visible ? '● ' : '○ '}${label}`;
+    b.addEventListener('click', () => {
+      grp.visible = !grp.visible;
+      renderGisDrawer();
+    });
+    gpBtnGrid.appendChild(b);
+  }
+  gpSec.appendChild(gpBtnGrid);
+
+  if (gpSig?.ortofotosTms?.length) {
+    const orthoNote = document.createElement('div');
+    orthoNote.className = 'gis-note';
+    orthoNote.textContent = `Ortofotos TMS ao vivo no GeoServer: ${gpSig.ortofotosTms.map((o) => o.label.replace(' (Geoportal)', '')).join(' · ')}`;
+    gpSec.appendChild(orthoNote);
+  }
+
+  const syncBtn = document.createElement('button');
+  syncBtn.type = 'button';
+  syncBtn.className = 'sv-mini-btn';
+  syncBtn.textContent = 'Atualizar camadas do Geoportal ao vivo';
+  syncBtn.addEventListener('click', async () => {
+    syncBtn.disabled = true;
+    syncBtn.textContent = 'Sincronizando com GeoServer Itabira...';
+    try {
+      const r = await fetch('/api/geoportal/sync', { method: 'POST' });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+      syncBtn.textContent = `Atualizado: ${data.camadas_ok}/${data.total_camadas} camadas (${data.total_feicoes} feições)`;
+      if (urban) urban.gisData = await fetch('/api/gis-layers').then((x) => x.json()).catch(() => urban.gisData);
+      setTimeout(() => renderGisDrawer(), 1400);
+    } catch (err) {
+      syncBtn.disabled = false;
+      syncBtn.textContent = `Falha na sincronização: ${err.message}`;
+    }
+  });
+  gpSec.appendChild(syncBtn);
+  gisBodyEl.appendChild(gpSec);
+
+  // 6. Geologia, Geomorfologia, Solos & Referências
+  const geoSec = mkSec('Geologia, Relevo & Solos');
   const ti = g?.terrenoInfo;
   if (ti?.geologia?.length) {
     mkKv(geoSec, 'Geologia', `${ti.geologia[0].sigla ? ti.geologia[0].sigla + ' · ' : ''}${ti.geologia[0].unidade}`);
@@ -2817,11 +2973,10 @@ function renderGisDrawer() {
     const r = ti.altimetriaRefs[0];
     mkKv(geoSec, 'Estação Altimétrica IBGE', `${r.codigo}${r.altitudeM ? ` (${r.altitudeM} m)` : ''}`);
   }
-  if (g?.geoportalSig?.camadas?.length) {
-    const listTxt = g.geoportalSig.camadas.map((c) => `${c.layer} (${c.feicoes})`).join(' · ');
+  if (gpSig?.camadas?.length) {
     const gpNote = document.createElement('div');
     gpNote.className = 'gis-note';
-    gpNote.textContent = `Geoportal 1:1000: ${listTxt}`;
+    gpNote.textContent = `Fonte: ${gpSig.fonte} (${gpSig.totalCamadas || gpSig.camadas.length} camadas integradas).`;
     geoSec.appendChild(gpNote);
   }
   gisBodyEl.appendChild(geoSec);
@@ -2833,6 +2988,8 @@ btnGis.addEventListener('click', () => {
   if (open) {
     placesDrawer.classList.remove('open');
     btnPlaces.classList.remove('active');
+    catalogDrawer.classList.remove('open');
+    btnCatalog.classList.remove('active');
     if (editMode) setEditMode(false);
     renderGisDrawer();
   }
@@ -2841,6 +2998,85 @@ btnGisClose.addEventListener('click', () => {
   gisDrawer.classList.remove('open');
   btnGis.classList.remove('active');
 });
+
+let houseCatalogUi = null;
+function ensureHouseCatalogUi() {
+  if (houseCatalogUi) return houseCatalogUi;
+  if (!urban?.houseCatalog) {
+    catBodyEl.innerHTML = '<div class="cat-empty">Catálogo ainda carregando... aguarde um instante.</div>';
+    return null;
+  }
+  houseCatalogUi = createHouseCatalogUI({
+    drawerEl: catalogDrawer,
+    bodyEl: catBodyEl,
+    countEl: catCountEl,
+    catalog: urban.houseCatalog,
+    onHighlightHouse: (it) => urban?.highlightCatalogHouse?.(it),
+    onTeleportHouse: (it) => {
+      if (it.isRefHouse && urban?.refHouseSpot) {
+        teleportToItem(urban.refHouseSpot);
+        return;
+      }
+      teleportToItem({ x: it.x + 12.5, z: -it.y - 6.5, lookX: it.x, lookZ: -it.y });
+    },
+    getPhotosForHouse: (id) => urban?.getBuildingPhotos?.(id) || [],
+  });
+  return houseCatalogUi;
+}
+
+btnCatalog.addEventListener('click', () => {
+  const open = catalogDrawer.classList.toggle('open');
+  btnCatalog.classList.toggle('active', open);
+  if (open) {
+    gisDrawer.classList.remove('open');
+    btnGis.classList.remove('active');
+    placesDrawer.classList.remove('open');
+    btnPlaces.classList.remove('active');
+    if (editMode) setEditMode(false);
+    ensureHouseCatalogUi()?.open();
+  } else {
+    houseCatalogUi?.close();
+  }
+});
+btnCatalogClose.addEventListener('click', () => {
+  catalogDrawer.classList.remove('open');
+  btnCatalog.classList.remove('active');
+  urban?.highlightCatalogHouse?.(null);
+});
+
+window.__pedreiraDebug = {
+  getStats: () => ({
+    geoportalCounts: urban?.geoportalLive?.counts || null,
+    curbBlocksCount: urban?.curbBlocksCount || 0,
+    catalog: urban?.houseCatalog
+      ? {
+          totalHouses: urban.houseCatalog.totalHouses,
+          totalStreets: urban.houseCatalog.totalStreets,
+          withOfficialNumber: urban.houseCatalog.withOfficialNumber,
+          withSidewalkReal: urban.houseCatalog.withSidewalkReal,
+          withCurbReal: urban.houseCatalog.withCurbReal,
+        }
+      : null,
+  }),
+  setCamera: (x, y, z, lx, ly, lz) => {
+    isExploring = true;
+    travelMode = 'walk';
+    if (typeof loadEl !== 'undefined' && loadEl) loadEl.style.display = 'none';
+    const startEl = document.getElementById('start-screen');
+    if (startEl) startEl.classList.add('hidden');
+    camera.position.set(x, y, z);
+    camera.lookAt(lx, ly, lz);
+    const dx = lx - x;
+    const dz = lz - z;
+    yaw = Math.atan2(-dx, -dz);
+    pitch = Math.atan2(ly - y, Math.hypot(dx, dz));
+    renderer.render(scene, camera);
+  },
+  getGroundY: (x, z) => sampleWorldY(x, z),
+  openCatalog: () => {
+    btnCatalog.click();
+  },
+};
 
 btnEditMode.addEventListener('click', () => setEditMode(!editMode));
 btnEditorClose.addEventListener('click', () => setEditMode(false));
@@ -3330,7 +3566,7 @@ function animate() {
 
   const focusX = travelMode === 'drive' ? car.position.x : travelMode === 'aerial' ? aerialState.targetX : camera.position.x;
   const focusZ = travelMode === 'drive' ? car.position.z : travelMode === 'aerial' ? aerialState.targetZ : camera.position.z;
-  atmosphere.update(elapsedTimeSec, focusX, focusZ);
+  atmosphere.update(elapsedTimeSec, focusX, focusZ, camera.position.y);
   routeVisuals.update(dt, elapsedTimeSec);
 
   renderer.render(scene, camera);

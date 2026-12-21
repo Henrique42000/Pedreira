@@ -1,0 +1,583 @@
+{
+  "fonte": "Geoportal da Prefeitura Municipal de Itabira (GeoServer WFS 1.0.0 ao vivo)",
+  "base_servico": "https://sit.itabira.mg.gov.br/geoserver/ows",
+  "data_consulta": "2026-12-19T12:38:53.607Z",
+  "crs_saida": "EPSG:31983 (SIRGAS 2000 / UTM zone 23S)",
+  "bbox_31983": "688500,7831600,690100,7833200,EPSG:31983",
+  "total_camadas": 61,
+  "camadas_ok": 61,
+  "total_feicoes": 18670,
+  "ortofotos_tms": [
+    {
+      "id": "01_mosaico_urbano",
+      "layer": "Itabira:01_mosaico_urbano",
+      "label": "Mosaico Urbano (Geoportal)"
+    },
+    {
+      "id": "Hosted_Itabira_Ortofotos",
+      "layer": "Itabira:Hosted_Itabira_Ortofotos",
+      "label": "Ortofotos Itabira (Geoportal)"
+    },
+    {
+      "id": "mosaico_2013",
+      "layer": "Itabira:mosaico_2013",
+      "label": "Mosaico Histórico 2013 (Geoportal)"
+    },
+    {
+      "id": "mosaico_AE",
+      "layer": "Itabira:mosaico_AE",
+      "label": "Mosaico AE (Geoportal)"
+    }
+  ],
+  "camadas": [
+    {
+      "layer": "edgv_1000_poste_ponto",
+      "grupo": "energia",
+      "label": "Postes 1:1000 (GE_POSTE)",
+      "arquivo": "edgv_1000_poste_ponto.geojson",
+      "feature_count": 449,
+      "bytes": 75450,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_trecho_energia_linha",
+      "grupo": "energia",
+      "label": "Linhas de Energia 1:1000",
+      "arquivo": "edgv_1000_trecho_energia_linha.geojson",
+      "feature_count": 2,
+      "bytes": 780,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_torre_energia_ponto",
+      "grupo": "energia",
+      "label": "Torres de Energia 1:1000",
+      "arquivo": "edgv_1000_torre_energia_ponto.geojson",
+      "feature_count": 2,
+      "bytes": 492,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_10000_trecho_energia_linha",
+      "grupo": "energia",
+      "label": "Linhas de Energia 1:10000",
+      "arquivo": "edgv_10000_trecho_energia_linha.geojson",
+      "feature_count": 50,
+      "bytes": 18142,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_10000_torre_energia_ponto",
+      "grupo": "energia",
+      "label": "Torres de Energia 1:10000",
+      "arquivo": "edgv_10000_torre_energia_ponto.geojson",
+      "feature_count": 44,
+      "bytes": 8182,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_passeio_poligono",
+      "grupo": "vias",
+      "label": "Calçadas / Passeios 1:1000",
+      "arquivo": "edgv_1000_passeio_poligono.geojson",
+      "feature_count": 271,
+      "bytes": 300368,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_delimitacao_fisica_linha",
+      "grupo": "vias",
+      "label": "Muros e Alinhamentos Prediais 1:1000",
+      "arquivo": "edgv_1000_delimitacao_fisica_linha.geojson",
+      "feature_count": 1896,
+      "bytes": 607803,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_trecho_arruamento_linha",
+      "grupo": "vias",
+      "label": "Arruamento / Becos 1:1000",
+      "arquivo": "edgv_1000_trecho_arruamento_linha.geojson",
+      "feature_count": 145,
+      "bytes": 150816,
+      "status": "cached"
+    },
+    {
+      "layer": "gvw_trechos_urbano",
+      "grupo": "vias",
+      "label": "Trechos Urbanos (Pavimento/Iluminação)",
+      "arquivo": "gvw_trechos_urbano.geojson",
+      "feature_count": 346,
+      "bytes": 279085,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_canteiro_central_poligono",
+      "grupo": "vias",
+      "label": "Canteiros Centrais 1:1000",
+      "arquivo": "edgv_1000_canteiro_central_poligono.geojson",
+      "feature_count": 5,
+      "bytes": 3524,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_escadaria_poligono",
+      "grupo": "vias",
+      "label": "Escadarias 1:1000",
+      "arquivo": "edgv_1000_escadaria_poligono.geojson",
+      "feature_count": 3,
+      "bytes": 1347,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_trecho_rodoviario_linha",
+      "grupo": "vias",
+      "label": "Eixos Rodoviários 1:1000",
+      "arquivo": "edgv_1000_trecho_rodoviario_linha.geojson",
+      "feature_count": 3,
+      "bytes": 24707,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_corte_poligono",
+      "grupo": "relevo",
+      "label": "Cortes de Terreno 1:1000",
+      "arquivo": "edgv_1000_corte_poligono.geojson",
+      "feature_count": 28,
+      "bytes": 46716,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_aterro_poligono",
+      "grupo": "relevo",
+      "label": "Aterros 1:1000",
+      "arquivo": "edgv_1000_aterro_poligono.geojson",
+      "feature_count": 7,
+      "bytes": 7092,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_trilha_picada_linha",
+      "grupo": "vias",
+      "label": "Trilhas e Passagens 1:1000",
+      "arquivo": "edgv_1000_trilha_picada_linha.geojson",
+      "feature_count": 21,
+      "bytes": 11007,
+      "status": "cached"
+    },
+    {
+      "layer": "marcos_rrcm",
+      "grupo": "relevo",
+      "label": "Marcos Geodésicos RRCM",
+      "arquivo": "marcos_rrcm.geojson",
+      "feature_count": 2,
+      "bytes": 505,
+      "status": "cached"
+    },
+    {
+      "layer": "fotos_landrunner",
+      "grupo": "relevo",
+      "label": "Cotas GPS de Rua (LandRunner 2021)",
+      "arquivo": "fotos_landrunner.geojson",
+      "feature_count": 3373,
+      "bytes": 1160949,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_rede_agua_ln_a",
+      "grupo": "saae",
+      "label": "SAAE Rede de Água",
+      "arquivo": "sig_saae_rede_agua_ln_a.geojson",
+      "feature_count": 597,
+      "bytes": 220354,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_rede_esgoto_ln_a",
+      "grupo": "saae",
+      "label": "SAAE Rede de Esgoto",
+      "arquivo": "sig_saae_rede_esgoto_ln_a.geojson",
+      "feature_count": 55,
+      "bytes": 23330,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_pv_pt_a",
+      "grupo": "saae",
+      "label": "SAAE Poços de Visita (Tampões)",
+      "arquivo": "sig_saae_pv_pt_a.geojson",
+      "feature_count": 173,
+      "bytes": 39034,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_registros_pt_a",
+      "grupo": "saae",
+      "label": "SAAE Registros",
+      "arquivo": "sig_saae_registros_pt_a.geojson",
+      "feature_count": 12,
+      "bytes": 3522,
+      "status": "cached"
+    },
+    {
+      "layer": "registro_pedreira_a",
+      "grupo": "saae",
+      "label": "SAAE Registros da Pedreira",
+      "arquivo": "registro_pedreira_a.geojson",
+      "feature_count": 11,
+      "bytes": 25795,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_reservatorio_pt_a",
+      "grupo": "saae",
+      "label": "SAAE Reservatórios (Pontos)",
+      "arquivo": "sig_saae_reservatorio_pt_a.geojson",
+      "feature_count": 3,
+      "bytes": 1165,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_reservatorio_pl_a",
+      "grupo": "saae",
+      "label": "SAAE Reservatórios (Polígonos)",
+      "arquivo": "sig_saae_reservatorio_pl_a.geojson",
+      "feature_count": 1,
+      "bytes": 1530,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_vias_ln_a",
+      "grupo": "saae",
+      "label": "SAAE Vias Nomeadas",
+      "arquivo": "sig_saae_vias_ln_a.geojson",
+      "feature_count": 49,
+      "bytes": 45934,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_cadastro_pt_a",
+      "grupo": "saae",
+      "label": "SAAE Cadastros / Hidrômetros",
+      "arquivo": "sig_saae_cadastro_pt_a.geojson",
+      "feature_count": 1113,
+      "bytes": 321459,
+      "status": "cached"
+    },
+    {
+      "layer": "sig_saae_lotes_pl_a",
+      "grupo": "saae",
+      "label": "SAAE Lotes",
+      "arquivo": "sig_saae_lotes_pl_a.geojson",
+      "feature_count": 419,
+      "bytes": 199533,
+      "status": "cached"
+    },
+    {
+      "layer": "lotes_completo",
+      "grupo": "cadastro",
+      "label": "Lotes Completos",
+      "arquivo": "lotes_completo.geojson",
+      "feature_count": 884,
+      "bytes": 977461,
+      "status": "cached"
+    },
+    {
+      "layer": "leg_cbge_lotes_2016_a",
+      "grupo": "cadastro",
+      "label": "Lotes CBGE 2016",
+      "arquivo": "leg_cbge_lotes_2016_a.geojson",
+      "feature_count": 783,
+      "bytes": 649380,
+      "status": "cached"
+    },
+    {
+      "layer": "leg_cbge_lotes_ajustados",
+      "grupo": "cadastro",
+      "label": "Lotes Ajustados (Pavimento/Rua)",
+      "arquivo": "leg_cbge_lotes_ajustados.geojson",
+      "feature_count": 156,
+      "bytes": 81682,
+      "status": "cached"
+    },
+    {
+      "layer": "testadas",
+      "grupo": "cadastro",
+      "label": "Testadas de Lotes",
+      "arquivo": "testadas.geojson",
+      "feature_count": 1342,
+      "bytes": 663558,
+      "status": "cached"
+    },
+    {
+      "layer": "Zoneamento_Urbano_2024",
+      "grupo": "zoneamento",
+      "label": "Zoneamento Urbano 2024",
+      "arquivo": "Zoneamento_Urbano_2024.geojson",
+      "feature_count": 65,
+      "bytes": 138014,
+      "status": "cached"
+    },
+    {
+      "layer": "leg_zoneamento_quadra",
+      "grupo": "zoneamento",
+      "label": "Zoneamento por Quadra",
+      "arquivo": "leg_zoneamento_quadra.geojson",
+      "feature_count": 65,
+      "bytes": 95705,
+      "status": "cached"
+    },
+    {
+      "layer": "leg_zoneamento_macrozoneamento_rev01",
+      "grupo": "zoneamento",
+      "label": "Macrozoneamento",
+      "arquivo": "leg_zoneamento_macrozoneamento_rev01.geojson",
+      "feature_count": 4,
+      "bytes": 198822,
+      "status": "cached"
+    },
+    {
+      "layer": "gvw_quadras",
+      "grupo": "cadastro",
+      "label": "Quadras Fiscais",
+      "arquivo": "gvw_quadras.geojson",
+      "feature_count": 60,
+      "bytes": 156589,
+      "status": "cached"
+    },
+    {
+      "layer": "gvw_bairros",
+      "grupo": "zoneamento",
+      "label": "Limite Oficial Bairro Pedreira",
+      "arquivo": "gvw_bairros.geojson",
+      "feature_count": 1,
+      "bytes": 6969,
+      "status": "cached"
+    },
+    {
+      "layer": "leg_cbge_equip_publico",
+      "grupo": "equipamentos",
+      "label": "Equipamentos Públicos",
+      "arquivo": "leg_cbge_equip_publico.geojson",
+      "feature_count": 21,
+      "bytes": 8262,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_edif_ensino_poligono",
+      "grupo": "equipamentos",
+      "label": "Escolas / Ensino 1:1000",
+      "arquivo": "edgv_1000_edif_ensino_poligono.geojson",
+      "feature_count": 12,
+      "bytes": 6831,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_edif_religiosa_poligono",
+      "grupo": "equipamentos",
+      "label": "Templos / Igrejas 1:1000",
+      "arquivo": "edgv_1000_edif_religiosa_poligono.geojson",
+      "feature_count": 7,
+      "bytes": 5881,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_edif_saude_poligono",
+      "grupo": "equipamentos",
+      "label": "Saúde 1:1000",
+      "arquivo": "edgv_1000_edif_saude_poligono.geojson",
+      "feature_count": 2,
+      "bytes": 1322,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_edif_desenv_social_poligono",
+      "grupo": "equipamentos",
+      "label": "Desenvolvimento Social 1:1000",
+      "arquivo": "edgv_1000_edif_desenv_social_poligono.geojson",
+      "feature_count": 3,
+      "bytes": 1719,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_praca_poligono",
+      "grupo": "equipamentos",
+      "label": "Praças 1:1000",
+      "arquivo": "edgv_1000_praca_poligono.geojson",
+      "feature_count": 3,
+      "bytes": 2601,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_campo_poligono",
+      "grupo": "equipamentos",
+      "label": "Campos e Áreas Abertas 1:1000",
+      "arquivo": "edgv_1000_campo_poligono.geojson",
+      "feature_count": 38,
+      "bytes": 752677,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_piscina_poligono",
+      "grupo": "equipamentos",
+      "label": "Piscinas 1:1000",
+      "arquivo": "edgv_1000_piscina_poligono.geojson",
+      "feature_count": 7,
+      "bytes": 3279,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_dep_abast_agua_poligono",
+      "grupo": "equipamentos",
+      "label": "Depósito de Água 1:1000",
+      "arquivo": "edgv_1000_dep_abast_agua_poligono.geojson",
+      "feature_count": 1,
+      "bytes": 853,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_trecho_drenagem_linha",
+      "grupo": "drenagem",
+      "label": "Drenagem / Córregos 1:1000",
+      "arquivo": "edgv_1000_trecho_drenagem_linha.geojson",
+      "feature_count": 66,
+      "bytes": 66903,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_vala_linha",
+      "grupo": "drenagem",
+      "label": "Valas de Drenagem 1:1000",
+      "arquivo": "edgv_1000_vala_linha.geojson",
+      "feature_count": 18,
+      "bytes": 9041,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_10000_galeria_bueiro_linha",
+      "grupo": "drenagem",
+      "label": "Galerias / Bueiros 1:10000",
+      "arquivo": "edgv_10000_galeria_bueiro_linha.geojson",
+      "feature_count": 4,
+      "bytes": 1150,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_galeria_bueiro_linha",
+      "grupo": "drenagem",
+      "label": "Galerias / Bueiros 1:1000",
+      "arquivo": "edgv_1000_galeria_bueiro_linha.geojson",
+      "feature_count": 1,
+      "bytes": 388,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_massa_dagua_poligono",
+      "grupo": "drenagem",
+      "label": "Massas d’Água 1:1000",
+      "arquivo": "edgv_1000_massa_dagua_poligono.geojson",
+      "feature_count": 4,
+      "bytes": 8143,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_arvore_isolada_ponto",
+      "grupo": "vegetacao",
+      "label": "Árvores Isoladas 1:1000",
+      "arquivo": "edgv_1000_arvore_isolada_ponto.geojson",
+      "feature_count": 1888,
+      "bytes": 354621,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_veg_area_contato_poligono",
+      "grupo": "vegetacao",
+      "label": "Vegetação / Áreas de Contato 1:1000",
+      "arquivo": "edgv_1000_veg_area_contato_poligono.geojson",
+      "feature_count": 549,
+      "bytes": 2338862,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_veg_cultivada_poligono",
+      "grupo": "vegetacao",
+      "label": "Vegetação Cultivada 1:1000",
+      "arquivo": "edgv_1000_veg_cultivada_poligono.geojson",
+      "feature_count": 4,
+      "bytes": 3445,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_floresta_poligono",
+      "grupo": "vegetacao",
+      "label": "Florestas / Matas 1:1000",
+      "arquivo": "edgv_1000_floresta_poligono.geojson",
+      "feature_count": 3,
+      "bytes": 18099,
+      "status": "cached"
+    },
+    {
+      "layer": "edgv_1000_rocha_poligono",
+      "grupo": "relevo",
+      "label": "Afloramentos Rochosos 1:1000",
+      "arquivo": "edgv_1000_rocha_poligono.geojson",
+      "feature_count": 4,
+      "bytes": 19089,
+      "status": "cached"
+    },
+    {
+      "layer": "edificacoes_230310",
+      "grupo": "cadastro",
+      "label": "Edificações Oficiais (Nº / Pavimentos / Calçada / Meio-Fio)",
+      "arquivo": "edificacoes_230310.geojson",
+      "feature_count": 943,
+      "bytes": 3134047,
+      "status": "ok"
+    },
+    {
+      "layer": "edificacoes_por_entrega_230310",
+      "grupo": "cadastro",
+      "label": "Edificações por Entrega (Cadastro)",
+      "arquivo": "edificacoes_por_entrega_230310.geojson",
+      "feature_count": 943,
+      "bytes": 3140143,
+      "status": "ok"
+    },
+    {
+      "layer": "trechos_230310",
+      "grupo": "vias",
+      "label": "Trechos de Rua Oficiais (Infraestrutura)",
+      "arquivo": "trechos_230310.geojson",
+      "feature_count": 193,
+      "bytes": 247976,
+      "status": "ok"
+    },
+    {
+      "layer": "gvw_trechos",
+      "grupo": "vias",
+      "label": "Trechos Cadastrais (GVW)",
+      "arquivo": "gvw_trechos.geojson",
+      "feature_count": 424,
+      "bytes": 266345,
+      "status": "ok"
+    },
+    {
+      "layer": "gvw_territoriais",
+      "grupo": "cadastro",
+      "label": "Lotes Territoriais (GVW)",
+      "arquivo": "gvw_territoriais.geojson",
+      "feature_count": 899,
+      "bytes": 911849,
+      "status": "ok"
+    },
+    {
+      "layer": "gvw_trechos_logradouro_geocodificacao",
+      "grupo": "vias",
+      "label": "Geocodificação de Logradouros",
+      "arquivo": "gvw_trechos_logradouro_geocodificacao.geojson",
+      "feature_count": 193,
+      "bytes": 98575,
+      "status": "ok"
+    }
+  ]
+}
