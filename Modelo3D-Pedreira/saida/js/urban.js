@@ -7050,6 +7050,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     return false;
   };
   let geoportalLive = null;
+  let usingOfficialTrees = false;
+  let usingOfficialPoles = false;
   try {
     geoportalLive = await createGeoportalLiveLayers({
       renderer,
@@ -7062,11 +7064,13 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     });
     group.add(geoportalLive.root);
     // Quando os 1.888 pontos oficiais de árvore 1:1000 carregarem, ocultar fallback genérico para evitar sobreposição
-    if (geoportalLive.counts?.arvores1k > 200) {
+    usingOfficialTrees = (geoportalLive.counts?.arvores1k || 0) > 200;
+    if (usingOfficialTrees) {
       treesGroup.visible = false;
     }
     // Quando os postes oficiais 1:1000 classificados carregarem, ocultar postes procedurais duplicados
-    if ((geoportalLive.counts?.postes1k || 0) > 50) {
+    usingOfficialPoles = (geoportalLive.counts?.postes1k || 0) > 50;
+    if (usingOfficialPoles) {
       const dupNames = new Set([
         'postes_concreto',
         'postes_cruzetas',
@@ -7116,6 +7120,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     buildingPickMesh,
     gisData,
     geoportalLive,
+    usingOfficialTrees,
+    usingOfficialPoles,
     houseCatalog,
     urbanAudit: buildUrbanAuditReport({
       retainingHits: auditRetainingHits,

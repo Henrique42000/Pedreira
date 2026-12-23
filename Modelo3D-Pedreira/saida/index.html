@@ -1894,14 +1894,16 @@ async function initScene() {
     terrain.composeOrthophoto((orthoCanvas) => {
       const samplePixels = terrain.getOrthoSamplePixels?.() || null;
       urban.applyOrthoRoofRealism?.(orthoCanvas);
-      const spots = detectVegetationFromOrtho(
-        orthoCanvas,
-        terrain.sampleElev,
-        urban.isSpotBlocked,
-        1100,
-        samplePixels
-      );
-      urban.plantTreesFromSpots(spots);
+      if (!urban.usingOfficialTrees) {
+        const spots = detectVegetationFromOrtho(
+          orthoCanvas,
+          terrain.sampleElev,
+          urban.isSpotBlocked,
+          1100,
+          samplePixels
+        );
+        urban.plantTreesFromSpots(spots);
+      }
     });
 
     progEl.style.width = '100%';
@@ -1949,19 +1951,37 @@ chkSigns.addEventListener('change', () => {
   if (urban?.layers?.signsGroup) urban.layers.signsGroup.visible = chkSigns.checked;
 });
 chkTrees.addEventListener('change', () => {
-  if (urban?.layers?.treesGroup) urban.layers.treesGroup.visible = chkTrees.checked;
+  const show = chkTrees.checked;
+  if (urban?.layers?.arvores1kGroup) {
+    urban.layers.arvores1kGroup.visible = show;
+    if (urban?.layers?.treesGroup) urban.layers.treesGroup.visible = show && !urban.usingOfficialTrees;
+  } else if (urban?.layers?.treesGroup) {
+    urban.layers.treesGroup.visible = show;
+  }
 });
 chkCurbs.addEventListener('change', () => {
-  if (urban?.layers?.curbMesh) urban.layers.curbMesh.visible = chkCurbs.checked;
+  const show = chkCurbs.checked;
+  if (urban?.layers?.curbMesh) urban.layers.curbMesh.visible = show;
+  if (urban?.layers?.passeios1kGroup) urban.layers.passeios1kGroup.visible = show;
 });
 chkFurniture.addEventListener('change', () => {
-  if (urban?.layers?.furnitureGroup) urban.layers.furnitureGroup.visible = chkFurniture.checked;
+  const show = chkFurniture.checked;
+  if (urban?.layers?.furnitureGroup) urban.layers.furnitureGroup.visible = show;
+  if (urban?.layers?.postes1kGroup) urban.layers.postes1kGroup.visible = show;
+  if (urban?.layers?.muros1kGroup) urban.layers.muros1kGroup.visible = show;
+  if (urban?.layers?.equipamentos1kGroup) urban.layers.equipamentos1kGroup.visible = show;
 });
 chkHydro.addEventListener('change', () => {
-  if (urban?.layers?.hidrografiaGroup) urban.layers.hidrografiaGroup.visible = chkHydro.checked;
+  const show = chkHydro.checked;
+  if (urban?.layers?.hidrografiaGroup) urban.layers.hidrografiaGroup.visible = show;
+  if (urban?.layers?.saaeGroup) urban.layers.saaeGroup.visible = show;
+  if (urban?.layers?.drenagem1kGroup) urban.layers.drenagem1kGroup.visible = show;
 });
 chkEnergiaGis.addEventListener('change', () => {
-  if (urban?.layers?.energiaInfraGroup) urban.layers.energiaInfraGroup.visible = chkEnergiaGis.checked;
+  const show = chkEnergiaGis.checked;
+  if (urban?.layers?.energiaInfraGroup) urban.layers.energiaInfraGroup.visible = show;
+  if (urban?.layers?.energia10kGroup) urban.layers.energia10kGroup.visible = show;
+  if (urban?.layers?.postes1kGroup) urban.layers.postes1kGroup.visible = show;
 });
 
 btnHousePhoto.addEventListener('click', () => {

@@ -785,8 +785,8 @@ function buildTerrainGrid() {
       }
     }
 
-    // Duas passadas de suavização dos taludes preservando o leito escavado
-    for (let pass = 0; pass < 2; pass++) {
+    // Quatro passadas de suavização dos taludes preservando o leito escavado
+    for (let pass = 0; pass < 4; pass++) {
       const smoothed = new Float32Array(GRID_N * GRID_N);
       for (let row = 0; row < GRID_N; row++) {
         for (let col = 0; col < GRID_N; col++) {

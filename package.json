@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node -c server.js",
-    "lint": "node -c server.js"
+    "test": "node --test lib/*.test.js",
+    "audit": "node scripts/audit_scene.mjs",
+    "lint": "node scripts/check_syntax.mjs",
+    "build": "npm run lint && npm test"
   },
   "dependencies": {
     "express": "^4.21.2"

@@ -26,7 +26,11 @@ import {
 } from './praca_landmarks_3d.js';
 import { makeContinuousMasonryWallPbrMaps } from './materials_pbr.js';
 import { buildInstancedForestGroup } from './foliage_3d.js';
-import { subdivideRingForSlope } from '/lib/road_smoothing.js';
+import {
+  subdivideRingForSlope,
+  subdividePolylineForSlope,
+  computeMiterNormals,
+} from '/lib/road_smoothing.js';
 import { shouldRejectSidewalkPolyTri } from '/lib/urban_audit.js';
 
 function clampInBounds(x, y, margin = 4) {
@@ -35,24 +39,17 @@ function clampInBounds(x, y, margin = 4) {
 
 function appendLineRibbon(pts, halfW, elevFn, zOffset, posOut, idxOut) {
   if (!pts || pts.length < 2) return;
+  const smoothPts = subdividePolylineForSlope(pts, 3.0, 24);
+  const miters = computeMiterNormals(smoothPts, 1.45);
   const base = posOut.length / 3;
-  for (let i = 0; i < pts.length; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[Math.min(pts.length - 1, i + 1)];
-    const dx = p1[0] - p0[0];
-    const dy = p1[1] - p0[1];
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const [cx, cy] = pts[i];
-    const lx = cx + nx * halfW;
-    const ly = cy + ny * halfW;
-    const rx = cx - nx * halfW;
-    const ry = cy - ny * halfW;
+  for (let i = 0; i < smoothPts.length; i++) {
+    const { nx, ny, scale } = miters[i];
+    const hw = halfW * Math.min(scale, 1.35);
+    const [cx, cy] = smoothPts[i];
     const zC = elevFn(cx, cy) + zOffset;
-    posOut.push(lx, ly, zC, rx, ry, zC);
+    posOut.push(cx + nx * hw, cy + ny * hw, zC, cx - nx * hw, cy - ny * hw, zC);
   }
-  for (let i = 0; i < pts.length - 1; i++) {
+  for (let i = 0; i < smoothPts.length - 1; i++) {
     const a = base + i * 2;
     idxOut.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
