@@ -12,3 +12,7 @@ __pycache__/
 .qoder/
 .DS_Store
 Thumbs.db
+
+# Local dependencies & raw downloads
+node_modules/
+baixado/
