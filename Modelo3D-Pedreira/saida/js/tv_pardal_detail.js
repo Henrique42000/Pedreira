@@ -1039,10 +1039,10 @@ export function buildTravessaPardalShowcase({
     }
     fineCenter.push(tvCenterPts[tvCenterPts.length - 1]);
 
-    // Começar as guias após a boca da rodovia MG-462 (~2.2 m do eixo da BR) até a esquina da Rua Periquito
+    // Começar as guias após a boca da rodovia MG-462 (~2.2 m do eixo da BR) e parar ANTES da boca da Rua Periquito (x >= -209.6)
     const mouthX = tvCenterPts[0][0];
     const mouthY = tvCenterPts[0][1];
-    const curbCenter = fineCenter.filter(([x, y]) => Math.hypot(x - mouthX, y - mouthY) >= 2.2);
+    const curbCenter = fineCenter.filter(([x, y]) => Math.hypot(x - mouthX, y - mouthY) >= 2.2 && x >= -209.6);
 
     if (curbCenter.length >= 2) {
       const dirs = curbCenter.map((_, i) => {
@@ -1073,9 +1073,9 @@ export function buildTravessaPardalShowcase({
           const zWalkOut = Math.max(zRoadEdge + 0.09, sampleElev(ox, oy) + 0.34);
           return {
             inTop: [ix, iy, zRoadEdge + 0.11],
-            inBot: [ix, iy, zRoadEdge - 0.32],
+            inBot: [ix, iy, zRoadEdge - 1.25],
             outTop: [ox, oy, zWalkOut],
-            outBot: [ox, oy, zWalkOut - 0.45],
+            outBot: [ox, oy, zWalkOut - 1.35],
           };
         });
 

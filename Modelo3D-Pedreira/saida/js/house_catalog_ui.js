@@ -1,4 +1,5 @@
 // Painel do Catálogo Oficial Numerado de Casas por Rua (Geoportal Itabira 230310 + CBGE + 1:1000)
+import { buildRealityInventory } from '/lib/reality_tracker.js';
 
 const STORAGE_KEY = 'pedreira_house_catalog_review_v1';
 
@@ -46,17 +47,28 @@ export function createHouseCatalogUI({
   bodyEl,
   countEl,
   catalog,
+  auditReport = null,
   onTeleportHouse,
+  onTeleportIssue,
+  onTeleportLandmark,
   onHighlightHouse,
   getPhotosForHouse,
 }) {
   const store = loadReviewStore();
   let syncState = 'local'; // 'local' | 'synced' | 'saving'
   let syncTimer = null;
+  let activeTab = 'casas'; // 'casas' | 'auditoria' | 'genericos'
   let query = '';
   let statusFilter = 'todos';
   let onlyWithPhotos = false;
   let selectedId = null;
+  let auditQuery = '';
+  let auditCategory = 'todas';
+  let auditStatus = 'todos';
+  let selectedIssueId = null;
+  let genQuery = '';
+  let genFilter = 'pendentes'; // 'pendentes' | 'fieis' | 'ruas' | 'sistemas' | 'todos'
+  let selectedGenId = null;
   const expandedStreets = new Set(['TRAVESSA PARDAL', 'RUA PERIQUITO']);
 
   const streets = Array.isArray(catalog?.streets) ? catalog.streets : [];
@@ -189,7 +201,346 @@ export function createHouseCatalogUI({
 
   const findItemById = (id) => allItems.find((it) => it.id === id) || null;
 
+  const auditIssues = Array.isArray(auditReport?.issues) ? auditReport.issues : [];
+  const auditCategories = auditReport?.categories && typeof auditReport.categories === 'object' ? auditReport.categories : {};
+  const auditSummary = auditReport?.summary || { total: auditIssues.length, corrigidos: 0, revisao: 0, totalOccurrences: 0 };
+  const auditMetrics = auditReport?.metrics || {};
+
+  const exportFullAuditJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      ...auditReport,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `auditoria_pedreira_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const renderTabsHtml = () => {
+    const inv = buildRealityInventory({ catalog, reviewStore: store });
+    return `
+    <div class="cat-tabs" role="tablist" aria-label="Seções do catálogo">
+      <button type="button" role="tab" aria-selected="${activeTab === 'casas'}" class="cat-tab ${activeTab === 'casas' ? 'active' : ''}" data-cat-tab="casas">
+        Casas &amp; Ruas
+      </button>
+      <button type="button" role="tab" aria-selected="${activeTab === 'genericos'}" class="cat-tab ${activeTab === 'genericos' ? 'active' : ''}" data-cat-tab="genericos">
+        Genéricos (${inv.summary.landmarksGenerico})
+      </button>
+      <button type="button" role="tab" aria-selected="${activeTab === 'auditoria'}" class="cat-tab ${activeTab === 'auditoria' ? 'active' : ''}" data-cat-tab="auditoria">
+        Auditoria (${auditIssues.length})
+      </button>
+    </div>
+  `;
+  };
+
+  const bindTabClicks = () => {
+    bodyEl.querySelectorAll('[data-cat-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-cat-tab');
+        if (tab === 'casas' || tab === 'auditoria' || tab === 'genericos') {
+          activeTab = tab;
+          render();
+        }
+      });
+    });
+  };
+
+  const renderAuditTab = () => {
+    if (countEl) {
+      countEl.textContent = `${auditSummary.corrigidos}/${auditSummary.total} corrigidas · ${auditSummary.revisao} em revisão`;
+    }
+    const q = auditQuery.trim().toLowerCase();
+    const filtered = auditIssues.filter((it) => {
+      if (auditCategory !== 'todas' && it.category !== auditCategory) return false;
+      if (auditStatus !== 'todos' && it.status !== auditStatus) return false;
+      if (!q) return true;
+      return (
+        String(it.title || '').toLowerCase().includes(q) ||
+        String(it.street || '').toLowerCase().includes(q) ||
+        String(it.cause || '').toLowerCase().includes(q) ||
+        String(it.action || '').toLowerCase().includes(q)
+      );
+    });
+
+    const catOptions = Object.values(auditCategories)
+      .map((c) => `<option value="${esc(c.id)}" ${auditCategory === c.id ? 'selected' : ''}>${esc(c.label)}</option>`)
+      .join('');
+    const fmtNum = (n) => Number(n ?? 0).toLocaleString('pt-BR');
+
+    let html = `
+      ${renderTabsHtml()}
+      <div class="cat-toolbar">
+        <input id="cat-audit-search" class="ed-input" type="search" placeholder="Buscar rua, problema ou ação aplicada..." value="${esc(auditQuery)}" />
+        <div class="cat-filters">
+          <select id="cat-audit-category" class="ed-input" style="flex:1.25;">
+            <option value="todas" ${auditCategory === 'todas' ? 'selected' : ''}>Todas as categorias</option>
+            ${catOptions}
+          </select>
+          <select id="cat-audit-status" class="ed-input" style="flex:0.85;">
+            <option value="todos" ${auditStatus === 'todos' ? 'selected' : ''}>Todos</option>
+            <option value="corrigido" ${auditStatus === 'corrigido' ? 'selected' : ''}>Corrigidas</option>
+            <option value="revisao" ${auditStatus === 'revisao' ? 'selected' : ''}>Revisão</option>
+          </select>
+          <button id="cat-audit-export" class="sv-mini-btn" type="button" title="Exportar relatório de auditoria">JSON</button>
+        </div>
+        <div class="cat-summary-bar">
+          <span><strong>${fmtNum(auditSummary.corrigidos)}</strong> ok</span>
+          <span>·</span>
+          <span><strong>${fmtNum(auditSummary.revisao)}</strong> rev.</span>
+          <span>·</span>
+          <span><strong>${fmtNum(auditMetrics.totalRetainingQuads)}</strong> contenções</span>
+          <span>·</span>
+          <span><strong>${fmtNum(auditMetrics.totalSvFiltered)}</strong> SV filtradas</span>
+        </div>
+      </div>
+    `;
+
+    if (!filtered.length) {
+      html += `<div class="cat-empty">Nenhuma ocorrência encontrada para os filtros atuais.</div>`;
+    } else {
+      html += `<div class="cat-audit-list">`;
+      for (const it of filtered) {
+        const isSel = it.id === selectedIssueId;
+        const catMeta = auditCategories[it.category] || { shortLabel: it.category || 'Item' };
+        const stLabel = it.status === 'revisao' ? 'Em revisão' : 'Corrigido';
+        const stClass = it.status === 'revisao' ? 'audit-status-review' : 'audit-status-ok';
+        const sevLabel = it.severity === 'alta' ? 'Alta' : it.severity === 'baixa' ? 'Baixa' : 'Média';
+        const occTxt = Number(it.occurrences) > 1 ? `${it.occurrences} pontos` : '1 ponto';
+        html += `
+          <div class="cat-audit-card ${isSel ? 'selected' : ''}">
+            <div class="cat-audit-head">
+              <div class="cat-audit-title">${esc(it.title || it.street)}</div>
+              <span class="cat-audit-status ${stClass}">${stLabel}</span>
+            </div>
+            <div class="cat-audit-meta">
+              ${esc(catMeta.shortLabel)} · ${esc(it.street || 'Via sem nome')} · Gravidade ${sevLabel} · ${occTxt}
+            </div>
+            <div class="cat-audit-text">${esc(it.cause || '')}</div>
+            <div class="cat-audit-action-row">
+              <span class="cat-audit-fix">${esc(it.action || '')}</span>
+              <button class="sv-mini-btn cat-audit-go" type="button" data-issue-id="${esc(it.id)}">Ver no mapa</button>
+            </div>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+
+    const activeEl = document.activeElement;
+    const keepFocusSearch = activeEl?.id === 'cat-audit-search';
+    const selStart = keepFocusSearch ? activeEl.selectionStart : null;
+
+    bodyEl.innerHTML = html;
+    bindTabClicks();
+
+    const searchInput = bodyEl.querySelector('#cat-audit-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        auditQuery = e.target.value;
+        render();
+      });
+      if (keepFocusSearch) {
+        searchInput.focus();
+        if (selStart != null) searchInput.setSelectionRange(selStart, selStart);
+      }
+    }
+    bodyEl.querySelector('#cat-audit-category')?.addEventListener('change', (e) => {
+      auditCategory = e.target.value;
+      render();
+    });
+    bodyEl.querySelector('#cat-audit-status')?.addEventListener('change', (e) => {
+      auditStatus = e.target.value;
+      render();
+    });
+    bodyEl.querySelector('#cat-audit-export')?.addEventListener('click', exportFullAuditJson);
+    bodyEl.querySelectorAll('.cat-audit-go').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-issue-id');
+        const it = auditIssues.find((x) => x.id === id);
+        if (!it) return;
+        selectedIssueId = id;
+        if (onHighlightHouse) onHighlightHouse(it);
+        if (onTeleportIssue) onTeleportIssue(it);
+        render();
+      });
+    });
+  };
+
+  const renderGenericsTab = () => {
+    const inv = buildRealityInventory({ catalog, reviewStore: store });
+    const s = inv.summary;
+    const fmtNum = (n) => Number(n ?? 0).toLocaleString('pt-BR');
+    if (countEl) {
+      countEl.textContent = `${s.landmarksFiel}/${s.landmarksTotal} marcos fiéis · ${fmtNum(s.housesGenerico)} casas genéricas`;
+    }
+    const q = genQuery.trim().toLowerCase();
+
+    const exportGenericsJson = () => {
+      const payload = { exportedAt: new Date().toISOString(), ...inv };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `genericos_pendentes_pedreira_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    let html = `
+      ${renderTabsHtml()}
+      <div class="cat-toolbar">
+        <input id="cat-gen-search" class="ed-input" type="search" placeholder="Buscar marco, escola, igreja ou rua genérica..." value="${esc(genQuery)}" />
+        <div class="cat-filters">
+          <select id="cat-gen-filter" class="ed-input" style="flex:1;">
+            <option value="pendentes" ${genFilter === 'pendentes' ? 'selected' : ''}>Marcos genéricos pendentes (${s.landmarksGenerico})</option>
+            <option value="fieis" ${genFilter === 'fieis' ? 'selected' : ''}>Marcos já fiéis (${s.landmarksFiel})</option>
+            <option value="ruas" ${genFilter === 'ruas' ? 'selected' : ''}>Ruas com casas genéricas (${inv.streetBreakdown.length})</option>
+            <option value="sistemas" ${genFilter === 'sistemas' ? 'selected' : ''}>Elementos urbanos genéricos (${s.systemsGenerico})</option>
+            <option value="todos" ${genFilter === 'todos' ? 'selected' : ''}>Todos os marcos (${s.landmarksTotal})</option>
+          </select>
+          <button id="cat-gen-export" class="sv-mini-btn" type="button" title="Exportar lista de itens genéricos">JSON</button>
+        </div>
+        <div class="cat-summary-bar">
+          <span><strong>${s.landmarksFiel}/${s.landmarksTotal}</strong> marcos fiéis</span>
+          <span>·</span>
+          <span><strong>${fmtNum(s.housesFiel)}/${fmtNum(s.housesTotal)}</strong> casas fiéis</span>
+          <span>·</span>
+          <span><strong>${fmtNum(s.housesGenerico)}</strong> p/ atualizar</span>
+        </div>
+      </div>
+      <div class="cat-audit-list">
+    `;
+
+    if (genFilter === 'ruas') {
+      const sts = inv.streetBreakdown.filter((st) => !q || String(st.rua || '').toLowerCase().includes(q));
+      if (!sts.length) {
+        html += `<div class="cat-empty">Nenhuma rua encontrada para a busca atual.</div>`;
+      } else {
+        for (const st of sts) {
+          const pct = st.total ? Math.round((st.fiel / st.total) * 100) : 0;
+          html += `
+            <div class="cat-audit-card">
+              <div class="cat-audit-head">
+                <div class="cat-audit-title">${esc(st.rua)}</div>
+                <span class="cat-audit-status ${st.fiel > 0 ? 'audit-status-ok' : 'audit-status-review'}">${fmtNum(st.generico)} genéricas</span>
+              </div>
+              <div class="cat-audit-meta">${st.fiel}/${st.total} fiéis (${pct}%)${st.withPhotos ? ` · ${st.withPhotos} com foto` : ''}${st.revisao ? ` · ${st.revisao} em revisão` : ''}</div>
+              <div class="cat-audit-action-row">
+                <span class="cat-audit-fix">Substituir fachadas procedurais por fotos reais ou vídeo da rua.</span>
+                <button class="sv-mini-btn cat-gen-street-btn" type="button" data-street-name="${esc(st.rua)}">Abrir rua</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+    } else if (genFilter === 'sistemas') {
+      for (const sys of inv.systems) {
+        if (q && !sys.name.toLowerCase().includes(q) && !sys.detail.toLowerCase().includes(q)) continue;
+        html += `
+          <div class="cat-audit-card">
+            <div class="cat-audit-head">
+              <div class="cat-audit-title">${esc(sys.name)}</div>
+              <span class="cat-audit-status audit-status-review">Genérico</span>
+            </div>
+            <div class="cat-audit-meta">Prioridade ${sys.priority === 'alta' ? 'Alta' : 'Média'} · Bairro inteiro</div>
+            <div class="cat-audit-text">${esc(sys.detail)}</div>
+          </div>
+        `;
+      }
+    } else {
+      const list = inv.landmarks.filter((lm) => {
+        if (genFilter === 'pendentes' && lm.status !== 'generico') return false;
+        if (genFilter === 'fieis' && lm.status !== 'fiel') return false;
+        if (!q) return true;
+        return (
+          lm.name.toLowerCase().includes(q) ||
+          lm.categoryLabel.toLowerCase().includes(q) ||
+          lm.street.toLowerCase().includes(q) ||
+          lm.reason.toLowerCase().includes(q)
+        );
+      });
+      if (!list.length) {
+        html += `<div class="cat-empty">Nenhum ponto-chave encontrado para os filtros atuais.</div>`;
+      } else {
+        for (const lm of list) {
+          const isSel = lm.id === selectedGenId;
+          const isOk = lm.status === 'fiel';
+          html += `
+            <div class="cat-audit-card ${isSel ? 'selected' : ''}">
+              <div class="cat-audit-head">
+                <div class="cat-audit-title">${esc(lm.name)}</div>
+                <span class="cat-audit-status ${isOk ? 'audit-status-ok' : 'audit-status-review'}">${isOk ? 'Fiel' : 'Genérico'}</span>
+              </div>
+              <div class="cat-audit-meta">${esc(lm.categoryLabel)} · ${esc(lm.street)}${!isOk ? ` · Prioridade ${lm.priority === 'alta' ? 'Alta' : 'Média'}` : ''}</div>
+              <div class="cat-audit-text">${esc(lm.reason)}</div>
+              <div class="cat-audit-action-row">
+                <span class="cat-audit-fix">${isOk ? 'Baseado em fotos reais do Street View.' : 'Aguardando foto/vídeo frontal para reconstrução real.'}</span>
+                <button class="sv-mini-btn cat-gen-go" type="button" data-gen-id="${esc(lm.id)}">Ver no mapa</button>
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+
+    html += `</div>`;
+
+    const activeEl = document.activeElement;
+    const keepFocusSearch = activeEl?.id === 'cat-gen-search';
+    const selStart = keepFocusSearch ? activeEl.selectionStart : null;
+
+    bodyEl.innerHTML = html;
+    bindTabClicks();
+
+    const searchInput = bodyEl.querySelector('#cat-gen-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        genQuery = e.target.value;
+        render();
+      });
+      if (keepFocusSearch) {
+        searchInput.focus();
+        if (selStart != null) searchInput.setSelectionRange(selStart, selStart);
+      }
+    }
+    bodyEl.querySelector('#cat-gen-filter')?.addEventListener('change', (e) => {
+      genFilter = e.target.value;
+      render();
+    });
+    bodyEl.querySelector('#cat-gen-export')?.addEventListener('click', exportGenericsJson);
+    bodyEl.querySelectorAll('.cat-gen-go').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-gen-id');
+        const lm = inv.landmarks.find((x) => x.id === id);
+        if (!lm) return;
+        selectedGenId = id;
+        if (onTeleportLandmark) onTeleportLandmark(lm);
+        render();
+      });
+    });
+    bodyEl.querySelectorAll('.cat-gen-street-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ruaName = btn.getAttribute('data-street-name') || '';
+        activeTab = 'casas';
+        query = ruaName;
+        render();
+      });
+    });
+  };
+
   const render = () => {
+    if (activeTab === 'auditoria') {
+      renderAuditTab();
+      return;
+    }
+    if (activeTab === 'genericos') {
+      renderGenericsTab();
+      return;
+    }
     const q = query.trim().toLowerCase();
     const totalDone = countDone(allItems);
     if (countEl) {
@@ -226,6 +577,7 @@ export function createHouseCatalogUI({
     const syncLabel = syncState === 'synced' ? 'Salvo no servidor' : syncState === 'saving' ? 'Salvando...' : 'Salvo localmente';
 
     let html = `
+      ${renderTabsHtml()}
       <div class="cat-toolbar">
         <input id="cat-search-input" class="ed-input" type="search" placeholder="Buscar rua, nº oficial, inscrição ou tipologia..." value="${esc(query)}" />
         <div class="cat-filters">
@@ -368,6 +720,7 @@ export function createHouseCatalogUI({
     const selStart = keepFocusSearch ? activeEl.selectionStart : null;
 
     bodyEl.innerHTML = html;
+    bindTabClicks();
 
     const searchInput = bodyEl.querySelector('#cat-search-input');
     if (searchInput) {
@@ -438,16 +791,31 @@ export function createHouseCatalogUI({
       drawerEl.classList.remove('open');
     },
     selectHouse: (id) => {
+      activeTab = 'casas';
       selectedId = id;
       render();
     },
-    getStats: () => ({
-      totalHouses: allItems.length,
-      totalStreets: streets.length,
-      withOfficialNumber: catalog?.withOfficialNumber ?? 0,
-      highConfidence: catalog?.highConfidence ?? 0,
-      syncState,
-      done: countDone(allItems),
-    }),
+    openTab: (tab) => {
+      activeTab = tab === 'auditoria' ? 'auditoria' : tab === 'genericos' ? 'genericos' : 'casas';
+      drawerEl.classList.add('open');
+      render();
+    },
+    getStats: () => {
+      const inv = buildRealityInventory({ catalog, reviewStore: store });
+      return {
+        totalHouses: allItems.length,
+        totalStreets: streets.length,
+        withOfficialNumber: catalog?.withOfficialNumber ?? 0,
+        highConfidence: catalog?.highConfidence ?? 0,
+        syncState,
+        done: countDone(allItems),
+        auditTotal: auditSummary.total,
+        auditCorrigidos: auditSummary.corrigidos,
+        auditRevisao: auditSummary.revisao,
+        landmarksFiel: inv.summary.landmarksFiel,
+        landmarksGenerico: inv.summary.landmarksGenerico,
+        housesGenerico: inv.summary.housesGenerico,
+      };
+    },
   };
 }

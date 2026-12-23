@@ -48,8 +48,9 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
     return sampleElev(wx, -wz);
   }
 
-  // Criar malha do terreno 180x180 com fallback topográfico
-  const geo = new THREE.PlaneGeometry(spanC, spanC, gridN - 1, gridN - 1);
+  // Criar malha do terreno reamostrada bilinearmente em 260x260 (encostas e ruas mais suaves)
+  const meshN = Math.max(gridN, 260);
+  const geo = new THREE.PlaneGeometry(spanC, spanC, meshN - 1, meshN - 1);
   const pos = geo.attributes.position;
   const colArr = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
@@ -66,7 +67,7 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
     const hNorm = Math.min(1, Math.max(0, vz / 160));
 
     if (slope > 0.52) {
-      c.setRGB(0.36, 0.34, 0.29);
+      c.setRGB(0.38, 0.31, 0.25);
     } else {
       c.setRGB(
         THREE.MathUtils.lerp(0.24, 0.34, hNorm),
@@ -86,7 +87,7 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
   const orthoCanvas = document.createElement('canvas');
   orthoCanvas.width = orthoRes;
   orthoCanvas.height = orthoRes;
-  const ctx = orthoCanvas.getContext('2d', { willReadFrequently: true });
+  const ctx = orthoCanvas.getContext('2d');
 
   // Base mineral verde-oliva enquanto os tiles da ortofoto carregam
   ctx.fillStyle = '#3f5634';
@@ -94,7 +95,7 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
 
   const orthoTex = new THREE.CanvasTexture(orthoCanvas);
   orthoTex.colorSpace = THREE.SRGBColorSpace;
-  orthoTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  orthoTex.anisotropy = renderer.capabilities?.getMaxAnisotropy?.() || 1;
   orthoTex.minFilter = THREE.LinearMipmapLinearFilter;
   orthoTex.magFilter = THREE.LinearFilter;
 
@@ -103,6 +104,56 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
     roughness: 0.94,
     metalness: 0.0,
   });
+  // Micro-detalhe procedural dependente da declividade (terra vermelha de Itabira e rocha em taludes íngremes)
+  orthoMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vTerrLocalPos;
+        varying vec3 vTerrLocalNorm;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTerrLocalPos = position;
+        vTerrLocalNorm = normalize(normal);`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vTerrLocalPos;
+        varying vec3 vTerrLocalNorm;
+        float terrHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float terrNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = terrHash(i);
+          float b = terrHash(i + vec2(1.0, 0.0));
+          float c = terrHash(i + vec2(0.0, 1.0));
+          float d = terrHash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float nFine = terrNoise(vTerrLocalPos.xy * 0.34);
+        float nMed  = terrNoise(vTerrLocalPos.xy * 0.09 + 13.7);
+        float nPatch = terrNoise(vTerrLocalPos.xy * 0.035 + vec2(vTerrLocalPos.z * 0.04, -vTerrLocalPos.z * 0.03));
+        float grain = (nFine * 0.55 + nMed * 0.45) - 0.5;
+        float steep = smoothstep(0.91, 0.62, abs(vTerrLocalNorm.z));
+        vec3 itabiraSoil = vec3(0.45, 0.30, 0.21);
+        vec3 ironRock = vec3(0.35, 0.33, 0.30);
+        vec3 slopeTint = mix(itabiraSoil, ironRock, smoothstep(0.28, 0.72, nPatch));
+        diffuseColor.rgb = mix(diffuseColor.rgb, slopeTint * (0.88 + grain * 0.36), steep * 0.24);
+        diffuseColor.rgb *= (1.0 + grain * 0.08);`,
+      );
+  };
 
   const topoMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -192,12 +243,50 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
     return localCov[cy * COV_N + cx] === 1;
   }
 
-  function fetchTileImage(url) {
+  const SAMPLE_RES = 1024;
+  const sampleCanvas = document.createElement('canvas');
+  sampleCanvas.width = SAMPLE_RES;
+  sampleCanvas.height = SAMPLE_RES;
+  const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+  let cachedSamplePixels = null;
+  let sampleDirty = true;
+
+  function invalidateOrthoSample() {
+    sampleDirty = true;
+  }
+
+  function getOrthoSamplePixels() {
+    if (!sampleDirty && cachedSamplePixels) return cachedSamplePixels;
+    sampleCtx.drawImage(orthoCanvas, 0, 0, SAMPLE_RES, SAMPLE_RES);
+    cachedSamplePixels = {
+      res: SAMPLE_RES,
+      data: sampleCtx.getImageData(0, 0, SAMPLE_RES, SAMPLE_RES).data,
+    };
+    sampleDirty = false;
+    return cachedSamplePixels;
+  }
+
+  function fetchTileImage(url, timeoutMs = 6000) {
     return new Promise((resolve) => {
+      let done = false;
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
+      img.decoding = 'async';
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        img.onload = img.onerror = null;
+        img.src = '';
+        resolve(null);
+      }, timeoutMs);
+      const finish = (val) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
       img.src = url;
     });
   }
@@ -206,28 +295,36 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
   async function composeLocalMunicipalOrtho(progressCb) {
     if (localMunicipalLoaded) return orthoCanvas;
     try {
-      progressCb?.('Carregando ortofoto municipal de alta definição...', 26);
+      progressCb?.('Carregando ortofoto municipal de alta definição...', 22);
       const manifestResp = await fetch('/api/ortho-manifest');
       const manifest = manifestResp.ok ? await manifestResp.json() : { z20: [], z21: [] };
+      const z20 = manifest.z20 || [];
+      const z21 = manifest.z21 || [];
+      const total = Math.max(1, z20.length + z21.length);
+      let loaded = 0;
 
-      const loadLocal = async (tiles, z, batchSize = 48) => {
+      const loadLocal = async (tiles, z, batchSize = 64) => {
         for (let i = 0; i < tiles.length; i += batchSize) {
           const slice = tiles.slice(i, i + batchSize);
           await Promise.all(
             slice.map(async ([x, y]) => {
-              const img = await fetchTileImage(`/api/ortho-tile/${z}/${x}/${y}`);
+              const img = await fetchTileImage(`/api/ortho-tile/${z}/${x}/${y}`, 5500);
               if (img) {
                 drawTileImage(img, x, y, z, true);
                 cachedLocalTiles.push({ img, x, y, z });
               }
             })
           );
+          loaded += slice.length;
+          const pct = Math.min(32, 22 + Math.round((loaded / total) * 10));
+          progressCb?.(`Carregando ortofoto municipal (${loaded}/${total})...`, pct);
         }
       };
 
-      await loadLocal(manifest.z20 || [], 20, 48);
-      await loadLocal(manifest.z21 || [], 21, 48);
+      await loadLocal(z20, 20, 64);
+      await loadLocal(z21, 21, 64);
       localMunicipalLoaded = cachedLocalTiles.length > 0;
+      invalidateOrthoSample();
       orthoTex.needsUpdate = true;
     } catch (err) {
       console.warn('Falha ao pré-carregar ortofoto municipal local:', err);
@@ -262,6 +359,7 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
           );
           orthoTex.needsUpdate = true;
         }
+        invalidateOrthoSample();
         onComplete?.(orthoCanvas);
         return;
       }
@@ -292,6 +390,7 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
         drawTileImage(t.img, t.x, t.y, t.z);
       }
 
+      invalidateOrthoSample();
       orthoTex.needsUpdate = true;
       onComplete?.(orthoCanvas);
     } catch (err) {
@@ -316,16 +415,28 @@ export async function loadTerrainSystem({ renderer, onProgress }) {
     orthoMat,
     topoMat,
     hasLocalOrthoAt,
+    getOrthoSamplePixels,
     composeLocalMunicipalOrtho,
     composeOrthophoto,
   };
 }
 
 // Amostragem de vegetação real via ExG = 2G - R - B sobre o mosaico da ortofoto
-export function detectVegetationFromOrtho(orthoCanvas, sampleElev, isBlockedFn, targetCount = 1100) {
-  const res = orthoCanvas.width || ORTHO_RES;
-  const ctx = orthoCanvas.getContext('2d', { willReadFrequently: true });
-  const imgData = ctx.getImageData(0, 0, res, res).data;
+export function detectVegetationFromOrtho(orthoCanvas, sampleElev, isBlockedFn, targetCount = 1100, preSampled = null) {
+  let res;
+  let imgData;
+  if (preSampled?.data && preSampled?.res) {
+    res = preSampled.res;
+    imgData = preSampled.data;
+  } else {
+    res = Math.min(1024, orthoCanvas.width || ORTHO_RES);
+    const tmp = document.createElement('canvas');
+    tmp.width = res;
+    tmp.height = res;
+    const ctx = tmp.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(orthoCanvas, 0, 0, res, res);
+    imgData = ctx.getImageData(0, 0, res, res).data;
+  }
   const spots = [];
 
   let seed = 42019;

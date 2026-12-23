@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+function maxAniso(renderer) {
+  return renderer?.capabilities?.getMaxAnisotropy?.() || 1;
+}
+
 function heightDataToNormalTexture(heightData, w, h, strength = 2.4, renderer = null) {
   const normCanvas = document.createElement('canvas');
   normCanvas.width = w;
@@ -35,24 +39,24 @@ function heightDataToNormalTexture(heightData, w, h, strength = 2.4, renderer = 
   ctx.putImageData(out, 0, 0);
   const tex = new THREE.CanvasTexture(normCanvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  if (renderer) tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  if (renderer) tex.anisotropy = maxAniso(renderer);
   return tex;
 }
 
 export function makeAsphaltPbrMaps(renderer) {
-  const sz = 256;
+  const sz = 512;
   const c = document.createElement('canvas');
   c.width = sz;
   c.height = sz;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#292d34';
+  ctx.fillStyle = '#282c33';
   ctx.fillRect(0, 0, sz, sz);
 
   const rCanvas = document.createElement('canvas');
   rCanvas.width = sz;
   rCanvas.height = sz;
   const rCtx = rCanvas.getContext('2d');
-  rCtx.fillStyle = '#dcdcdc';
+  rCtx.fillStyle = '#dedede';
   rCtx.fillRect(0, 0, sz, sz);
 
   const hData = new Float32Array(sz * sz);
@@ -61,37 +65,57 @@ export function makeAsphaltPbrMaps(renderer) {
   let s = 9871;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-  // Micro-variação de trilhos de rolamento e agregado mineral
+  // Micro-variação de trilhos de rolamento, brita mineral fina e remendos sutis
   for (let y = 0; y < sz; y++) {
-    const laneWear = Math.sin((y / sz) * Math.PI * 2) * 0.08;
+    const laneWear = Math.sin((y / sz) * Math.PI * 4) * 0.08 + Math.sin((y / sz) * Math.PI * 2) * 0.05;
     for (let x = 0; x < sz; x++) {
-      const grain = (rnd() - 0.5) * 0.35;
+      const grain = (rnd() - 0.5) * 0.42;
       hData[y * sz + x] = 0.5 + grain * 0.5;
-      if (rnd() < 0.14) {
-        const g = Math.floor(34 + rnd() * 34 + laneWear * 18);
+      const rRoll = rnd();
+      if (rRoll < 0.24) {
+        const g = Math.floor(30 + rnd() * 38 + laneWear * 18);
         ctx.fillStyle = `rgb(${g},${g + 2},${g + 5})`;
         ctx.fillRect(x, y, 2, 2);
-        const rg = Math.floor(195 + rnd() * 48 - Math.max(0, laneWear) * 40);
+        const rg = Math.floor(194 + rnd() * 48 - Math.max(0, laneWear) * 42);
         rCtx.fillStyle = `rgb(${rg},${rg},${rg})`;
         rCtx.fillRect(x, y, 2, 2);
+      } else if (rRoll > 0.992) {
+        ctx.fillStyle = 'rgba(130,136,146,0.22)';
+        ctx.fillRect(x, y, 1, 1);
       }
     }
+  }
+  // Micro-trincas orgânicas discretas de asfalto envelhecido
+  ctx.strokeStyle = 'rgba(18,20,24,0.34)';
+  ctx.lineWidth = 1;
+  for (let k = 0; k < 6; k++) {
+    let cx = rnd() * sz;
+    let cy = rnd() * sz;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let step = 0; step < 12; step++) {
+      cx += (rnd() - 0.5) * 28;
+      cy += (rnd() - 0.5) * 28;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
   }
 
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy = maxAniso(renderer);
 
   const roughnessMap = new THREE.CanvasTexture(rCanvas);
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.anisotropy = maxAniso(renderer);
 
-  const normalMap = heightDataToNormalTexture(hData, sz, sz, 1.35, renderer);
+  const normalMap = heightDataToNormalTexture(hData, sz, sz, 1.55, renderer);
   return { map, normalMap, roughnessMap };
 }
 
 export function makeSidewalkPbrMaps(renderer) {
-  const sz = 256;
+  const sz = 512;
   const c = document.createElement('canvas');
   c.width = sz;
   c.height = sz;
@@ -104,38 +128,46 @@ export function makeSidewalkPbrMaps(renderer) {
 
   let s = 4421;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 12000; i++) {
     const x = Math.floor(rnd() * sz);
     const y = Math.floor(rnd() * sz);
-    const tone = Math.floor(162 + rnd() * 26);
-    ctx.fillStyle = `rgb(${tone},${tone + 2},${tone + 5})`;
+    const tone = Math.floor(156 + rnd() * 32);
+    ctx.fillStyle = `rgb(${tone},${tone + 2},${tone + 4})`;
     ctx.fillRect(x, y, 2, 2);
-    hData[y * sz + x] = 0.56 + rnd() * 0.16;
+    hData[y * sz + x] = 0.54 + rnd() * 0.2;
+  }
+  // Sutis variações tonais entre placas de concreto
+  for (let py = 0; py < sz; py += 128) {
+    for (let px = 0; px < sz; px += 128) {
+      const shade = (rnd() - 0.5) * 16;
+      ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade / 260})` : `rgba(38,40,46,${-shade / 200})`;
+      ctx.fillRect(px, py, 128, 128);
+    }
   }
 
   // Juntas de placas cimentadas de calçada
-  ctx.fillStyle = 'rgba(55, 62, 72, 0.45)';
-  for (let p = 0; p < sz; p += 64) {
-    ctx.fillRect(p, 0, 3, sz);
-    ctx.fillRect(0, p, sz, 3);
+  ctx.fillStyle = 'rgba(55, 60, 68, 0.46)';
+  for (let p = 0; p < sz; p += 128) {
+    ctx.fillRect(p, 0, 5, sz);
+    ctx.fillRect(0, p, sz, 5);
     for (let k = 0; k < sz; k++) {
-      hData[k * sz + p] = 0.18;
-      hData[k * sz + ((p + 1) % sz)] = 0.18;
-      hData[p * sz + k] = 0.18;
-      hData[((p + 1) % sz) * sz + k] = 0.18;
+      for (let d = 0; d < 4; d++) {
+        hData[k * sz + ((p + d) % sz)] = 0.16;
+        hData[((p + d) % sz) * sz + k] = 0.16;
+      }
     }
   }
 
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const normalMap = heightDataToNormalTexture(hData, sz, sz, 1.8, renderer);
+  map.anisotropy = maxAniso(renderer);
+  const normalMap = heightDataToNormalTexture(hData, sz, sz, 1.9, renderer);
   return { map, normalMap };
 }
 
 export function makeCurbPbrMaps(renderer) {
-  const sz = 256;
+  const sz = 512;
   const c = document.createElement('canvas');
   c.width = sz;
   c.height = sz;
@@ -148,10 +180,10 @@ export function makeCurbPbrMaps(renderer) {
 
   let s = 7731;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 12000; i++) {
     const x = Math.floor(rnd() * sz);
     const y = Math.floor(rnd() * sz);
-    const v = Math.floor(188 + rnd() * 34);
+    const v = Math.floor(184 + rnd() * 38);
     ctx.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
     ctx.fillRect(x, y, 2, 2);
     hData[y * sz + x] = 0.54 + rnd() * 0.16;
@@ -159,28 +191,26 @@ export function makeCurbPbrMaps(renderer) {
 
   // Escurecimento sutil na sarjeta (v próximo de 0) e topo desgastado
   const g = ctx.createLinearGradient(0, sz, 0, 0);
-  g.addColorStop(0, 'rgba(55,58,64,0.28)');
-  g.addColorStop(0.28, 'rgba(65,68,72,0.06)');
-  g.addColorStop(1, 'rgba(255,255,255,0.08)');
+  g.addColorStop(0, 'rgba(55,58,64,0.34)');
+  g.addColorStop(0.28, 'rgba(65,68,72,0.07)');
+  g.addColorStop(1, 'rgba(255,255,255,0.09)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, sz, sz);
 
   // Juntas reais de pré-moldado a cada 1 metro (u = metros -> 1 unidade por peça)
   ctx.fillStyle = 'rgba(42, 46, 52, 0.55)';
-  ctx.fillRect(0, 0, 4, sz);
-  ctx.fillRect(sz - 3, 0, 3, sz);
+  ctx.fillRect(0, 0, 6, sz);
+  ctx.fillRect(sz - 5, 0, 5, sz);
   for (let y = 0; y < sz; y++) {
-    hData[y * sz + 0] = 0.15;
-    hData[y * sz + 1] = 0.15;
-    hData[y * sz + 2] = 0.22;
-    hData[y * sz + (sz - 1)] = 0.15;
+    for (let d = 0; d < 5; d++) hData[y * sz + d] = 0.15;
+    for (let d = 1; d <= 4; d++) hData[y * sz + (sz - d)] = 0.15;
   }
 
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const normalMap = heightDataToNormalTexture(hData, sz, sz, 2.0, renderer);
+  map.anisotropy = maxAniso(renderer);
+  const normalMap = heightDataToNormalTexture(hData, sz, sz, 2.2, renderer);
   return { map, normalMap };
 }
 
@@ -220,7 +250,7 @@ export function makeRoofPbrMaps(renderer) {
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy = maxAniso(renderer);
   const normalMap = heightDataToNormalTexture(hData, sz, sz, 2.8, renderer);
   return { map, normalMap };
 }
@@ -276,13 +306,13 @@ export function makeCorrugatedRoofPbrMaps(renderer) {
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy = maxAniso(renderer);
   const normalMap = heightDataToNormalTexture(hData, sz, sz, 2.5, renderer);
   return { map, normalMap };
 }
 
 export function makeFoundationPbrMaps(renderer) {
-  const sz = 256;
+  const sz = 512;
   const c = document.createElement('canvas');
   c.width = sz;
   c.height = sz;
@@ -295,25 +325,25 @@ export function makeFoundationPbrMaps(renderer) {
   let s = 8821;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-  // Alvenaria de bloco estrutural / arrimo cimentado (24px altura x 48px largura)
-  for (let by = 0; by < sz; by += 24) {
-    const shift = ((by / 24) % 2) * 24;
-    for (let bx = -24 + shift; bx < sz; bx += 48) {
-      const tone = Math.floor(124 + rnd() * 28);
+  // Alvenaria de bloco estrutural / arrimo cimentado (48px altura x 96px largura em 512px)
+  for (let by = 0; by < sz; by += 48) {
+    const shift = ((by / 48) % 2) * 48;
+    for (let bx = -48 + shift; bx < sz; bx += 96) {
+      const tone = Math.floor(122 + rnd() * 30);
       ctx.fillStyle = `rgb(${tone}, ${tone - 3}, ${tone - 8})`;
-      ctx.fillRect(bx + 2, by + 2, 44, 20);
-      for (let yy = Math.max(0, by + 2); yy < Math.min(sz, by + 22); yy++) {
-        for (let xx = Math.max(0, bx + 2); xx < Math.min(sz, bx + 46); xx++) {
-          hData[yy * sz + xx] = 0.68;
+      ctx.fillRect(bx + 3, by + 3, 90, 42);
+      for (let yy = Math.max(0, by + 3); yy < Math.min(sz, by + 45); yy++) {
+        for (let xx = Math.max(0, bx + 3); xx < Math.min(sz, bx + 93); xx++) {
+          hData[yy * sz + xx] = 0.70;
         }
       }
     }
-    ctx.fillStyle = 'rgba(48, 45, 40, 0.45)';
-    ctx.fillRect(0, by, sz, 2);
+    ctx.fillStyle = 'rgba(48, 45, 40, 0.48)';
+    ctx.fillRect(0, by, sz, 3);
   }
 
   // Manchas de umidade e chapisco mineral
-  for (let i = 0; i < 2200; i++) {
+  for (let i = 0; i < 8500; i++) {
     const px = Math.floor(rnd() * sz);
     const py = Math.floor(rnd() * sz);
     ctx.fillStyle = i % 2 === 0 ? 'rgba(40,36,30,0.09)' : 'rgba(220,215,205,0.06)';
@@ -323,8 +353,8 @@ export function makeFoundationPbrMaps(renderer) {
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const normalMap = heightDataToNormalTexture(hData, sz, sz, 1.9, renderer);
+  map.anisotropy = maxAniso(renderer);
+  const normalMap = heightDataToNormalTexture(hData, sz, sz, 2.1, renderer);
   return { map, normalMap };
 }
 
@@ -604,7 +634,7 @@ export function makeFacadePbrMaps(renderer) {
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy = maxAniso(renderer);
 
   const emissiveMap = new THREE.CanvasTexture(e);
   emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
@@ -616,6 +646,69 @@ export function makeFacadePbrMaps(renderer) {
   const normalMap = heightDataToNormalTexture(hData, nw, nh, 2.2, renderer);
 
   return { map, emissiveMap, normalMap, roughnessMap };
+}
+
+export function makeContinuousMasonryWallPbrMaps(renderer) {
+  const w = 512;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  const hData = new Float32Array(w * h);
+
+  // Base em reboco / concreto aparente neutro
+  ctx.fillStyle = '#c8c2b7';
+  ctx.fillRect(0, 0, w, h);
+  hData.fill(0.54);
+
+  // Fiadas discretas de blocos de concreto/cimento
+  const rows = 8;
+  const cols = 8;
+  const rh = h / rows;
+  const cw = w / cols;
+  let s = 8821;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (cw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const bx = Math.round(col * cw + off);
+      const by = Math.round(r * rh);
+      const tone = 186 + Math.floor((rnd() - 0.5) * 20);
+      ctx.fillStyle = `rgb(${tone + 4}, ${tone}, ${tone - 6})`;
+      ctx.fillRect(bx + 1, by + 1, Math.ceil(cw) - 2, Math.ceil(rh) - 2);
+    }
+    ctx.fillStyle = 'rgba(85,80,72,0.28)';
+    ctx.fillRect(0, Math.round(r * rh), w, 2);
+  }
+  // Micro-granulação orgânica de reboco/chapisco
+  for (let i = 0; i < 4200; i++) {
+    const px = Math.floor(rnd() * w);
+    const py = Math.floor(rnd() * h);
+    const a = 0.04 + rnd() * 0.07;
+    ctx.fillStyle = rnd() > 0.45 ? `rgba(60,55,48,${a})` : `rgba(240,236,228,${a})`;
+    ctx.fillRect(px, py, 2 + Math.floor(rnd() * 3), 2 + Math.floor(rnd() * 2));
+    hData[py * w + px] += (rnd() - 0.5) * 0.14;
+  }
+  // Juntas de bloco no mapa de relevo
+  for (let r = 0; r < rows; r++) {
+    const py = Math.round(r * rh);
+    for (let x = 0; x < w; x++) hData[py * w + x] = 0.32;
+  }
+  // Escurecimento sutil de umidade/terra na base (v = 0) e leve desgaste no topo
+  const botGrad = ctx.createLinearGradient(0, h * 0.62, 0, h);
+  botGrad.addColorStop(0, 'rgba(65,58,48,0)');
+  botGrad.addColorStop(1, 'rgba(65,58,48,0.28)');
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+  const map = new THREE.CanvasTexture(c);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = maxAniso(renderer);
+  const normalMap = heightDataToNormalTexture(hData, w, h, 1.4, renderer);
+  return { map, normalMap };
 }
 
 export function makeWallFencePbrMaps(renderer) {
@@ -715,7 +808,7 @@ export function makeWallFencePbrMaps(renderer) {
   const map = new THREE.CanvasTexture(c);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const normalMap = heightDataToNormalTexture(hData, nw, nh, 2.0, renderer);
+  map.anisotropy = maxAniso(renderer);
+  const normalMap = heightDataToNormalTexture(hData, nw, nh, 2.2, renderer);
   return { map, normalMap };
 }

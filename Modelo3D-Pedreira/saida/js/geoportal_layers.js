@@ -10,6 +10,24 @@ import {
   computeRigidPoleAssembly,
   summarizePoleClassification,
 } from '/lib/pole_classifier.js';
+import {
+  isInsidePracaJoaoDeBarro,
+  isPracaJoaoDeBarroFeature,
+  computeRingCentroid,
+} from '/lib/praca_joao_de_barro.js';
+import { buildPracaJoaoDeBarro } from './praca_joao_de_barro_3d.js';
+import {
+  isPracaLuizLottFeature,
+  isPracaPintassilgoFeature,
+} from '/lib/pedreira_landmarks.js';
+import {
+  buildPracaLuizLott,
+  buildPracaPintassilgo,
+} from './praca_landmarks_3d.js';
+import { makeContinuousMasonryWallPbrMaps } from './materials_pbr.js';
+import { buildInstancedForestGroup } from './foliage_3d.js';
+import { subdivideRingForSlope } from '/lib/road_smoothing.js';
+import { shouldRejectSidewalkPolyTri } from '/lib/urban_audit.js';
 
 function clampInBounds(x, y, margin = 4) {
   return x >= MIN_C - margin && x <= MAX_C + margin && y >= MIN_C - margin && y <= MAX_C + margin;
@@ -42,10 +60,15 @@ function appendLineRibbon(pts, halfW, elevFn, zOffset, posOut, idxOut) {
 
 function appendFlatPoly(ring, elevFn, zOffset, posOut, idxOut, isBlockedFn = null, opts = null) {
   if (!ring || ring.length < 3) return { kept: 0, dropped: 0 };
-  const pts = ring.slice();
+  let pts = ring.slice();
   const last = pts[pts.length - 1];
   if (Math.hypot(pts[0][0] - last[0], pts[0][1] - last[1]) < 0.05) pts.pop();
   if (pts.length < 3) return { kept: 0, dropped: 0 };
+  const subdivideStep = Number(opts?.subdivideStep) || 0;
+  if (subdivideStep > 0) {
+    pts = subdivideRingForSlope(pts, subdivideStep);
+    if (pts.length < 3) return { kept: 0, dropped: 0 };
+  }
   const contour = pts.map((p) => new THREE.Vector2(p[0], p[1]));
   let tris;
   try {
@@ -54,14 +77,47 @@ function appendFlatPoly(ring, elevFn, zOffset, posOut, idxOut, isBlockedFn = nul
     return { kept: 0, dropped: 0 };
   }
   if (!tris || !tris.length) return { kept: 0, dropped: 0 };
+  const elevs = new Float64Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {
+    elevs[i] = elevFn(pts[i][0], pts[i][1]) + zOffset;
+  }
   const relaxed = Boolean(opts?.relaxedBlock);
+  const filterBadTris = Boolean(opts?.filterBadTris);
+  const strictRoadFn = typeof opts?.strictRoadFn === 'function' ? opts.strictRoadFn : null;
   const validTris = [];
   let dropped = 0;
   for (const [ia, ib, ic] of tris) {
+    const a = pts[ia];
+    const b = pts[ib];
+    const c = pts[ic];
+    if (filterBadTris && shouldRejectSidewalkPolyTri({
+      ax: a[0], ay: a[1], az: elevs[ia],
+      bx: b[0], by: b[1], bz: elevs[ib],
+      cx: c[0], cy: c[1], cz: elevs[ic],
+    })) {
+      dropped++;
+      continue;
+    }
+    if (strictRoadFn) {
+      const cx = (a[0] + b[0] + c[0]) / 3;
+      const cy = (a[1] + b[1] + c[1]) / 3;
+      const m1x = 0.5 * (a[0] + b[0]), m1y = 0.5 * (a[1] + b[1]);
+      const m2x = 0.5 * (b[0] + c[0]), m2y = 0.5 * (b[1] + c[1]);
+      const m3x = 0.5 * (c[0] + a[0]), m3y = 0.5 * (c[1] + a[1]);
+      if (
+        strictRoadFn(a[0], a[1]) ||
+        strictRoadFn(b[0], b[1]) ||
+        strictRoadFn(c[0], c[1]) ||
+        strictRoadFn(cx, cy) ||
+        strictRoadFn(m1x, m1y) ||
+        strictRoadFn(m2x, m2y) ||
+        strictRoadFn(m3x, m3y)
+      ) {
+        dropped++;
+        continue;
+      }
+    }
     if (isBlockedFn) {
-      const a = pts[ia];
-      const b = pts[ib];
-      const c = pts[ic];
       const cx = (a[0] + b[0] + c[0]) / 3;
       const cy = (a[1] + b[1] + c[1]) / 3;
       if (relaxed) {
@@ -92,8 +148,8 @@ function appendFlatPoly(ring, elevFn, zOffset, posOut, idxOut, isBlockedFn = nul
   }
   if (!validTris.length) return { kept: 0, dropped };
   const base = posOut.length / 3;
-  for (const p of pts) {
-    posOut.push(p[0], p[1], elevFn(p[0], p[1]) + zOffset);
+  for (let i = 0; i < pts.length; i++) {
+    posOut.push(pts[i][0], pts[i][1], elevs[i]);
   }
   for (const [ia, ib, ic] of validTris) {
     idxOut.push(base + ia, base + ib, base + ic);
@@ -101,12 +157,13 @@ function appendFlatPoly(ring, elevFn, zOffset, posOut, idxOut, isBlockedFn = nul
   const skirtDepth = Number(opts?.skirtDepth) || 0;
   if (skirtDepth > 0) {
     for (let i = 0; i < pts.length; i++) {
+      const iNext = (i + 1) % pts.length;
       const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
+      const b = pts[iNext];
       if (isBlockedFn && (isBlockedFn(a[0], a[1]) || isBlockedFn(b[0], b[1]))) continue;
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.15) continue;
-      const za = elevFn(a[0], a[1]) + zOffset;
-      const zb = elevFn(b[0], b[1]) + zOffset;
+      const za = elevs[i];
+      const zb = elevs[iNext];
       const sb = posOut.length / 3;
       posOut.push(
         a[0], a[1], za - skirtDepth,
@@ -120,22 +177,45 @@ function appendFlatPoly(ring, elevFn, zOffset, posOut, idxOut, isBlockedFn = nul
   return { kept: validTris.length, dropped };
 }
 
-function appendWallStrip(pts, height, elevFn, zBaseOffset, posOut, idxOut) {
+function appendWallStrip(pts, height, elevFn, zBaseOffset, posOut, idxOut, uvOut = null, capPosOut = null, capIdxOut = null) {
   if (!pts || pts.length < 2) return;
+  let distAcc = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, ay] = pts[i];
     const [bx, by] = pts[i + 1];
-    if (Math.hypot(bx - ax, by - ay) < 0.25) continue;
-    const za = elevFn(ax, ay) + zBaseOffset;
-    const zb = elevFn(bx, by) + zBaseOffset;
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 0.25) continue;
+    const za = elevFn(ax, ay) + zBaseOffset - 0.18;
+    const zb = elevFn(bx, by) + zBaseOffset - 0.18;
+    const hTot = height + 0.18;
     const b = posOut.length / 3;
     posOut.push(
       ax, ay, za,
       bx, by, zb,
-      bx, by, zb + height,
-      ax, ay, za + height,
+      bx, by, zb + hTot,
+      ax, ay, za + hTot,
     );
+    if (uvOut) {
+      const u0 = distAcc * 0.25;
+      const u1 = (distAcc + len) * 0.25;
+      uvOut.push(u0, 0.0, u1, 0.0, u1, 0.92, u0, 0.92);
+    }
     idxOut.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    if (capPosOut && capIdxOut) {
+      const nx = (-(by - ay) / len) * 0.095;
+      const ny = ((bx - ax) / len) * 0.095;
+      const cb = capPosOut.length / 3;
+      const ta = za + hTot + 0.02;
+      const tb = zb + hTot + 0.02;
+      capPosOut.push(
+        ax + nx, ay + ny, ta,
+        bx + nx, by + ny, tb,
+        bx - nx, by - ny, tb,
+        ax - nx, ay - ny, ta,
+      );
+      capIdxOut.push(cb, cb + 1, cb + 2, cb, cb + 2, cb + 3);
+    }
+    distAcc += len;
   }
 }
 
@@ -170,7 +250,7 @@ function forEachPoly(geojson, fn) {
         ring.push([x, y]);
       }
       if (ring.length >= 3 && ring.some((p) => clampInBounds(p[0], p[1], 10))) {
-        fn(ring, feat.properties || {});
+        fn(ring, feat.properties || {}, feat.id || '');
       }
     }
   }
@@ -211,6 +291,7 @@ function zoningColorHex(nome) {
 }
 
 export async function createGeoportalLiveLayers({
+  renderer = null,
   sampleElev,
   sampleRoadElev,
   isOnRoad,
@@ -222,7 +303,9 @@ export async function createGeoportalLiveLayers({
   root.name = 'geoportal_itabira_oficial';
   const isProtected = (x, y) => isPointInProtectedRefZone(x, y, 2.2);
   const isOnRoadClear = (x, y) => Boolean(isOnRoad && isOnRoad(x, y));
-  const isBlockedSidewalk = (x, y) => isOnRoadClear(x, y) || isProtected(x, y);
+  // A calçada da esquina Travessa Pardal × Rua Periquito é modelada continuamente em urban.js (evita triângulos sobrepostos)
+  const isCornerReplacedWalk = (x, y) => x >= -216.2 && x <= -208.0 && y >= 184.0 && y <= 199.4;
+  const isBlockedSidewalk = (x, y) => isOnRoadClear(x, y) || isProtected(x, y) || isCornerReplacedWalk(x, y);
 
   const postes1kGroup = new THREE.Group();
   postes1kGroup.name = 'gp_postes_1k';
@@ -673,13 +756,21 @@ export async function createGeoportalLiveLayers({
   const swPos = [], swIdx = [];
   let swCount = 0;
   let triCalcadasRemovidos = 0;
-  const swOpts = { relaxedBlock: true, skirtDepth: 0.28 };
+  const swOpts = {
+    relaxedBlock: true,
+    skirtDepth: 0.65,
+    subdivideStep: 4.0,
+    filterBadTris: true,
+    strictRoadFn: isOnRoadClear,
+  };
   forEachPoly(passeiosGeo, (ring) => {
     const res = appendFlatPoly(ring, sampleRoadElev, 0.375, swPos, swIdx, isBlockedSidewalk, swOpts);
     if (res.kept > 0) swCount++;
     triCalcadasRemovidos += res.dropped;
   });
   forEachPoly(canteirosGeo, (ring) => {
+    const c = computeRingCentroid(ring);
+    if (isInsidePracaJoaoDeBarro(c.x, c.y, 1.0)) return;
     const res = appendFlatPoly(ring, sampleRoadElev, 0.40, swPos, swIdx, isBlockedSidewalk, swOpts);
     triCalcadasRemovidos += res.dropped;
   });
@@ -717,8 +808,8 @@ export async function createGeoportalLiveLayers({
     );
   }
 
-  // 4. MUROS & ALINHAMENTOS PREDIAIS 1:1000 — recortados fora da pista e fora da Casa de Referência
-  const wallPos = [], wallIdx = [];
+  // 4. MUROS & ALINHAMENTOS PREDIAIS 1:1000 — recortados fora da pista e com textura PBR + capeamento
+  const wallPos = [], wallUv = [], wallIdx = [], wallCapPos = [], wallCapIdx = [];
   let muroCount = 0;
   let murosRecortados = 0;
   forEachLine(murosGeo, (pts) => {
@@ -730,63 +821,58 @@ export async function createGeoportalLiveLayers({
     for (const run of runs) {
       muroCount++;
       const stepPts = run.length > 60 ? run.filter((_, i) => i % 2 === 0 || i === run.length - 1) : run;
-      appendWallStrip(stepPts, 0.92, sampleElev, 0.14, wallPos, wallIdx);
+      appendWallStrip(stepPts, 1.32, sampleElev, 0.14, wallPos, wallIdx, wallUv, wallCapPos, wallCapIdx);
     }
   });
   counts.muros1k = muroCount;
   counts.murosRecortados = murosRecortados;
   if (wallPos.length) {
-    const wMesh = new THREE.Mesh(
-      buildGeometryFromBuffers(wallPos, null, null, wallIdx),
-      new THREE.MeshStandardMaterial({ color: 0xb6afa3, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide }),
-    );
+    const wallMaps = renderer ? makeContinuousMasonryWallPbrMaps(renderer) : null;
+    const wMat = wallMaps
+      ? new THREE.MeshStandardMaterial({
+          map: wallMaps.map,
+          normalMap: wallMaps.normalMap,
+          normalScale: new THREE.Vector2(0.7, 0.7),
+          color: 0xdcd7ce,
+          roughness: 0.94,
+          metalness: 0.02,
+          side: THREE.DoubleSide,
+        })
+      : new THREE.MeshStandardMaterial({ color: 0xbcb6aa, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
+    const wMesh = new THREE.Mesh(buildGeometryFromBuffers(wallPos, wallUv, null, wallIdx), wMat);
     wMesh.name = 'gp_muros_limpos';
+    wMesh.castShadow = true;
     wMesh.receiveShadow = true;
     muros1kGroup.add(wMesh);
+    if (wallCapPos.length) {
+      const capMesh = new THREE.Mesh(
+        buildGeometryFromBuffers(wallCapPos, null, null, wallCapIdx),
+        new THREE.MeshStandardMaterial({ color: 0x9b958b, roughness: 0.92, side: THREE.DoubleSide }),
+      );
+      capMesh.name = 'gp_muros_capeamento';
+      capMesh.receiveShadow = true;
+      muros1kGroup.add(capMesh);
+    }
   }
 
-  // 5. ÁRVORES ISOLADAS OFICIAIS 1:1000 (fora das ruas e fora da Casa de Referência)
+  // 5. ÁRVORES ISOLADAS OFICIAIS 1:1000 — troncos ramificados e copas de folhagem em camadas (zero poliedros)
   const treePts = [];
   forEachPoint(arvoresGeo, (x, y) => {
     if (isOnRoadClear(x, y) || isProtected(x, y)) return;
-    treePts.push({ x, y, z: sampleElev(x, y) + 0.08 });
+    treePts.push({ x, y, z: sampleElev(x, y) + 0.04 });
   });
   counts.arvores1k = treePts.length;
   if (treePts.length) {
-    const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 2.8, 6);
-    trunkGeo.rotateX(Math.PI / 2);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.95 });
-    const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
-
-    const crownGeo = new THREE.DodecahedronGeometry(2.05, 0);
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0x3b6e35, roughness: 0.88, flatShading: true });
-    const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treePts.length);
-    crownInst.receiveShadow = true;
-
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-    for (let i = 0; i < treePts.length; i++) {
-      const t = treePts[i];
-      const sc = 0.72 + ((i * 37) % 100) / 145;
-      dummy.position.set(t.x, t.y, t.z + 1.4 * sc);
-      dummy.rotation.set(0, 0, (i * 1.13) % (Math.PI * 2));
-      dummy.scale.set(sc, sc, sc);
-      dummy.updateMatrix();
-      trunkInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(t.x, t.y, t.z + 3.45 * sc);
-      dummy.scale.set(sc * 1.05, sc * 0.95, sc * 0.9);
-      dummy.updateMatrix();
-      crownInst.setMatrixAt(i, dummy.matrix);
-
-      const shade = 0.82 + ((i * 53) % 36) / 100;
-      color.setRGB(0.20 * shade, 0.44 * shade, 0.17 * shade);
-      crownInst.setColorAt(i, color);
-    }
-    trunkInst.instanceMatrix.needsUpdate = true;
-    crownInst.instanceMatrix.needsUpdate = true;
-    if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
-    arvores1kGroup.add(trunkInst, crownInst);
+    const forestGroup = buildInstancedForestGroup(treePts, {
+      renderer,
+      namePrefix: 'gp_arvores_compostas',
+      allowPalm: true,
+      allowBlossom: true,
+      allowShrub: true,
+      castShadow: true,
+      receiveShadow: true,
+    });
+    arvores1kGroup.add(forestGroup);
   }
 
   // 6. REDE SAAE (Água, Esgoto, Poços de Visita / Tampões, Registros, Reservatórios)
@@ -950,7 +1036,39 @@ export async function createGeoportalLiveLayers({
     );
   }
   const pracaPos = [], pracaIdx = [];
-  forEachPoly(pracasGeo, (ring) => appendFlatPoly(ring, sampleElev, 0.30, pracaPos, pracaIdx));
+  let pracaJoaoDeBarroBuilt = false;
+  let pracaLuizLottBuilt = false;
+  let pracaPintassilgoBuilt = false;
+  forEachPoly(pracasGeo, (ring, props, featId) => {
+    if (isPracaJoaoDeBarroFeature(featId, props)) {
+      const jbGroup = buildPracaJoaoDeBarro(ring, sampleRoadElev);
+      if (jbGroup) {
+        equipamentos1kGroup.add(jbGroup);
+        pracaJoaoDeBarroBuilt = true;
+        return;
+      }
+    }
+    if (isPracaLuizLottFeature(featId, props)) {
+      const llGroup = buildPracaLuizLott(ring, sampleRoadElev);
+      if (llGroup) {
+        equipamentos1kGroup.add(llGroup);
+        pracaLuizLottBuilt = true;
+        return;
+      }
+    }
+    if (isPracaPintassilgoFeature(featId, props)) {
+      const ptGroup = buildPracaPintassilgo(ring, sampleRoadElev);
+      if (ptGroup) {
+        equipamentos1kGroup.add(ptGroup);
+        pracaPintassilgoBuilt = true;
+        return;
+      }
+    }
+    appendFlatPoly(ring, sampleElev, 0.30, pracaPos, pracaIdx);
+  });
+  counts.pracaJoaoDeBarro = pracaJoaoDeBarroBuilt ? 1 : 0;
+  counts.pracaLuizLott = pracaLuizLottBuilt ? 1 : 0;
+  counts.pracaPintassilgo = pracaPintassilgoBuilt ? 1 : 0;
   if (pracaPos.length) {
     equipamentos1kGroup.add(
       new THREE.Mesh(

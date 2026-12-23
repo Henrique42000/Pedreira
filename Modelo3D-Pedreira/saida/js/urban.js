@@ -51,12 +51,41 @@ import {
   EXPANSAO_PHOTO_SETS,
   buildExpansaoBrPeriquito,
 } from './expansao_br_periquito.js';
+import {
+  CUSTOM_RUA_HAITI_BIDS,
+  buildRuaHaitiShowcase,
+} from './rua_haiti_detail.js';
 import { deriveBuildingStyleProfile } from '/lib/cadastral_enrichment.js';
 import {
   alignRoadToViario,
   buildSpatialPolyIndex,
   buildRoadJunctionLockFn,
 } from '/lib/spatial_realign.js';
+import {
+  shouldBlockSidewalkRibbonStation,
+  shouldAllowNeighborStreetView,
+  shouldSkipRetainingOnJunction,
+  buildUrbanAuditReport,
+  isSkyHeavyFacadePixels,
+  isValidSidewalkApronQuad,
+  clampFacadeTrimLength,
+  shouldBlockSidewalkCrossing,
+  pickSafeApronWidth,
+  computeFrontApronDepth,
+  nudgeRoadPointClear,
+  classifyBuildingRoadOverlap,
+} from '/lib/urban_audit.js';
+import { isInsidePracaJoaoDeBarro } from '/lib/praca_joao_de_barro.js';
+import {
+  isInsidePracaLuizLott,
+  isInsidePracaPintassilgo,
+} from '/lib/pedreira_landmarks.js';
+import {
+  isInsideCustomPublicLandmark,
+  REBUILT_SPORTS_OBJECT_IDS,
+} from '/lib/pedreira_public_landmarks.js';
+import { buildCustomPublicLandmarks } from './public_landmarks_3d.js';
+import { buildInstancedForestGroup } from './foliage_3d.js';
 
 const LARGURA_TOTAL = {
   motorway: 14.0,
@@ -212,16 +241,17 @@ function resampleRing(ring, maxStep = 3.2) {
   return out;
 }
 
-function appendTriangulatedPolygon(rings, elevFn, zOffset, posOut, uvOut, idxOut, uvScale = 0.14) {
+function appendTriangulatedPolygon(rings, elevFn, zOffset, posOut, uvOut, idxOut, uvScale = 0.14, subdivideOpts = null) {
   if (!rings || !rings.length) return;
-  const cleanOuter = resampleRing(rings[0], 3.2);
+  const maxRingStep = Number(subdivideOpts?.maxRingStep) || 3.2;
+  const cleanOuter = resampleRing(rings[0], maxRingStep);
   if (cleanOuter.length < 3) return;
   const contourVec2 = cleanOuter.map((p) => new THREE.Vector2(p[0], p[1]));
   const holesVec2 = [];
   const flatPts = [...cleanOuter];
 
   for (let h = 1; h < rings.length; h++) {
-    const ch = resampleRing(rings[h], 3.2);
+    const ch = resampleRing(rings[h], maxRingStep);
     if (ch.length < 3) continue;
     holesVec2.push(ch.map((p) => new THREE.Vector2(p[0], p[1])));
     for (const pt of ch) flatPts.push(pt);
@@ -230,18 +260,66 @@ function appendTriangulatedPolygon(rings, elevFn, zOffset, posOut, uvOut, idxOut
   const tris = THREE.ShapeUtils.triangulateShape(contourVec2, holesVec2);
   if (!tris.length) return;
 
-  const base = posOut.length / 3;
-  for (const pt of flatPts) {
-    posOut.push(pt[0], pt[1], elevFn(pt[0], pt[1]) + zOffset);
-    if (uvOut) uvOut.push(pt[0] * uvScale, pt[1] * uvScale);
+  if (!subdivideOpts) {
+    const base = posOut.length / 3;
+    for (const pt of flatPts) {
+      posOut.push(pt[0], pt[1], elevFn(pt[0], pt[1]) + zOffset);
+      if (uvOut) uvOut.push(pt[0] * uvScale, pt[1] * uvScale);
+    }
+    for (const [ia, ib, ic] of tris) {
+      const pa = flatPts[ia];
+      const pb = flatPts[ib];
+      const pc = flatPts[ic];
+      const cross = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+      if (cross >= 0) idxOut.push(base + ia, base + ib, base + ic);
+      else idxOut.push(base + ia, base + ic, base + ib);
+    }
+    return;
   }
+
+  // Subdivisão adaptativa por ponto médio: evita triângulos longos em "barraca" sobre curvas e ladeiras (ex: Rua Haiti)
+  const maxEdge = Number(subdivideOpts.maxEdgeM) || 4.5;
+  const maxDz = Number(subdivideOpts.maxDzM) || 0.28;
+  const maxDepth = Number(subdivideOpts.maxDepth) || 3;
+  const zCache = flatPts.map((pt) => elevFn(pt[0], pt[1]) + zOffset);
+  const midCache = new Map();
+  const sampleMidZ = (mx, my) => {
+    const k = `${Math.round(mx * 10)},${Math.round(my * 10)}`;
+    let v = midCache.get(k);
+    if (v === undefined) {
+      v = elevFn(mx, my) + zOffset;
+      midCache.set(k, v);
+    }
+    return v;
+  };
+  const emitTri = (ax, ay, az, bx, by, bz, cx, cy, cz, depth) => {
+    const eAB = Math.hypot(bx - ax, by - ay);
+    const eBC = Math.hypot(cx - bx, cy - by);
+    const eCA = Math.hypot(ax - cx, ay - cy);
+    const maxE = Math.max(eAB, eBC, eCA);
+    const dz = Math.max(az, bz, cz) - Math.min(az, bz, cz);
+    if (depth < maxDepth && (maxE > maxEdge || (dz > maxDz && maxE > 2.2))) {
+      const mabx = 0.5 * (ax + bx), maby = 0.5 * (ay + by), mabz = sampleMidZ(mabx, maby);
+      const mbcx = 0.5 * (bx + cx), mbcy = 0.5 * (by + cy), mbcz = sampleMidZ(mbcx, mbcy);
+      const mcax = 0.5 * (cx + ax), mcay = 0.5 * (cy + ay), mcaz = sampleMidZ(mcax, mcay);
+      emitTri(ax, ay, az, mabx, maby, mabz, mcax, mcay, mcaz, depth + 1);
+      emitTri(mabx, maby, mabz, bx, by, bz, mbcx, mbcy, mbcz, depth + 1);
+      emitTri(mcax, mcay, mcaz, mbcx, mbcy, mbcz, cx, cy, cz, depth + 1);
+      emitTri(mabx, maby, mabz, mbcx, mbcy, mbcz, mcax, mcay, mcaz, depth + 1);
+      return;
+    }
+    const base = posOut.length / 3;
+    posOut.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    if (uvOut) {
+      uvOut.push(ax * uvScale, ay * uvScale, bx * uvScale, by * uvScale, cx * uvScale, cy * uvScale);
+    }
+    const cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (cross >= 0) idxOut.push(base, base + 1, base + 2);
+    else idxOut.push(base, base + 2, base + 1);
+  };
   for (const [ia, ib, ic] of tris) {
-    const pa = flatPts[ia];
-    const pb = flatPts[ib];
-    const pc = flatPts[ic];
-    const cross = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
-    if (cross >= 0) idxOut.push(base + ia, base + ib, base + ic);
-    else idxOut.push(base + ia, base + ic, base + ib);
+    const pa = flatPts[ia], pb = flatPts[ib], pc = flatPts[ic];
+    emitTri(pa[0], pa[1], zCache[ia], pb[0], pb[1], zCache[ib], pc[0], pc[1], zCache[ic], 0);
   }
 }
 
@@ -395,7 +473,7 @@ function getPolygonMajorAxis(ring) {
 }
 
 // ── Reconstrução Arquitetônica Fiel da Casa de Referência (Travessa Pardal, 39) ──
-function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allFrontWalls, bId }) {
+function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev = sampleElev, renderer, allFrontWalls, bId }) {
   const houseGroup = new THREE.Group();
   houseGroup.name = 'casa_referencia_travessa_pardal';
 
@@ -639,7 +717,7 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allF
   addLocalBox(14.22, 14.52, 1.30, 1.58, zGarFloor + 2.95, zGarFloor + 5.75, matConcrete);
 
   // 3. Ala Sul Superior (1 pavimento branco para a Rua Periquito + parede sul bege c/ portão azul + calha)
-  addLocalBox(-2.25, 0.35, 2.55, 7.15, zBaseMin, zWingBase + 0.05, matFoundation);
+  addLocalBox(-2.25, 0.35, 2.55, 7.15, zBaseMin, zWingBase - 0.01, matFoundation);
   addLocalBox(-2.25, 0.35, 2.55, 7.15, zWingBase, zWingBase + 3.05, matWhiteWall);
   addLocalBox(-2.28, -2.18, 2.55, 4.95, zWingBase + 3.05, zWingBase + 3.42, matWhiteWall); // Platibanda degrau
   addLocalBox(-2.30, -2.20, 3.25, 5.10, zWingBase + 1.05, zWingBase + 2.15, matWindow); // Janela 4 folhas Rua Periquito
@@ -663,8 +741,8 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allF
     const ang = Math.atan2(dy, dx);
     const nx = (-dy / len) * (thick * 0.5);
     const ny = (dx / len) * (thick * 0.5);
-    const za = sampleElev(ax, ay) + 0.14;
-    const zb = sampleElev(bx, by) + 0.14;
+    const za = Math.max(sampleElev(ax, ay) + 0.14, sampleRoadElev(ax, ay) + 0.22);
+    const zb = Math.max(sampleElev(bx, by) + 0.14, sampleRoadElev(bx, by) + 0.22);
     const zBotA = za - zBaseDrop;
     const zBotB = zb - zBaseDrop;
     const zTopA = za + zTopOffA;
@@ -694,18 +772,130 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allF
   };
 
   // Trecho Travessa Pardal (entre portão da garagem e portão social até a esquina)
-  buildWallRun(-194.2, 201.6, -196.4, 200.9, 0.22, 1.95, 1.95, matStuccoBeige);
-  buildWallRun(-201.2, 199.4, -208.9, 196.7, 0.22, 1.85, 1.82, matStuccoBeige);
+  buildWallRun(-194.2, 201.6, -196.4, 200.9, 0.22, 1.95, 1.95, matStuccoBeige, 1.35);
+  buildWallRun(-201.2, 199.4, -208.9, 196.7, 0.22, 1.85, 1.82, matStuccoBeige, 1.35);
   // Portão social bege/metal perto da esquina noroeste
-  buildWallRun(-208.9, 196.7, -210.0, 196.3, 0.10, 1.90, 1.90, makeMat(0x8e795e, 0.65, 0.35), 0.1);
-  // Curva da esquina até início da subida da Rua Periquito
-  buildWallRun(-210.0, 196.3, -211.7, 195.7, 0.22, 1.82, 1.82, matStuccoBeige);
-  buildWallRun(-211.7, 195.7, -212.8, 194.3, 0.22, 1.82, 1.82, matStuccoBeige);
-  buildWallRun(-212.8, 194.3, -212.9, 191.7, 0.22, 1.82, 1.85, matStuccoBeige);
+  buildWallRun(-208.9, 196.7, -210.0, 196.3, 0.10, 1.90, 1.90, makeMat(0x8e795e, 0.65, 0.35), 0.45);
+  // Curva da esquina até início da subida da Rua Periquito (ancorada ao relevo)
+  buildWallRun(-210.0, 196.3, -211.7, 195.7, 0.22, 1.82, 1.82, matStuccoBeige, 1.35);
+  buildWallRun(-211.7, 195.7, -212.8, 194.3, 0.22, 1.82, 1.82, matStuccoBeige, 1.35);
+  buildWallRun(-212.8, 194.3, -212.9, 191.7, 0.22, 1.82, 1.85, matStuccoBeige, 1.35);
   // Trecho superior em blocos de concreto aparentes com "NÃO JOGUE LIXO" (Vista 1 & 2)
-  buildWallRun(-212.9, 191.7, -212.4, 187.8, 0.24, 2.08, 2.08, matBlockWall);
-  // Portão metálico cinza estriado na extremidade sul da Rua Periquito
-  buildWallRun(-212.4, 187.8, -211.8, 185.6, 0.12, 2.15, 2.15, matMetalGrey, 0.15);
+  buildWallRun(-212.9, 191.7, -212.4, 187.8, 0.24, 2.08, 2.08, matBlockWall, 1.45);
+  // Portão metálico cinza estriado com pilares de concreto (substitui placa cinza lisa flutuante na Rua Periquito)
+  const matSlidingGate = new THREE.MeshStandardMaterial({
+    map: corrugatedTex,
+    color: 0xa2abb6,
+    roughness: 0.48,
+    metalness: 0.38,
+    side: THREE.DoubleSide,
+  });
+  buildWallRun(-212.4, 187.8, -212.34, 187.58, 0.26, 2.18, 2.18, matConcrete, 1.45);
+  buildWallRun(-212.34, 187.58, -211.86, 185.82, 0.12, 2.05, 2.05, matSlidingGate, 1.35);
+  buildWallRun(-211.86, 185.82, -211.8, 185.6, 0.26, 2.18, 2.18, matConcrete, 1.45);
+  buildWallRun(-212.4, 187.8, -211.8, 185.6, 0.22, 2.16, 2.16, matConcrete, -1.96);
+
+  // Calçada contínua real em concreto fechando 100% da fenda entre a pista oficial (Geoportal 3489/7895) e o muro da esquina
+  {
+    const cornerWalkPairs = [
+      [[-208.90, 198.78], [-208.70, 196.48]],
+      [[-211.20, 197.76], [-210.00, 196.08]],
+      [[-213.20, 196.68], [-211.65, 195.48]],
+      [[-213.86, 195.88], [-212.60, 194.25]],
+      [[-214.48, 194.84], [-212.65, 193.10]],
+      [[-214.84, 193.70], [-212.68, 191.68]],
+      [[-214.74, 192.26], [-212.50, 190.10]],
+      [[-214.26, 189.78], [-212.22, 187.78]],
+      [[-213.76, 187.20], [-211.80, 185.60]],
+      [[-213.48, 184.50], [-211.55, 184.30]],
+    ];
+    const swTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#b2afa8';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2400; i++) {
+        const rx = (i * 73) % w;
+        const ry = (i * 151) % h;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(48,45,40,0.08)';
+        ctx.fillRect(rx, ry, 2, 2);
+      }
+      ctx.strokeStyle = 'rgba(65,62,58,0.36)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.5);
+      ctx.lineTo(w, h * 0.5);
+      ctx.moveTo(w * 0.5, 0);
+      ctx.lineTo(w * 0.5, h);
+      ctx.stroke();
+    }, 1, 1);
+    const swMat = new THREE.MeshStandardMaterial({
+      map: swTex,
+      roughness: 0.92,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    });
+    const swPos = [];
+    const swUv = [];
+    const swIdx = [];
+    const pushQuad = (a, b, c, d, u0 = 0, v0 = 0, u1 = 1, v1 = 1) => {
+      const base = swPos.length / 3;
+      swPos.push(...a, ...b, ...c, ...d);
+      swUv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      swIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    let sDist = 0;
+    const prevR = cornerWalkPairs.map(([r, w], idx) => {
+      if (idx > 0) sDist += Math.hypot(r[0] - cornerWalkPairs[idx - 1][0][0], r[1] - cornerWalkPairs[idx - 1][0][1]);
+      const zRoadTop = sampleRoadElev(r[0], r[1]) + 0.355;
+      const zWallTop = Math.max(zRoadTop + 0.04, sampleElev(w[0], w[1]) + 0.28);
+      return { r, w, zRoadTop, zRoadBot: zRoadTop - 1.35, zWallTop, zWallBot: zWallTop - 1.35, d: sDist };
+    });
+    for (let i = 0; i < prevR.length - 1; i++) {
+      const p0 = prevR[i];
+      const p1 = prevR[i + 1];
+      const u0 = p0.d * 0.65;
+      const u1 = p1.d * 0.65;
+      // Topo do passeio contínuo (da guia até o muro)
+      pushQuad(
+        [p0.r[0], p0.r[1], p0.zRoadTop],
+        [p1.r[0], p1.r[1], p1.zRoadTop],
+        [p1.w[0], p1.w[1], p1.zWallTop],
+        [p0.w[0], p0.w[1], p0.zWallTop],
+        u0, 0, u1, 1
+      );
+      // Espelho frontal da guia descendo até sob o asfalto (elimina qualquer fresta/buraco)
+      pushQuad(
+        [p0.r[0], p0.r[1], p0.zRoadBot],
+        [p1.r[0], p1.r[1], p1.zRoadBot],
+        [p1.r[0], p1.r[1], p1.zRoadTop],
+        [p0.r[0], p0.r[1], p0.zRoadTop],
+        u0, 0, u1, 0.45
+      );
+    }
+    // Tampas das extremidades (norte e sul) para fechar o sólido
+    const first = prevR[0];
+    pushQuad(
+      [first.r[0], first.r[1], first.zRoadBot],
+      [first.w[0], first.w[1], first.zWallBot],
+      [first.w[0], first.w[1], first.zWallTop],
+      [first.r[0], first.r[1], first.zRoadTop]
+    );
+    const last = prevR[prevR.length - 1];
+    pushQuad(
+      [last.r[0], last.r[1], last.zRoadBot],
+      [last.w[0], last.w[1], last.zWallBot],
+      [last.w[0], last.w[1], last.zWallTop],
+      [last.r[0], last.r[1], last.zRoadTop]
+    );
+    const cornerWalkMesh = new THREE.Mesh(buildGeometryFromBuffers(swPos, swUv, null, swIdx), swMat);
+    cornerWalkMesh.name = 'calcada_esquina_periquito_tv_pardal';
+    cornerWalkMesh.receiveShadow = true;
+    cornerWalkMesh.castShadow = true;
+    houseGroup.add(cornerWalkMesh);
+  }
 
   // Padrão de entrada CEMIG real (Rua Periquito, face externa do muro entre portão social e antena parabólica)
   // Ref.: streetview_X45NYXK4HKMxhsR8QpeB2w_yaw114.jpg (eletroduto metálico + caixa de medidor embutida)
@@ -719,7 +909,7 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, renderer, allF
     const onx = wdy / wlen;
     const ony = -wdx / wlen;
     const wallAng = Math.atan2(wdy, wdx);
-    const zSidewalk = sampleElev(px, py) + 0.14;
+    const zSidewalk = Math.max(sampleElev(px, py) + 0.14, sampleRoadElev(px, py) + 0.36);
     const zMeterBot = zSidewalk + 1.05;
     const zMeterTop = zSidewalk + 1.48;
     const zMastTop = Math.max(zSidewalk + 4.35, zMainRoof + 0.08);
@@ -824,6 +1014,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const furnitureGroup = new THREE.Group();
   furnitureGroup.name = 'mobiliario_urbano';
 
+  const yieldUi = () => new Promise((r) => setTimeout(r, 0));
   onProgress?.('Carregando malha viária contínua, MG-462, quadras e fachadas...', 34);
 
   const [
@@ -908,10 +1099,11 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const initialQuotaExceeded = Boolean(placesResp && placesResp.status === 429) || Boolean(placesData?.quotaExceeded);
 
   const roadProfileIndex = buildRoadSegmentIndex(roadProfilesData?.ways || []);
-  const sampleRoadElev = (mx, my) =>
+  const sampleRoadElev = (mx, my, flatMarginM = 0.85) =>
     roadProfileIndex.segments.length
-      ? sampleSmoothRoadSurface(mx, my, roadProfileIndex, sampleElev, 3.2)
+      ? sampleSmoothRoadSurface(mx, my, roadProfileIndex, sampleElev, 3.2, flatMarginM)
       : sampleElev(mx, my);
+  const sampleGeoRoadElev = (mx, my) => sampleRoadElev(mx, my, 1.95);
 
   const R = 700;
   const clampXY = (x, y) => Math.abs(x) <= R + 35 && Math.abs(y) <= R + 35;
@@ -1463,6 +1655,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
 
   // ── 1. Vias Contínuas OSM + Rodovia MG-462 + Cruzamentos Limpos Geoportal ─────
   onProgress?.('Construindo ruas contínuas, cruzamentos limpos, calçadas e MG-462...', 48);
+  await yieldUi();
 
   const roadPos = [];
   const roadUv = [];
@@ -1488,6 +1681,15 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const whiteIdx = [];
   const railPos = [];
   const railIdx = [];
+  const auditRetainingHits = [];
+  const auditSidewalkHits = [];
+  const auditJunctionClears = [];
+  const auditSvFiltered = [];
+  const auditBuildingOverlaps = [];
+  let totalRetainingQuads = 0;
+  let totalSidewalkTrimmed = 0;
+  let totalJunctionCleared = 0;
+  let totalSvFiltered = 0;
 
   const radarStreets = [];
   const roadPoints = [];
@@ -1561,6 +1763,22 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         maxShift: 4.8,
         minTrigger: 0.45,
         maxSegLen: 10.0,
+      });
+      // Deslocar vértices internos que ainda tocam polígonos de edificações para o eixo viário livre mais próximo
+      rawPts = rawPts.map((pt, idx) => {
+        if (idx === 0 || idx === rawPts.length - 1 || lockFn(pt[0], pt[1])) return pt;
+        if (!isInsideBuilding(pt[0], pt[1], -0.15)) return pt;
+        const prev = rawPts[Math.max(0, idx - 1)];
+        const next = rawPts[Math.min(rawPts.length - 1, idx + 1)];
+        const nudged = nudgeRoadPointClear(
+          pt[0],
+          pt[1],
+          next[0] - prev[0],
+          next[1] - prev[1],
+          (x, y) => isInsideBuilding(x, y, -0.05),
+          (x, y) => preViarioPolys.some((vp) => pointInRings(x, y, vp.rings)),
+        );
+        return nudged.shifted ? [nudged.x, nudged.y] : pt;
       });
     }
     const clipLimit = R - 22; // 728m, evita picos/degraus na borda externa do terreno (±750m)
@@ -1685,7 +1903,6 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       const cx = Math.floor(vx / DR_CELL);
       const cy = Math.floor(vy / DR_CELL);
       let bestMargin = Infinity;
-      let bestRoadZ = 0;
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           const list = drBuckets.get(`${cx + dx},${cy + dy}`);
@@ -1693,14 +1910,12 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
           for (const s of list) {
             const d = distPointToSeg2D(vx, vy, s.ax, s.ay, s.bx, s.by);
             const margin = d - s.halfAsph;
-            if (margin < bestMargin) {
-              bestMargin = margin;
-              bestRoadZ = sampleRoadElev(vx, vy);
-            }
+            if (margin < bestMargin) bestMargin = margin;
           }
         }
       }
       if (bestMargin <= 2.4) {
+        const bestRoadZ = sampleRoadElev(vx, vy);
         const capZ = bestRoadZ - (bestMargin <= 0.6 ? 0.08 : 0.04);
         if (tPos.getZ(i) > capZ) {
           tPos.setZ(i, capZ);
@@ -1812,25 +2027,87 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       const entry = { rings: localRings, bbox: [minX, minY, maxX, maxY], isCrossing };
       geoportalRoadPolys.push(entry);
       if (isCrossing) geoportalCrossings.push(entry);
-      appendTriangulatedPolygon(localRings, sampleRoadElev, isCrossing ? 0.265 : 0.255, geoRoadPos, geoRoadUv, geoRoadIdx, 0.15);
-      for (let gx = Math.floor(minX / BLOCK_CELL); gx <= Math.ceil(maxX / BLOCK_CELL); gx++) {
-        for (let gy = Math.floor(minY / BLOCK_CELL); gy <= Math.ceil(maxY / BLOCK_CELL); gy++) {
-          const cx = (gx + 0.5) * BLOCK_CELL;
-          const cy = (gy + 0.5) * BLOCK_CELL;
-          if (pointInRings(cx, cy, localRings)) blockedCells.add(`${gx},${gy}`);
+      const idxStart = geoRoadIdx.length;
+      appendTriangulatedPolygon(
+        localRings,
+        sampleGeoRoadElev,
+        isCrossing ? 0.258 : 0.242,
+        geoRoadPos,
+        geoRoadUv,
+        geoRoadIdx,
+        0.15,
+        { maxRingStep: 3.5, maxEdgeM: 5.5, maxDzM: 0.30, maxDepth: 3 },
+      );
+      // Rasterizar apenas os triângulos efetivamente emitidos em blockedCells (evita varrer bboxes inteiras)
+      for (let ti = idxStart; ti < geoRoadIdx.length; ti += 3) {
+        const ia = geoRoadIdx[ti] * 3;
+        const ib = geoRoadIdx[ti + 1] * 3;
+        const ic = geoRoadIdx[ti + 2] * 3;
+        const ax = geoRoadPos[ia], ay = geoRoadPos[ia + 1];
+        const bx = geoRoadPos[ib], by = geoRoadPos[ib + 1];
+        const cx = geoRoadPos[ic], cy = geoRoadPos[ic + 1];
+        const gx0 = Math.floor(Math.min(ax, bx, cx) / BLOCK_CELL);
+        const gx1 = Math.floor(Math.max(ax, bx, cx) / BLOCK_CELL);
+        const gy0 = Math.floor(Math.min(ay, by, cy) / BLOCK_CELL);
+        const gy1 = Math.floor(Math.max(ay, by, cy) / BLOCK_CELL);
+        for (let gx = gx0; gx <= gx1; gx++) {
+          const px = (gx + 0.5) * BLOCK_CELL;
+          for (let gy = gy0; gy <= gy1; gy++) {
+            const py = (gy + 0.5) * BLOCK_CELL;
+            const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+            const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+            const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+            const hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+            const hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+            if (!(hasNeg && hasPos)) blockedCells.add(`${gx},${gy}`);
+          }
+        }
+      }
+    }
+  }
+
+  // Indexar polígonos viários e cruzamentos oficiais do Geoportal em buckets espaciais O(1)
+  const VIARIO_CELL = 24;
+  const viarioPolyBuckets = new Map();
+  const crossingBuckets = new Map();
+  for (const gp of geoportalRoadPolys) {
+    const [x0, y0, x1, y1] = gp.bbox;
+    for (let cx = Math.floor((x0 - 2) / VIARIO_CELL); cx <= Math.ceil((x1 + 2) / VIARIO_CELL); cx++) {
+      for (let cy = Math.floor((y0 - 2) / VIARIO_CELL); cy <= Math.ceil((y1 + 2) / VIARIO_CELL); cy++) {
+        const k = `${cx},${cy}`;
+        let list = viarioPolyBuckets.get(k);
+        if (!list) { list = []; viarioPolyBuckets.set(k, list); }
+        list.push(gp);
+        if (gp.isCrossing) {
+          let cList = crossingBuckets.get(k);
+          if (!cList) { cList = []; crossingBuckets.set(k, cList); }
+          cList.push(gp);
         }
       }
     }
   }
 
   function isInsideCrossing(px, py) {
-    for (const cr of geoportalCrossings) {
+    const list = crossingBuckets.get(`${Math.floor(px / VIARIO_CELL)},${Math.floor(py / VIARIO_CELL)}`);
+    if (!list) return false;
+    for (const cr of list) {
       const [x0, y0, x1, y1] = cr.bbox;
       if (px < x0 || px > x1 || py < y0 || py > y1) continue;
       if (pointInRings(px, py, cr.rings)) return true;
     }
     return false;
   }
+
+  const isInsideAnyGeoportalRoad = (px, py) => {
+    const list = viarioPolyBuckets.get(`${Math.floor(px / VIARIO_CELL)},${Math.floor(py / VIARIO_CELL)}`);
+    if (!list) return false;
+    for (const gp of list) {
+      const [x0, y0, x1, y1] = gp.bbox;
+      if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+      if (pointInRings(px, py, gp.rings)) return true;
+    }
+    return false;
+  };
 
   // 1C. Calçadas Recortadas nos Cruzamentos, Sinalização, Defensas MG-462 e Postes Validados
   for (const road of urbanWayRoads) {
@@ -1874,53 +2151,165 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         }
       }
     } else {
-      // Calçadas laterais recortadas nos cruzamentos (sem atravessar asfalto transversal!)
-      if (road.totalW >= 6.4) {
-        const swHalf = (road.totalW - road.asphW) * 0.25;
-        const swCenterOff = road.halfAsph + swHalf + 0.06;
-        const finePts = resamplePolyline(road.filteredPts, 1.8);
+      // Calçadas laterais recortadas rigorosamente fora da própria pista, vias cruzadas e polígonos Geoportal
+      if (road.totalW >= 5.2 && road.hw !== 'service' && road.hw !== 'track' && road.wayId !== 485514441) {
+        const baseSwHalf = Math.max(0.42, (road.totalW - road.asphW) * 0.25);
+        const finePts = resamplePolyline(road.filteredPts, 1.65);
+        const swWidthCands = [...new Set([baseSwHalf * 2, Math.min(baseSwHalf * 2, 1.15), 0.72])].filter((w) => w >= 0.65);
         for (const side of [-1, 1]) {
-          let run = [];
+          const stations = new Array(finePts.length).fill(null);
+          let distAcc = 0;
           for (let i = 0; i < finePts.length; i++) {
+            if (i > 0) distAcc += Math.hypot(finePts[i][0] - finePts[i - 1][0], finePts[i][1] - finePts[i - 1][1]);
             const p0 = finePts[Math.max(0, i - 1)];
             const p1 = finePts[Math.min(finePts.length - 1, i + 1)];
             const dx = p1[0] - p0[0];
             const dy = p1[1] - p0[1];
             const len = Math.hypot(dx, dy) || 1;
-            const nx = -dy / len;
-            const ny = dx / len;
-            const cx = finePts[i][0] + nx * side * swCenterOff;
-            const cy = finePts[i][1] + ny * side * swCenterOff;
-            const outerX = finePts[i][0] + nx * side * (swCenterOff + swHalf * 0.7);
-            const outerY = finePts[i][1] + ny * side * (swCenterOff + swHalf * 0.7);
+            const nx = (-dy / len) * side;
+            const ny = (dx / len) * side;
+            const baseInX = finePts[i][0] + nx * (road.halfAsph + 0.08);
+            const baseInY = finePts[i][1] + ny * (road.halfAsph + 0.08);
 
+            const baseOwnRoad = isOnAnyRoadAsphalt(baseInX, baseInY, -0.02);
+            const baseGeoRoad = !baseOwnRoad && isInsideAnyGeoportalRoad(baseInX, baseInY);
+            const baseOtherRoad = !baseOwnRoad && !baseGeoRoad && Boolean(findOtherRoadHit(baseInX, baseInY, road.wayId, 0.30));
+            const baseCrossing = !baseOwnRoad && !baseGeoRoad && !baseOtherRoad && isInsideCrossing(baseInX, baseInY);
+            if (baseOwnRoad || baseGeoRoad || baseOtherRoad || baseCrossing) {
+              if (baseOwnRoad || baseGeoRoad || baseOtherRoad) totalSidewalkTrimmed++;
+              continue;
+            }
+
+            const isClearForW = (w) => {
+              const mx = baseInX + nx * (w * 0.5);
+              const my = baseInY + ny * (w * 0.5);
+              const ox = baseInX + nx * w;
+              const oy = baseInY + ny * w;
+              if (isInsidePracaJoaoDeBarro(mx, my, 1.3) || isInsidePracaJoaoDeBarro(ox, oy, 1.1)) return false;
+              if (isInsideCrossing(mx, my) || isInsideCrossing(ox, oy)) return false;
+              if (isInsideBuilding(mx, my, 0.06) || isInsideBuilding(ox, oy, 0.06)) return false;
+              if (isOnAnyRoadAsphalt(mx, my, 0.04) || isOnAnyRoadAsphalt(ox, oy, 0.04)) return false;
+              if (isInsideAnyGeoportalRoad(mx, my) || isInsideAnyGeoportalRoad(ox, oy)) return false;
+              if (findOtherRoadHit(mx, my, road.wayId, 0.45) || findOtherRoadHit(ox, oy, road.wayId, 0.35)) return false;
+              return true;
+            };
+
+            const effW = pickSafeApronWidth(swWidthCands, isClearForW);
+            if (effW <= 0) continue;
+
+            const cx = baseInX + nx * (effW * 0.5);
+            const cy = baseInY + ny * (effW * 0.5);
+            const outerX = baseInX + nx * effW;
+            const outerY = baseInY + ny * effW;
             const zCenter = sampleRoadElev(finePts[i][0], finePts[i][1]);
-            const zSwIn = sampleRoadElev(cx, cy);
+            const zSwIn = sampleRoadElev(baseInX, baseInY);
             const zSwOut = sampleRoadElev(outerX, outerY);
             const terrOut = sampleElev(outerX, outerY);
-            const steepDrop =
-              Math.abs(zSwOut - zSwIn) > 0.24 ||
-              Math.abs(zSwIn - zCenter) > 0.34 ||
-              (zSwOut + 0.33) - terrOut > 0.85;
-
-            const blocked =
-              steepDrop ||
-              isInsideCrossing(cx, cy) ||
-              Boolean(findOtherRoadHit(cx, cy, road.wayId, 0.85)) ||
-              Boolean(findOtherRoadHit(outerX, outerY, road.wayId, 0.55)) ||
-              isInsideBuilding(cx, cy, 0.28);
-
-            if (blocked) {
-              if (run.length >= 2) {
-                appendRibbon(run, swHalf, sampleRoadElev, 0.33, sidewalkPos, sidewalkUv, sidewalkIdx, 0.36);
-              }
-              run = [];
-            } else {
-              run.push([cx, cy]);
+            const swCheck = shouldBlockSidewalkRibbonStation({
+              zCenter,
+              zIn: zSwIn,
+              zOut: zSwOut,
+              terrOut,
+              offsetZ: 0.33,
+              maxCrossDiff: 0.42,
+              maxCenterDiff: 0.55,
+              maxTerrDrop: 1.45,
+            });
+            if (swCheck.blocked) {
+              totalSidewalkTrimmed++;
+              auditSidewalkHits.push({
+                category: 'calcada_rasgada',
+                status: 'corrigido',
+                street: road.streetName || `Via ${road.wayId}`,
+                x: cx,
+                y: cy,
+                reason: swCheck.reason,
+                dropM: swCheck.dropM,
+              });
+              continue;
             }
+
+            const zInFinal = zSwIn + 0.33;
+            const zOutFinal = Math.max(zInFinal - 0.06, Math.min(zInFinal + 0.08, zSwOut + 0.33));
+            const zSkirt = Math.min(zOutFinal - 0.16, terrOut - 0.12);
+            stations[i] = {
+              ix: baseInX, iy: baseInY, zIn: zInFinal,
+              ox: outerX, oy: outerY, zOut: zOutFinal,
+              zSkirt, nx, ny, w: effW, d: distAcc, terrOut,
+            };
           }
-          if (run.length >= 2) {
-            appendRibbon(run, swHalf, sampleRoadElev, 0.33, sidewalkPos, sidewalkUv, sidewalkIdx, 0.36);
+
+          for (let i = 0; i < stations.length - 1; i++) {
+            const a = stations[i];
+            const b = stations[i + 1];
+            if (!a || !b) continue;
+            const segLen = Math.hypot(b.ix - a.ix, b.iy - a.iy);
+            const normDot = a.nx * b.nx + a.ny * b.ny;
+            const outerDot = (b.ox - a.ox) * (b.ix - a.ix) + (b.oy - a.oy) * (b.iy - a.iy);
+            const crossA = (b.ix - a.ix) * (b.oy - a.iy) - (b.iy - a.iy) * (b.ox - a.ix);
+            const crossB = (b.ox - a.ix) * (a.oy - a.iy) - (b.oy - a.iy) * (a.ox - a.ix);
+            if (!isValidSidewalkApronQuad({
+              segLen,
+              dzIn: b.zIn - a.zIn,
+              dzOut: b.zOut - a.zOut,
+              dw: b.w - a.w,
+              normDot,
+              outerDot,
+              crossA,
+              crossB,
+              maxSegLen: 2.9,
+              maxDz: 0.55,
+              maxDw: 0.9,
+            })) continue;
+            const qmx = 0.25 * (a.ix + a.ox + b.ix + b.ox);
+            const qmy = 0.25 * (a.iy + a.oy + b.iy + b.oy);
+            const imx = 0.5 * (a.ix + b.ix);
+            const imy = 0.5 * (a.iy + b.iy);
+            const omx = 0.5 * (a.ox + b.ox);
+            const omy = 0.5 * (a.oy + b.oy);
+            if (
+              isOnAnyRoadAsphalt(qmx, qmy, 0.02) ||
+              isOnAnyRoadAsphalt(imx, imy, 0.0) ||
+              isOnAnyRoadAsphalt(omx, omy, 0.02) ||
+              isInsideAnyGeoportalRoad(qmx, qmy) ||
+              isInsideAnyGeoportalRoad(imx, imy) ||
+              isInsideAnyGeoportalRoad(omx, omy) ||
+              isInsideCrossing(qmx, qmy) ||
+              Boolean(findOtherRoadHit(qmx, qmy, road.wayId, 0.30)) ||
+              Math.hypot(qmx + 214.2, qmy - 195.8) < 5.3
+            ) continue;
+
+            const sb = sidewalkPos.length / 3;
+            sidewalkPos.push(
+              a.ix, a.iy, a.zIn,
+              a.ox, a.oy, a.zOut,
+              b.ix, b.iy, b.zIn,
+              b.ox, b.oy, b.zOut,
+            );
+            sidewalkUv.push(
+              0.0, a.d * 0.36,
+              a.w * 0.36, a.d * 0.36,
+              0.0, b.d * 0.36,
+              b.w * 0.36, b.d * 0.36,
+            );
+            sidewalkIdx.push(sb, sb + 1, sb + 2, sb + 1, sb + 3, sb + 2);
+
+            if (a.zOut - a.terrOut > 0.16 || b.zOut - b.terrOut > 0.16) {
+              const skb = sidewalkPos.length / 3;
+              sidewalkPos.push(
+                a.ox, a.oy, a.zSkirt,
+                b.ox, b.oy, b.zSkirt,
+                b.ox, b.oy, b.zOut,
+                a.ox, a.oy, a.zOut,
+              );
+              sidewalkUv.push(
+                a.d * 0.36, 0,
+                b.d * 0.36, 0,
+                b.d * 0.36, 0.25,
+                a.d * 0.36, 0.25,
+              );
+              sidewalkIdx.push(skb, skb + 1, skb + 2, skb, skb + 2, skb + 3);
+            }
           }
         }
       }
@@ -2040,7 +2429,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const sidewalkMaps = makeSidewalkPbrMaps(renderer);
   const foundationMaps = makeFoundationPbrMaps(renderer);
 
-  const appendRetainingSkirtQuad = (x0, y0, z0Top, x1, y1, z1Top, t0, t1, d0, d1, maxDrop = 7.5) => {
+  const appendRetainingSkirtQuad = (x0, y0, z0Top, x1, y1, z1Top, t0, t1, d0, d1, maxDrop = 7.5, street = '') => {
     const drop0 = z0Top - t0;
     const drop1 = z1Top - t1;
     if (drop0 <= 0.18 && drop1 <= 0.18) return;
@@ -2052,11 +2441,46 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const u1 = d1 * 0.28;
     roadSkirtUv.push(u0, z0Top * 0.35, u1, z1Top * 0.35, u1, b1 * 0.35, u0, b0 * 0.35);
     roadSkirtIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    totalRetainingQuads++;
+    const peakDrop = Math.max(drop0, drop1);
+    if (peakDrop >= 0.85) {
+      auditRetainingHits.push({
+        category: 'via_flutuante',
+        status: 'corrigido',
+        street: street || '',
+        x: 0.5 * (x0 + x1),
+        y: 0.5 * (y0 + y1),
+        dropM: peakDrop,
+      });
+    }
   };
 
   // Emitir paredes/muros de contenção sob bordas elevadas de vias OSM (impede "pista flutuando como tábua" em encostas)
   for (const road of urbanWayRoads) {
     if (road.pts.length < 2) continue;
+    // Auditar pontos do eixo viário que ainda tocam edificações após realinhamento
+    if (!road.isBR) {
+      for (const [rx, ry] of road.pts) {
+        if (isInsideBuilding(rx, ry, -0.15)) {
+          const nearEdgeM = distanceToNearestBuilding(rx, ry);
+          const cls = classifyBuildingRoadOverlap({
+            inGeoportalRoad: isInsideAnyGeoportalRoad(rx, ry),
+            nearEdgeM,
+            isManualLocked: LOCKED_MANUAL_WAYS.has(road.wayId),
+          });
+          auditBuildingOverlaps.push({
+            category: 'eixo_viario',
+            status: cls.status,
+            severity: cls.severity,
+            cause: cls.cause,
+            action: cls.action,
+            street: road.streetName || `Via ${road.wayId}`,
+            x: rx,
+            y: ry,
+          });
+        }
+      }
+    }
     const zOffset = road.isBR ? 0.315 : 0.295;
     const smoothPts = subdividePolylineForSlope(road.pts, 1.85, 26);
     const miters = computeMiterNormals(smoothPts, 1.5);
@@ -2093,8 +2517,24 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const py = my + oy * 0.55;
         const tA = sampleElev(a.x, a.y);
         const tB = sampleElev(b.x, b.y);
-        if (findOtherRoadHit(px, py, road.wayId, 0.25) || findOtherRoadHit(mx, my, road.wayId, 0.15)) continue;
-        appendRetainingSkirtQuad(a.x, a.y, a.z, b.x, b.y, b.z, tA, tB, a.d, b.d);
+        const hitOut = findOtherRoadHit(px, py, road.wayId, 0.25);
+        const hitMid = findOtherRoadHit(mx, my, road.wayId, 0.15);
+        if (shouldSkipRetainingOnJunction({ otherRoadHitOut: Boolean(hitOut), otherRoadHitMid: Boolean(hitMid) })) {
+          const peakDrop = Math.max(a.z - tA, b.z - tB);
+          if (peakDrop >= 0.45) {
+            totalJunctionCleared++;
+            auditJunctionClears.push({
+              category: 'contencao_pista',
+              status: 'corrigido',
+              street: road.streetName || `Via ${road.wayId}`,
+              otherStreet: (hitOut || hitMid)?.streetName || '',
+              x: mx,
+              y: my,
+            });
+          }
+          continue;
+        }
+        appendRetainingSkirtQuad(a.x, a.y, a.z, b.x, b.y, b.z, tA, tB, a.d, b.d, 7.5, road.streetName || `Via ${road.wayId}`);
       }
     }
   }
@@ -2212,31 +2652,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const curbWorldSegments = [];
   const curbMaps = makeCurbPbrMaps(renderer);
 
-  // Indexar polígonos viários oficiais do Geoportal para extrair bordas externas reais e esquinas curvas
-  const VIARIO_CELL = 24;
-  const viarioPolyBuckets = new Map();
-  for (const gp of geoportalRoadPolys) {
-    const [x0, y0, x1, y1] = gp.bbox;
-    for (let cx = Math.floor((x0 - 2) / VIARIO_CELL); cx <= Math.ceil((x1 + 2) / VIARIO_CELL); cx++) {
-      for (let cy = Math.floor((y0 - 2) / VIARIO_CELL); cy <= Math.ceil((y1 + 2) / VIARIO_CELL); cy++) {
-        const k = `${cx},${cy}`;
-        let list = viarioPolyBuckets.get(k);
-        if (!list) { list = []; viarioPolyBuckets.set(k, list); }
-        list.push(gp);
-      }
-    }
-  }
-
-  const isInsideAnyGeoportalRoad = (px, py) => {
-    const list = viarioPolyBuckets.get(`${Math.floor(px / VIARIO_CELL)},${Math.floor(py / VIARIO_CELL)}`);
-    if (!list) return false;
-    for (const gp of list) {
-      const [x0, y0, x1, y1] = gp.bbox;
-      if (px < x0 || px > x1 || py < y0 || py > y1) continue;
-      if (pointInRings(px, py, gp.rings)) return true;
-    }
-    return false;
-  };
+  // (viarioPolyBuckets e isInsideAnyGeoportalRoad já foram inicializados após geoportalRoadPolys)
 
   const isNearBrHighway = (px, py) => {
     const near = findNearestRoadForPoint(px, py);
@@ -2349,7 +2765,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   // Coleta runs para emitir blocos pré-moldados chanfrados (InstancedMesh) + sarjeta rasa separada da calçada
   const allCurbBlocks = [];
   const emitSurveyedCurbRun = (ptsWithOutward, emitApron = false) => {
-    if (ptsWithOutward.length < 2) return;
+    const cleanPts = ptsWithOutward.filter((pt) => !isInsidePracaJoaoDeBarro(pt.x, pt.y, 1.2));
+    if (cleanPts.length < 2) return;
+    ptsWithOutward = cleanPts;
     const nStations = ptsWithOutward.length;
     const stationOffsets = new Array(nStations);
     const apronStations = emitApron ? new Array(nStations) : null;
@@ -2383,29 +2801,26 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       stationOffsets[i] = baseIdx;
 
       if (emitApron) {
+        const inX = curr.x + ox * 0.20;
+        const inY = curr.y + oy * 0.20;
         const isFreeApron = (w) => {
           const px = curr.x + ox * (0.20 + w);
           const py = curr.y + oy * (0.20 + w);
-          const mx = curr.x + ox * (0.20 + w * 0.55);
-          const my = curr.y + oy * (0.20 + w * 0.55);
-          return (
-            clampXY(px, py) &&
-            !isPointInProtectedRefZone(px, py, 0.8) &&
-            !isPointInProtectedRefZone(mx, my, 0.8) &&
-            !isInsideBuilding(px, py, 0.08) &&
-            !isInsideBuilding(mx, my, 0.08) &&
-            !isInsideAnyGeoportalRoad(px, py) &&
-            !isInsideAnyGeoportalRoad(mx, my) &&
-            !isOnAnyRoadAsphalt(px, py, 0.14) &&
-            !isOnAnyRoadAsphalt(mx, my, 0.14) &&
-            !isInsideCrossing(px, py)
-          );
+          const mx = curr.x + ox * (0.20 + w * 0.52);
+          const my = curr.y + oy * (0.20 + w * 0.52);
+          if (!clampXY(px, py)) return false;
+          const gate = shouldBlockSidewalkCrossing({
+            onOwnRoad: isOnAnyRoadAsphalt(inX, inY, 0.04) || isOnAnyRoadAsphalt(mx, my, 0.10) || isOnAnyRoadAsphalt(px, py, 0.12),
+            onGeoportalRoad: isInsideAnyGeoportalRoad(inX, inY) || isInsideAnyGeoportalRoad(mx, my) || isInsideAnyGeoportalRoad(px, py),
+            insideCrossing: isInsideCrossing(inX, inY) || isInsideCrossing(mx, my) || isInsideCrossing(px, py),
+            insideBuilding: isInsideBuilding(mx, my, 0.06) || isInsideBuilding(px, py, 0.06),
+            insidePraca: isPointInProtectedRefZone(mx, my, 0.8) || isPointInProtectedRefZone(px, py, 0.8),
+          });
+          return !gate.blocked;
         };
-        let apronW = 0;
-        if (isFreeApron(1.08)) apronW = 1.08;
-        else if (isFreeApron(0.58)) apronW = 0.58;
+        const apronW = pickSafeApronWidth([1.65, 1.25, 0.85, 0.50], isFreeApron);
 
-        if (apronW > 0.05) {
+        if (apronW > 0.05 && Math.hypot(curr.x + 214.2, curr.y - 195.8) >= 5.3) {
           const ax = curr.x + ox * (0.18 + apronW);
           const ay = curr.y + oy * (0.18 + apronW);
           const zApronIn = zTop + 0.004;
@@ -2447,7 +2862,26 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const bridgeW = 0.42;
         const ax = curr.x + ox * (0.18 + bridgeW);
         const ay = curr.y + oy * (0.18 + bridgeW);
-        if (!clampXY(ax, ay) || isInsideAnyGeoportalRoad(ax, ay) || isOnAnyRoadAsphalt(ax, ay, 0.08) || isPointInProtectedRefZone(ax, ay, 0.8)) continue;
+        const inX = curr.x + ox * 0.20;
+        const inY = curr.y + oy * 0.20;
+        const mx = curr.x + ox * (0.18 + bridgeW * 0.5);
+        const my = curr.y + oy * (0.18 + bridgeW * 0.5);
+        if (
+          !clampXY(ax, ay) ||
+          isInsideAnyGeoportalRoad(inX, inY) ||
+          isInsideAnyGeoportalRoad(mx, my) ||
+          isInsideAnyGeoportalRoad(ax, ay) ||
+          isOnAnyRoadAsphalt(inX, inY, 0.04) ||
+          isOnAnyRoadAsphalt(mx, my, 0.06) ||
+          isOnAnyRoadAsphalt(ax, ay, 0.08) ||
+          isInsideCrossing(mx, my) ||
+          isInsideCrossing(ax, ay) ||
+          isInsideBuilding(ax, ay, 0.06) ||
+          isPointInProtectedRefZone(curr.x, curr.y, 0.8) ||
+          isPointInProtectedRefZone(mx, my, 0.8) ||
+          isPointInProtectedRefZone(ax, ay, 0.8) ||
+          Math.hypot(curr.x + 214.2, curr.y - 195.8) < 5.3
+        ) continue;
         const zRoad = sampleRoadElev(curr.x, curr.y) + 0.258;
         const zApronIn = zRoad + curbHeightAt(curr.x, curr.y) + 0.004;
         const zApronOut = Math.max(zApronIn - 0.015, Math.min(zApronIn + 0.05, sampleRoadElev(ax, ay) + 0.285));
@@ -2486,14 +2920,18 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const innerDx = apB.x - apA.x;
         const innerDy = apB.y - apA.y;
         const outerDot = (apB.ax - apA.ax) * innerDx + (apB.ay - apA.ay) * innerDy;
-        if (
-          segLen <= 2.6 &&
-          Math.abs(apB.zIn - apA.zIn) <= 0.38 &&
-          Math.abs(apB.zOut - apA.zOut) <= 0.38 &&
-          Math.abs(apB.apronW - apA.apronW) <= 0.55 &&
-          normDot >= 0.45 &&
-          outerDot >= -0.02
-        ) {
+        const crossA = (apB.x - apA.x) * (apB.ay - apA.y) - (apB.y - apA.y) * (apB.ax - apA.x);
+        const crossB = (apB.ax - apA.x) * (apA.ay - apA.y) - (apB.ay - apA.y) * (apA.ax - apA.x);
+        if (isValidSidewalkApronQuad({
+          segLen,
+          dzIn: apB.zIn - apA.zIn,
+          dzOut: apB.zOut - apA.zOut,
+          dw: apB.apronW - apA.apronW,
+          normDot,
+          outerDot,
+          crossA,
+          crossB,
+        })) {
           const sa = apA.sBase;
           const sb = apB.sBase;
           sidewalkIdx.push(sa, sb, sb + 1, sa, sb + 1, sa + 1);
@@ -2502,13 +2940,14 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
           const tA = sampleElev(apA.ax, apA.ay);
           const tB = sampleElev(apB.ax, apB.ay);
           if (apA.zSkirt - tA > 0.22 || apB.zSkirt - tB > 0.22) {
-            appendRetainingSkirtQuad(apA.ax, apA.ay, apA.zSkirt, apB.ax, apB.ay, apB.zSkirt, tA, tB, apA.d, apB.d);
+            const nearRoad = findNearestRoadForPoint(apA.ax, apA.ay);
+            appendRetainingSkirtQuad(apA.ax, apA.ay, apA.zSkirt, apB.ax, apB.ay, apB.zSkirt, tA, tB, apA.d, apB.d, 7.5, nearRoad?.streetName || '');
           }
         }
       }
     }
 
-    // Emitir blocos individuais pré-moldados chanfrados contínuos com a sarjeta (sem "dentes" truncados)
+    // Emitir blocos individuais pré-moldados chanfrados contínuos com a sarjeta (sem invadir pistas nem bocas de cruzamento)
     const blocks = generateCurbBlocksFromRun(runStations, {
       blockLengthM: 0.94,
       gapM: 0.06,
@@ -2516,6 +2955,13 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       minBlockLen: 0.45,
       sampleRoadZ: (x, y) => sampleRoadElev(x, y) + 0.258,
       curbHeightAt,
+      shouldEmitAt: (mx, my) => {
+        if (isOnAnyRoadAsphalt(mx, my, 0.02)) return false;
+        if (isInsideCrossing(mx, my)) return false;
+        // Boca da Travessa Pardal × Rua Periquito (evita blocos brancos inclinados em V sobre a pista)
+        if (Math.hypot(mx + 215.2, my - 196.4) < 5.0) return false;
+        return true;
+      },
     });
     for (const blk of blocks) {
       allCurbBlocks.push(blk);
@@ -2564,10 +3010,10 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       if (!clampXY(mx, my)) continue;
       if (isNearBrHighway(mx, my)) continue;
       if (isInsideAnyGeoportalRoad(probeX, probeY)) continue; // costura interna entre rua e cruzamento
-      if (isOnAnyRoadAsphalt(mx, my, -0.15)) continue; // borda deslocada dentro da pista OSM
+      if (isOnAnyRoadAsphalt(mx, my, -0.04)) continue; // borda deslocada dentro da pista OSM
       if (isOnAnyRoadAsphalt(probeX, probeY, 0.08)) continue; // junção com via OSM contínua
       if (isOnAnyRoadAsphalt(mx + ox * 1.15, my + oy * 1.15, 0.08)) continue; // passeio invadindo via OSM adjacente
-      if (isInsideBuilding(mx, my, 0.18)) continue;
+      if (isInsideBuilding(mx + ox * 0.42, my + oy * 0.42, 0.05)) continue;
       validEdge[i] = true;
     }
 
@@ -2628,7 +3074,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         isOnAnyRoadAsphalt(px, py, 0.15) ||
         isOnAnyRoadAsphalt(mx, my, 0.08);
       if (clampXY(mx, my) && !isSameLevelRoad) {
-        appendRetainingSkirtQuad(a[0], a[1], za, b[0], b[1], zb, tA, tB, geoDist, geoDist + segL);
+        const nearRoad = findNearestRoadForPoint(mx, my);
+        appendRetainingSkirtQuad(a[0], a[1], za, b[0], b[1], zb, tA, tB, geoDist, geoDist + segL, 7.5, nearRoad?.streetName || 'Polígono Geoportal');
       }
       geoDist += segL;
     }
@@ -2640,7 +3087,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const finePts = resamplePolyline(road.filteredPts, 1.6);
     if (finePts.length < 2) continue;
     const curbOff = road.halfAsph + 0.06;
-    const needsApron = road.totalW < 6.4;
+    const needsApron = road.totalW < 6.4 || !isInsideAnyGeoportalRoad(finePts[0][0], finePts[0][1]);
 
     for (const side of [-1, 1]) {
       let runPts = [];
@@ -2660,9 +3107,10 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const blocked =
           isInsideAnyGeoportalRoad(inX, inY) ||
           isInsideAnyGeoportalRoad(cx, cy) ||
+          isInsideAnyGeoportalRoad(cx + ox * 0.35, cy + oy * 0.35) ||
           isInsideCrossing(cx, cy) ||
-          Boolean(findOtherRoadHit(cx, cy, road.wayId, 0.95)) ||
-          isInsideBuilding(cx, cy, 0.32);
+          Boolean(findOtherRoadHit(cx, cy, road.wayId, 0.65)) ||
+          isInsideBuilding(cx, cy, 0.16);
 
         if (blocked) {
           if (runPts.length >= 2) emitSurveyedCurbRun(runPts, needsApron);
@@ -2685,8 +3133,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         color: 0x6f6e6a,
         roughness: 0.94,
         polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
         side: THREE.DoubleSide,
       })
     );
@@ -2739,8 +3187,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const color = new THREE.Color();
     for (let i = 0; i < allCurbBlocks.length; i++) {
       const b = allCurbBlocks[i];
-      const cosS = Math.cos(-b.slopeTilt);
-      const sinS = Math.sin(-b.slopeTilt);
+      const safeTilt = Math.max(-0.34, Math.min(0.34, b.slopeTilt));
+      const cosS = Math.cos(-safeTilt);
+      const sinS = Math.sin(-safeTilt);
       // vT: direção ao longo da guia (inclinação real do morro)
       vT.set(Math.cos(b.yaw) * cosS, Math.sin(b.yaw) * cosS, sinS).normalize();
       // vOrigO: direção horizontal apontando para FORA da pista (calçada)
@@ -2780,8 +3229,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         normalScale: new THREE.Vector2(0.85, 0.85),
         roughness: 0.90,
         polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
         side: THREE.DoubleSide,
       })
     );
@@ -2809,6 +3258,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
 
   // ── 3. 6 Quadras Esportivas & Campo do Pedreira (Alambrados e Refletores) ───
   onProgress?.('Nivelando quadras esportivas, alambrados e Campo do Pedreira...', 60);
+  await yieldUi();
 
   const fieldPos = [];
   const fieldIdx = [];
@@ -2889,6 +3339,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       const localRings = poly.map((ring) => ring.map((c) => utmToLocal(c[0], c[1])));
       if (!localRings[0] || localRings[0].length < 3) continue;
       const axInfo = getPolygonMajorAxis(localRings[0]);
+      // A quadra Geoportal OBJECTID 215 sobrepõe a Praça Rua Pintassilgo atual (academia aberta sem alambrado)
+      if (objId === 215 && isInsidePracaPintassilgo(axInfo.cx, axInfo.cy, 25.0)) continue;
       const zLevel = courtLevels[objId] != null ? Number(courtLevels[objId]) : sampleElev(axInfo.cx, axInfo.cy);
       const flatElev = () => zLevel;
 
@@ -2897,6 +3349,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       if (props.NOME && props.NOME.trim()) {
         sportsLocations.push({ nome: props.NOME.trim(), x: axInfo.cx, z: -axInfo.cy, y: zLevel });
       }
+
+      // Quadras e campo reconstruídos com geometria detalhada em public_landmarks_3d.js
+      if (REBUILT_SPORTS_OBJECT_IDS.has(objId)) continue;
 
       const outerRing = localRings[0];
       let longestIdx = 0;
@@ -3133,6 +3588,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
 
   // ── 4. Casas Realistas 1:1000 + Ortofoto 0,27m/px + Fundações em Arrimo ────
   onProgress?.('Construindo casas 1:1000, telhados, fundações em alvenaria e fachadas reais...', 74);
+  await yieldUi();
 
   const wallPos = [];
   const wallUv = [];
@@ -3143,6 +3599,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const fencePos = [];
   const fenceUv = [];
   const fenceIdx = [];
+  const lotApronPos = [];
+  const lotApronUv = [];
+  const lotApronIdx = [];
   const tilePos = [];
   const tileUv = [];
   const tileCol = [];
@@ -3174,10 +3633,12 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const buildingRegistry = new Map();
   const pickEntries = [];
 
+  const orthoSample = terrain?.getOrthoSamplePixels?.() || null;
   const orthoCanvas = terrain?.orthoCanvas || null;
-  const orthoRes = orthoCanvas?.width || 4096;
-  const orthoCtx = orthoCanvas?.getContext?.('2d', { willReadFrequently: true }) || null;
-  const orthoImgData = orthoCtx ? orthoCtx.getImageData(0, 0, orthoRes, orthoRes).data : null;
+  const orthoRes = orthoSample ? orthoSample.res : (orthoCanvas?.width || 1024);
+  const orthoImgData = orthoSample
+    ? orthoSample.data
+    : (orthoCanvas ? orthoCanvas.getContext?.('2d', { willReadFrequently: true })?.getImageData(0, 0, orthoRes, orthoRes).data : null);
   const hasLocalOrthoAt = terrain?.hasLocalOrthoAt || (() => false);
 
   function analyzeFootprintFromOrtho(pts, ax, isRuinOrBrick, isCommercialPoi, bHash, areaApprox) {
@@ -3398,6 +3859,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const RES_BAYS = [0, 1, 2, 3, 4, 5, 7, 0];
   const customTvPardalEntries = new Map();
   const customExpansaoEntries = new Map();
+  const customRuaHaitiEntries = new Map();
   let bIdxCounter = 0;
   for (const bEntry of parsedBuildings) {
     const {
@@ -3417,6 +3879,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         group,
         furnitureGroup,
         sampleElev,
+        sampleRoadElev,
         renderer,
         allFrontWalls,
         bId,
@@ -3431,6 +3894,15 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     }
     if (CUSTOM_EXPANSAO_BIDS.has(bId)) {
       customExpansaoEntries.set(bId, bEntry);
+      bIdxCounter++;
+      continue;
+    }
+    if (CUSTOM_RUA_HAITI_BIDS.has(bId)) {
+      customRuaHaitiEntries.set(bId, bEntry);
+      bIdxCounter++;
+      continue;
+    }
+    if (isInsideCustomPublicLandmark(ax.cx, ax.cy, 0.4)) {
       bIdxCounter++;
       continue;
     }
@@ -3509,7 +3981,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       : slopeDelta > 1.25
         ? Math.max(zAnchor, zMaxC - Math.min(1.45, slopeDelta * 0.42))
         : zMaxC;
-    const zFound = zMinC - 2.0;
+    const zFound = zMinC - 2.6;
     const zTop = slopeDelta > 6.0
       ? zSill + h
       : Math.max(zMaxC + 2.05, zSill + h);
@@ -3614,10 +4086,14 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       const flen = Math.hypot(fx1 - fx0, fy1 - fy0) || 1;
       const ftx = (fx1 - fx0) / flen;
       const fty = (fy1 - fy0) / flen;
-      const fnx = (fy1 - fy0) / flen;
-      const fny = -(fx1 - fx0) / flen;
+      let fnx = (fy1 - fy0) / flen;
+      let fny = -(fx1 - fx0) / flen;
       const fmx = 0.5 * (fx0 + fx1);
       const fmy = 0.5 * (fy0 + fy1);
+      if (fnx * (pe.roadHit.x - fmx) + fny * (pe.roadHit.y - fmy) < 0) {
+        fnx = -fnx;
+        fny = -fny;
+      }
       const zfa = sampleElev(fx0, fy0);
       const zfb = sampleElev(fx1, fy1);
       const wallKey = `${bId}_${pe.edgeTag}`;
@@ -3727,67 +4203,179 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         }
       }
 
-      // Relevos 3D reais na fachada frontal (pingadeiras, toldo comercial, sacada, escadaria em declive)
+      // Relevos 3D reais na fachada frontal (friso de laje discreto, toldo comercial, sacada e escada)
       if (!isRuinOrBrick && flen >= 3.2) {
-        pushBoxPrism(
-          fmx + fnx * 0.13,
-          fmy + fny * 0.13,
-          zSill + Math.min(2.45, wallH - 0.45),
-          ftx,
-          fty,
-          Math.min(flen * 0.72, 3.6),
-          0.11,
-          0.11,
-          trimPos,
-          trimIdx
-        );
+        if (floors >= 2) {
+          const beltLen = clampFacadeTrimLength(flen, flen * 0.88, 0.25);
+          if (beltLen >= 2.0) {
+            pushBoxPrism(
+              fmx + fnx * 0.04,
+              fmy + fny * 0.04,
+              zSill + wallH / floors - 0.06,
+              ftx,
+              fty,
+              beltLen,
+              0.045,
+              0.045,
+              trimPos,
+              trimIdx
+            );
+          }
+        }
 
         if (pe.isPrimary && isShopBay && clearanceToRoad > 1.5) {
-          pushBoxPrism(
-            fmx + fnx * 0.48,
-            fmy + fny * 0.48,
-            zSill + 2.45,
-            ftx,
-            fty,
-            Math.min(flen * 0.8, 4.6),
-            0.46,
-            0.16,
-            metalPos,
-            metalIdx
-          );
+          const awningLen = clampFacadeTrimLength(flen, Math.min(flen * 0.8, 4.6), 0.25);
+          if (awningLen >= 1.6) {
+            pushBoxPrism(
+              fmx + fnx * 0.48,
+              fmy + fny * 0.48,
+              zSill + 2.45,
+              ftx,
+              fty,
+              awningLen,
+              0.46,
+              0.16,
+              metalPos,
+              metalIdx
+            );
+          }
         }
 
         if (pe.isPrimary && wallH >= 5.2 && areaApprox >= 46 && clearanceToRoad > 1.5) {
-          const balLen = Math.min(4.0, flen * 0.52);
-          const balD = 0.45;
-          const zBal = zSill + 2.92;
-          pushBoxPrism(fmx + fnx * balD, fmy + fny * balD, zBal, ftx, fty, balLen, balD, 0.14, trimPos, trimIdx);
-          pushBoxPrism(fmx + fnx * (balD * 2 - 0.05), fmy + fny * (balD * 2 - 0.05), zBal + 0.14, ftx, fty, balLen, 0.04, 0.85, metalPos, metalIdx);
-          pushBoxPrism(fmx - ftx * (balLen * 0.48) + fnx * balD, fmy - fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
-          pushBoxPrism(fmx + ftx * (balLen * 0.48) + fnx * balD, fmy + fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
-          pushBoxPrism(fmx - ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy - fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
-          pushBoxPrism(fmx + ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy + fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
-        }
-
-        if (pe.isPrimary && wallH >= 5.2 && flen >= 4.2) {
-          pushBoxPrism(
-            fmx + fnx * 0.11,
-            fmy + fny * 0.11,
-            zSill + Math.min(5.1, wallH - 0.35),
-            ftx,
-            fty,
-            Math.min(flen * 0.78, 4.2),
-            0.09,
-            0.09,
-            trimPos,
-            trimIdx
-          );
+          const balLen = clampFacadeTrimLength(flen, Math.min(4.0, flen * 0.52), 0.3);
+          if (balLen >= 1.8) {
+            const balD = 0.45;
+            const zBal = zSill + 2.92;
+            pushBoxPrism(fmx + fnx * balD, fmy + fny * balD, zBal, ftx, fty, balLen, balD, 0.14, trimPos, trimIdx);
+            pushBoxPrism(fmx + fnx * (balD * 2 - 0.05), fmy + fny * (balD * 2 - 0.05), zBal + 0.14, ftx, fty, balLen, 0.04, 0.85, metalPos, metalIdx);
+            pushBoxPrism(fmx - ftx * (balLen * 0.48) + fnx * balD, fmy - fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
+            pushBoxPrism(fmx + ftx * (balLen * 0.48) + fnx * balD, fmy + fty * (balLen * 0.48) + fny * balD, zBal + 0.14, fnx, fny, balD * 2, 0.04, 0.85, metalPos, metalIdx);
+            pushBoxPrism(fmx - ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy - fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
+            pushBoxPrism(fmx + ftx * (balLen * 0.42) + fnx * (balD * 1.7), fmy + fty * (balLen * 0.42) + fny * (balD * 1.7), zSill, ftx, fty, 0.16, 0.08, 2.95, trimPos, trimIdx);
+          }
         }
 
         const zStreet = sampleElev(pe.roadHit.x, pe.roadHit.y);
         if (pe.isPrimary && zSill - zStreet > 0.35 && clearanceToRoad > 1.6) {
           pushBoxPrism(fmx + fnx * 0.42, fmy + fny * 0.42, zSill - 0.28, ftx, fty, 1.35, 0.38, 0.28, trimPos, trimIdx);
           pushBoxPrism(fmx + fnx * 0.72, fmy + fny * 0.72, zSill - 0.50, ftx, fty, 1.35, 0.25, 0.24, trimPos, trimIdx);
+        }
+      }
+
+      // Passeio contínuo de lote fechando o vão casa → rua/calçada sem invadir pista ou lote vizinho
+      if (
+        clearanceToRoad >= 0.22 &&
+        clearanceToRoad <= 6.8 &&
+        flen >= 1.6 &&
+        !isRuinOrBrick &&
+        !isInsidePracaJoaoDeBarro(fmx, fmy, 1.0) &&
+        !isInsideCustomPublicLandmark(fmx, fmy, 0.4) &&
+        !isPointInProtectedRefZone(fmx, fmy, 1.0)
+      ) {
+        const nSt = Math.max(1, Math.ceil(flen / 2.2));
+        const maxD = Math.min(clearanceToRoad - 0.14, 6.2);
+        const apronPts = new Array(nSt + 1);
+        let dAcc = 0;
+        for (let si = 0; si <= nSt; si++) {
+          const t = si / nSt;
+          const sx = fx0 + (fx1 - fx0) * t;
+          const sy = fy0 + (fy1 - fy0) * t;
+          if (si > 0) dAcc += Math.hypot((fx1 - fx0) / nSt, (fy1 - fy0) / nSt);
+          const depth = computeFrontApronDepth(maxD, 0.35, (d) => {
+            const px = sx + fnx * d;
+            const py = sy + fny * d;
+            return (
+              !clampXY(px, py) ||
+              isOnAnyRoadAsphalt(px, py, 0.08) ||
+              isInsideAnyGeoportalRoad(px, py) ||
+              isInsideCrossing(px, py) ||
+              isInsideBuilding(px, py, 0.06) ||
+              isInsidePracaJoaoDeBarro(px, py, 0.9) ||
+              isPointInProtectedRefZone(px, py, 0.6) ||
+              Math.hypot(px + 214.2, py - 195.8) < 5.2
+            );
+          }, 0.25);
+          if (depth <= 0) {
+            apronPts[si] = null;
+            continue;
+          }
+          const ox = sx + fnx * depth;
+          const oy = sy + fny * depth;
+          const terrIn = sampleElev(sx, sy);
+          const terrOut = sampleElev(ox, oy);
+          const zRoadOut = sampleRoadElev(ox, oy) + 0.286;
+          const reachedRoad = depth >= maxD - 0.45;
+          const zIn = Math.max(terrIn + 0.05, Math.min(zSill + 0.02, zRoadOut + 0.42));
+          const zOut = reachedRoad
+            ? Math.max(terrOut + 0.06, zRoadOut)
+            : Math.max(terrOut + 0.06, Math.min(zIn, zRoadOut + 0.10));
+          apronPts[si] = { sx, sy, ox, oy, zIn, zOut, terrOut, depth, d: dAcc };
+        }
+        for (let si = 0; si < nSt; si++) {
+          const a = apronPts[si];
+          const b = apronPts[si + 1];
+          if (!a || !b) continue;
+          if (Math.abs(b.zIn - a.zIn) > 0.75 || Math.abs(b.zOut - a.zOut) > 0.75) continue;
+          const segLen = Math.hypot(b.sx - a.sx, b.sy - a.sy);
+          const omx = 0.5 * (a.ox + b.ox);
+          const omy = 0.5 * (a.oy + b.oy);
+          const qmx = 0.25 * (a.sx + a.ox + b.sx + b.ox);
+          const qmy = 0.25 * (a.sy + a.oy + b.sy + b.oy);
+          const crossA = (b.sx - a.sx) * (b.oy - a.sy) - (b.sy - a.sy) * (b.ox - a.sx);
+          const crossB = (b.ox - a.sx) * (a.oy - a.sy) - (b.oy - a.sy) * (a.ox - a.sx);
+          if (
+            !isValidSidewalkApronQuad({
+              segLen,
+              dzIn: b.zIn - a.zIn,
+              dzOut: b.zOut - a.zOut,
+              dw: b.depth - a.depth,
+              normDot: 1,
+              outerDot: (b.ox - a.ox) * (b.sx - a.sx) + (b.oy - a.oy) * (b.sy - a.sy),
+              crossA,
+              crossB,
+              maxSegLen: 3.2,
+              maxDz: 0.75,
+              maxDw: 2.2,
+            }) ||
+            isOnAnyRoadAsphalt(omx, omy, 0.04) ||
+            isOnAnyRoadAsphalt(qmx, qmy, 0.04) ||
+            isInsideAnyGeoportalRoad(omx, omy) ||
+            isInsideAnyGeoportalRoad(qmx, qmy) ||
+            isInsideCrossing(omx, omy) ||
+            isInsideCrossing(qmx, qmy)
+          ) continue;
+          const ab = lotApronPos.length / 3;
+          lotApronPos.push(
+            a.sx, a.sy, a.zIn,
+            a.ox, a.oy, a.zOut,
+            b.sx, b.sy, b.zIn,
+            b.ox, b.oy, b.zOut,
+          );
+          lotApronUv.push(
+            a.d * 0.38, 0.0,
+            a.d * 0.38, a.depth * 0.38,
+            b.d * 0.38, 0.0,
+            b.d * 0.38, b.depth * 0.38,
+          );
+          lotApronIdx.push(ab, ab + 1, ab + 2, ab + 1, ab + 3, ab + 2);
+          const zSkA = Math.min(a.zOut - 0.18, a.terrOut - 0.35);
+          const zSkB = Math.min(b.zOut - 0.18, b.terrOut - 0.35);
+          if (a.zOut - a.terrOut > 0.16 || b.zOut - b.terrOut > 0.16) {
+            const sb = lotApronPos.length / 3;
+            lotApronPos.push(
+              a.ox, a.oy, zSkA,
+              b.ox, b.oy, zSkB,
+              b.ox, b.oy, b.zOut,
+              a.ox, a.oy, a.zOut,
+            );
+            lotApronUv.push(
+              a.d * 0.38, 0.0,
+              b.d * 0.38, 0.0,
+              b.d * 0.38, 0.22,
+              a.d * 0.38, 0.22,
+            );
+            lotApronIdx.push(sb, sb + 1, sb + 2, sb, sb + 2, sb + 3);
+          }
         }
       }
 
@@ -3976,6 +4564,17 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     entryByBid: customExpansaoEntries,
   });
 
+  onProgress?.('Detalhando Rua Haiti e marcos públicos...', 82);
+  await yieldUi();
+  buildRuaHaitiShowcase({
+    group,
+    sampleElev: sampleRoadElev,
+    allFrontWalls,
+    buildingRegistry,
+    pickEntries,
+    entryByBid: customRuaHaitiEntries,
+  });
+
   const wallMat = new THREE.MeshStandardMaterial({
     map: facadeAtlas.map,
     normalMap: facadeAtlas.normalMap,
@@ -4040,6 +4639,25 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     trimMesh.name = 'predios_relevo_molduras';
     trimMesh.castShadow = true;
     group.add(trimMesh);
+  }
+  if (lotApronPos.length) {
+    const lotApronMesh = new THREE.Mesh(
+      buildGeometryFromBuffers(lotApronPos, lotApronUv, null, lotApronIdx),
+      new THREE.MeshStandardMaterial({
+        map: sidewalkMaps.map,
+        normalMap: sidewalkMaps.normalMap,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        color: 0xd8d3ca,
+        roughness: 0.92,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        side: THREE.DoubleSide,
+      })
+    );
+    lotApronMesh.name = 'predios_calcada_lote';
+    lotApronMesh.receiveShadow = true;
+    group.add(lotApronMesh);
   }
   if (metalPos.length) {
     metalMesh = new THREE.Mesh(
@@ -4135,6 +4753,10 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     group.add(buildingPickMesh);
   }
 
+  // 4 Marcos Públicos Fiéis (Igreja Quadrangular, CEI Irmã Maria Clara I, CRAS III Pedreira, Centro Comunitário)
+  const publicLandmarksGroup = buildCustomPublicLandmarks(sampleElev, { courtLevels });
+  group.add(publicLandmarksGroup);
+
   const buildingEditor = createBuildingEditor({
     group,
     renderer,
@@ -4216,10 +4838,22 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   // Atualizar coloração real de telhados, fibrocimentos e lajes pela ortofoto (inclusive troca de ano Wayback)
   function applyOrthoRoofRealism(targetOrthoCanvas) {
     if (!targetOrthoCanvas || (!tileGeo && !fibroGeo && !slabGeo)) return;
-    const res = targetOrthoCanvas.width || 4096;
-    const ctx = targetOrthoCanvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-    const imgData = ctx.getImageData(0, 0, res, res).data;
+    const pre = targetOrthoCanvas === terrain?.orthoCanvas ? terrain?.getOrthoSamplePixels?.() : null;
+    let res;
+    let imgData;
+    if (pre?.data && pre?.res) {
+      res = pre.res;
+      imgData = pre.data;
+    } else {
+      res = Math.min(1024, targetOrthoCanvas.width || 1024);
+      const tmp = document.createElement('canvas');
+      tmp.width = res;
+      tmp.height = res;
+      const ctx = tmp.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(targetOrthoCanvas, 0, 0, res, res);
+      imgData = ctx.getImageData(0, 0, res, res).data;
+    }
     const offsets = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
     const tmpRoofCol = new THREE.Color();
 
@@ -5360,11 +5994,33 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const neighborFacadeQueue = [];
   for (const c of svCandidates) {
     if (usedCandidateIds.has(c.id)) continue;
-    if (c.dotFacing < 0.22 || c.wallLen < 4.2) continue;
-    // Evitar aplicar fotos de barranco/grade do Street View em paredes sobre arrimo íngreme ou no cruzamento crítico da Rua Pardal x 822853990
-    if (c.isRetainingWall || Math.abs((c.za ?? 0) - (c.zb ?? 0)) > 0.95) continue;
-    if (c.midX >= -205 && c.midX <= -180 && c.midY >= 112 && c.midY <= 145) continue;
-    const isPardalOrPeriquito = c.streetName === 'Travessa Pardal' || c.streetName === 'Rua Periquito';
+    const svGate = shouldAllowNeighborStreetView({
+      wallLen: c.wallLen,
+      za: c.za,
+      zb: c.zb,
+      isRetainingWall: c.isRetainingWall,
+      midX: c.midX,
+      midY: c.midY,
+      dotFacing: c.dotFacing,
+      minWallLen: 4.2,
+      maxBaseDrop: 0.95,
+      minDotFacing: 0.22,
+    });
+    if (!svGate.allow) {
+      if (svGate.reason !== 'bad_angle') {
+        totalSvFiltered++;
+        auditSvFiltered.push({
+          category: 'streetview_fachada',
+          status: 'corrigido',
+          street: c.streetName || 'Via sem nome',
+          x: c.midX,
+          y: c.midY,
+          reason: svGate.reason,
+        });
+      }
+      continue;
+    }
+    const isPardalOrPeriquito = c.streetName === 'Travessa Pardal' || c.streetName === 'Rua Periquito' || c.streetName === 'Rua Haiti';
     const dCenter = Math.hypot(c.midX - CORRIDOR_CX, c.midY - CORRIDOR_CY);
     const tierPenalty = isPardalOrPeriquito ? 0 : c.isPriorityNeighborhood ? 30 : 120;
     c.priorityScore = tierPenalty + (c.isCorner ? 4 : 0) + dCenter * 0.45;
@@ -5550,6 +6206,33 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
             if (!loadedImg || !photoMeta) {
               c.status = 'unavailable';
               return;
+            }
+
+            // Rejeita fotos inclinadas com excesso de céu aberto antes de colar em paredes vizinhas
+            try {
+              const probeC = document.createElement('canvas');
+              probeC.width = 32;
+              probeC.height = 32;
+              const pCtx = probeC.getContext('2d', { willReadFrequently: true });
+              if (pCtx) {
+                pCtx.drawImage(loadedImg, 0, 0, 32, 32);
+                const pxData = pCtx.getImageData(0, 0, 32, 32).data;
+                if (isSkyHeavyFacadePixels(pxData, 32, 32, 0.30)) {
+                  totalSvFiltered++;
+                  auditSvFiltered.push({
+                    category: 'streetview_fachada',
+                    status: 'corrigido',
+                    street: c.streetName || 'Via sem nome',
+                    x: c.midX,
+                    y: c.midY,
+                    reason: 'sky_heavy',
+                  });
+                  c.status = 'unavailable';
+                  return;
+                }
+              }
+            } catch {
+              // Ignora se canvas estiver tainted por CORS em foto colaborativa externa
             }
 
             applyImageToFrontWall(c, loadedImg, 'neighbor');
@@ -6168,7 +6851,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const signUv = [];
     const signIdx = [];
 
-    const poleGeo = new THREE.CylinderGeometry(0.04, 0.045, 2.55, 6);
+    // Haste termina logo abaixo da borda inferior da placa (z0 = pz + 2.02) para não atravessar o texto
+    const poleGeo = new THREE.CylinderGeometry(0.04, 0.045, 2.06, 6);
     poleGeo.rotateX(Math.PI / 2);
     const poleInst = new THREE.InstancedMesh(
       poleGeo,
@@ -6199,7 +6883,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       aCtx.font = '600 13px sans-serif';
       aCtx.fillText('PEDREIRA · ITABIRA', sx + slotW * 0.5, sy + slotH * 0.76);
 
-      dSign.position.set(sp.px, sp.py, sp.pz + 1.28);
+      dSign.position.set(sp.px, sp.py, sp.pz + 1.03);
       dSign.rotation.set(0, 0, 0);
       dSign.updateMatrix();
       poleInst.setMatrixAt(idx, dSign.matrix);
@@ -6269,195 +6953,22 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     }
     if (!treeSpots.length) return;
 
-    const broadleaf = [];
-    const ipeBlossoms = [];
-    const palms = [];
-    const shrubs = [];
-
-    treeSpots.forEach((t, i) => {
-      const kindBucket = (Math.round(t.tint * 1000) + i * 17) % 100;
-      if (kindBucket < 14) {
-        palms.push(t);
-      } else if (kindBucket >= 80 || t.scale < 0.78) {
-        shrubs.push(t);
-      } else {
-        broadleaf.push(t);
-        if (kindBucket >= 58 && kindBucket < 72) ipeBlossoms.push(t);
-      }
-    });
-
-    const d = new THREE.Object3D();
-    const col = new THREE.Color();
-
-    // 1. Árvores nativas de copa larga (quaresmeira, mangueira, sombra)
-    if (broadleaf.length) {
-      const trunkGeo = new THREE.CylinderGeometry(0.14, 0.28, 2.8, 6);
-      trunkGeo.rotateX(Math.PI / 2);
-      const trunkInst = new THREE.InstancedMesh(
-        trunkGeo,
-        new THREE.MeshStandardMaterial({ color: 0x5b3f2b, roughness: 0.95 }),
-        broadleaf.length
-      );
-      trunkInst.name = 'arvores_troncos';
-      trunkInst.castShadow = true;
-
-      const crownGeoA = new THREE.IcosahedronGeometry(1.95, 1);
-      const crownInstA = new THREE.InstancedMesh(
-        crownGeoA,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
-        broadleaf.length
-      );
-      crownInstA.name = 'arvores_copas_a';
-      crownInstA.castShadow = true;
-
-      const crownGeoB = new THREE.IcosahedronGeometry(1.42, 1);
-      const crownInstB = new THREE.InstancedMesh(
-        crownGeoB,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }),
-        broadleaf.length
-      );
-      crownInstB.name = 'arvores_copas_b';
-
-      broadleaf.forEach((t, i) => {
-        d.position.set(t.x, t.y, t.z + 1.3 * t.scale);
-        d.rotation.set(0, 0, t.tint * Math.PI * 2);
-        d.scale.set(t.scale, t.scale, t.scale);
-        d.updateMatrix();
-        trunkInst.setMatrixAt(i, d.matrix);
-
-        d.position.set(t.x, t.y, t.z + 3.45 * t.scale);
-        d.scale.set(t.scale * 1.08, t.scale * 0.96, t.scale * 1.06);
-        d.updateMatrix();
-        crownInstA.setMatrixAt(i, d.matrix);
-
-        d.position.set(
-          t.x + Math.cos(t.tint * 12) * 0.65 * t.scale,
-          t.y + Math.sin(t.tint * 12) * 0.65 * t.scale,
-          t.z + 4.35 * t.scale
-        );
-        d.scale.set(t.scale * 0.88, t.scale * 0.88, t.scale * 0.96);
-        d.updateMatrix();
-        crownInstB.setMatrixAt(i, d.matrix);
-
-        col.setRGB(
-          THREE.MathUtils.lerp(0.13, 0.24, t.tint),
-          THREE.MathUtils.lerp(0.39, 0.56, t.tint),
-          THREE.MathUtils.lerp(0.14, 0.22, t.tint)
-        );
-        crownInstA.setColorAt(i, col);
-        col.offsetHSL(0.015, 0.03, 0.045);
-        crownInstB.setColorAt(i, col);
-      });
-
-      trunkInst.instanceMatrix.needsUpdate = true;
-      crownInstA.instanceMatrix.needsUpdate = true;
-      crownInstB.instanceMatrix.needsUpdate = true;
-      if (crownInstA.instanceColor) crownInstA.instanceColor.needsUpdate = true;
-      if (crownInstB.instanceColor) crownInstB.instanceColor.needsUpdate = true;
-      trunkInst.computeBoundingSphere();
-      crownInstA.computeBoundingSphere();
-      crownInstB.computeBoundingSphere();
-      treesGroup.add(trunkInst, crownInstA, crownInstB);
-    }
-
-    // 2. Ipês Amarelos e Roxos típicos de Minas Gerais
-    if (ipeBlossoms.length) {
-      const ipeGeo = new THREE.IcosahedronGeometry(1.55, 1);
-      const ipeInst = new THREE.InstancedMesh(
-        ipeGeo,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }),
-        ipeBlossoms.length
-      );
-      ipeInst.name = 'arvores_ipes_flores';
-      ipeBlossoms.forEach((t, i) => {
-        d.position.set(t.x - Math.sin(t.tint * 9) * 0.45 * t.scale, t.y + Math.cos(t.tint * 9) * 0.45 * t.scale, t.z + 4.55 * t.scale);
-        d.rotation.set(0, 0, t.tint * 6.28);
-        d.scale.set(t.scale * 0.95, t.scale * 0.95, t.scale * 0.82);
-        d.updateMatrix();
-        ipeInst.setMatrixAt(i, d.matrix);
-        col.setHex(i % 2 === 0 ? 0xfacc15 : 0xc026d3);
-        ipeInst.setColorAt(i, col);
-      });
-      ipeInst.instanceMatrix.needsUpdate = true;
-      if (ipeInst.instanceColor) ipeInst.instanceColor.needsUpdate = true;
-      ipeInst.computeBoundingSphere();
-      treesGroup.add(ipeInst);
-    }
-
-    // 3. Palmeiras residenciais com estipe esguio e copa dupla
-    if (palms.length) {
-      const palmTrunkGeo = new THREE.CylinderGeometry(0.10, 0.17, 4.4, 6);
-      palmTrunkGeo.rotateX(Math.PI / 2);
-      const palmTrunkInst = new THREE.InstancedMesh(
-        palmTrunkGeo,
-        new THREE.MeshStandardMaterial({ color: 0x7c6652, roughness: 0.92 }),
-        palms.length
-      );
-      palmTrunkInst.name = 'palmeiras_troncos';
-
-      const frondGeo = new THREE.ConeGeometry(1.75, 0.78, 7);
-      frondGeo.rotateX(Math.PI / 2);
-      const frondInst = new THREE.InstancedMesh(
-        frondGeo,
-        new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.76, side: THREE.DoubleSide }),
-        palms.length * 2
-      );
-      frondInst.name = 'palmeiras_folhas';
-
-      palms.forEach((t, i) => {
-        const s = Math.max(0.82, t.scale);
-        d.position.set(t.x, t.y, t.z + 2.15 * s);
-        d.rotation.set(0.05, 0, t.tint * Math.PI * 2);
-        d.scale.set(s, s, s);
-        d.updateMatrix();
-        palmTrunkInst.setMatrixAt(i, d.matrix);
-
-        d.position.set(t.x, t.y, t.z + 4.35 * s);
-        d.rotation.set(Math.PI, 0, t.tint * Math.PI * 2);
-        d.scale.set(s, s, s);
-        d.updateMatrix();
-        frondInst.setMatrixAt(i * 2, d.matrix);
-
-        d.position.set(t.x, t.y, t.z + 4.55 * s);
-        d.rotation.set(Math.PI, 0, t.tint * Math.PI * 2 + 0.55);
-        d.scale.set(s * 0.76, s * 0.76, s * 1.15);
-        d.updateMatrix();
-        frondInst.setMatrixAt(i * 2 + 1, d.matrix);
-      });
-      palmTrunkInst.instanceMatrix.needsUpdate = true;
-      frondInst.instanceMatrix.needsUpdate = true;
-      palmTrunkInst.computeBoundingSphere();
-      frondInst.computeBoundingSphere();
-      treesGroup.add(palmTrunkInst, frondInst);
-    }
-
-    // 4. Arbustos e cercas-vivas ornamentais
-    if (shrubs.length) {
-      const shrubGeo = new THREE.IcosahedronGeometry(1.08, 1);
-      const shrubInst = new THREE.InstancedMesh(
-        shrubGeo,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
-        shrubs.length
-      );
-      shrubInst.name = 'arbustos_ornamentais';
-      shrubs.forEach((t, i) => {
-        const s = Math.max(0.65, t.scale * 0.92);
-        d.position.set(t.x, t.y, t.z + 0.65 * s);
-        d.rotation.set(0, 0, t.tint * 6.28);
-        d.scale.set(s * 1.15, s * 1.05, s * 0.72);
-        d.updateMatrix();
-        shrubInst.setMatrixAt(i, d.matrix);
-        col.setRGB(
-          THREE.MathUtils.lerp(0.18, 0.30, t.tint),
-          THREE.MathUtils.lerp(0.44, 0.58, t.tint),
-          THREE.MathUtils.lerp(0.14, 0.24, t.tint)
-        );
-        shrubInst.setColorAt(i, col);
-      });
-      shrubInst.instanceMatrix.needsUpdate = true;
-      if (shrubInst.instanceColor) shrubInst.instanceColor.needsUpdate = true;
-      shrubInst.computeBoundingSphere();
-      treesGroup.add(shrubInst);
+    const filteredSpots = treeSpots.filter((t) => !(
+      isInsidePracaJoaoDeBarro(t.x, t.y, 1.5) ||
+      isInsidePracaLuizLott(t.x, t.y, 1.5) ||
+      isInsidePracaPintassilgo(t.x, t.y, 1.5) ||
+      isInsideCustomPublicLandmark(t.x, t.y, 3.5)
+    ));
+    if (filteredSpots.length) {
+      treesGroup.add(buildInstancedForestGroup(filteredSpots, {
+        renderer,
+        namePrefix: 'arvores_procedurais_compostas',
+        allowPalm: true,
+        allowBlossom: true,
+        allowShrub: true,
+        castShadow: true,
+        receiveShadow: true,
+      }));
     }
   }
 
@@ -6486,7 +6997,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       }
     }
     const nearDr = findNearestRoadForPoint(mx, my);
-    return Boolean(nearDr && nearDr.d <= 4.2);
+    return Boolean(nearDr && nearDr.d <= (nearDr.halfAsph || 2.8) + 0.12);
   }
 
   // Índice espacial para os 278 segmentos reais de meio-fio
@@ -6541,6 +7052,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   let geoportalLive = null;
   try {
     geoportalLive = await createGeoportalLiveLayers({
+      renderer,
       sampleElev,
       sampleRoadElev,
       isOnRoad: (lx, ly) => isOnAsphaltWorld(lx, -ly),
@@ -6605,6 +7117,17 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     gisData,
     geoportalLive,
     houseCatalog,
+    urbanAudit: buildUrbanAuditReport({
+      retainingHits: auditRetainingHits,
+      sidewalkHits: auditSidewalkHits,
+      junctionClears: auditJunctionClears,
+      svFiltered: auditSvFiltered,
+      buildingOverlaps: auditBuildingOverlaps,
+      totalRetainingQuads,
+      totalSidewalkTrimmed,
+      totalJunctionCleared,
+      totalSvFiltered,
+    }),
     curbBlocksCount: allCurbBlocks.length,
     highlightCatalogHouse: (entry) => {
       let marker = group.getObjectByName('catalog_highlight_marker');
@@ -6620,6 +7143,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         marker.name = 'catalog_highlight_marker';
         marker.renderOrder = 15;
         group.add(marker);
+      }
+      if (marker.material?.color) {
+        marker.material.color.setHex(entry.status === 'corrigido' ? 0x34d399 : 0xf59e0b);
       }
       marker.visible = true;
       marker.position.set(entry.x, entry.y, sampleElev(entry.x, entry.y) + 0.24);
