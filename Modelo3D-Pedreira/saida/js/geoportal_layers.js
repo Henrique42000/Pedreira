@@ -28,6 +28,7 @@ import { makeContinuousMasonryWallPbrMaps } from './materials_pbr.js';
 import { buildInstancedForestGroup } from './foliage_3d.js';
 import { subdivideRingForSlope } from '/lib/road_smoothing.js';
 import { shouldRejectSidewalkPolyTri } from '/lib/urban_audit.js';
+import { isCableSpanClearOfBuildings, sampleCatenarySpan } from '/lib/street_realism.js';
 
 function clampInBounds(x, y, margin = 4) {
   return x >= MIN_C - margin && x <= MAX_C + margin && y >= MIN_C - margin && y <= MAX_C + margin;
@@ -643,16 +644,18 @@ export async function createGeoportalLiveLayers({
         if (seenEdges.has(edgeKey)) continue;
         seenEdges.add(edgeKey);
         const b = wireAnchors[nb.j];
-        const segs = 4;
+        if (!isCableSpanClearOfBuildings(a, b, isInsideBuilding, { pad: 0.25 })) continue;
         for (const hOff of [0.0, -0.32]) {
-          for (let s = 0; s < segs; s++) {
-            const t0 = s / segs;
-            const t1 = (s + 1) / segs;
-            const sag0 = -0.45 * 4 * t0 * (1 - t0);
-            const sag1 = -0.45 * 4 * t1 * (1 - t1);
+          const pts = sampleCatenarySpan(
+            { x: a.x, y: a.y, z: a.z + hOff },
+            { x: b.x, y: b.y, z: b.z + hOff },
+            0.44,
+            4
+          );
+          for (let s = 0; s < pts.length - 1; s++) {
             wireVerts.push(
-              a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.z + (b.z - a.z) * t0 + hOff + sag0,
-              a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1, a.z + (b.z - a.z) * t1 + hOff + sag1,
+              pts[s].x, pts[s].y, pts[s].z,
+              pts[s + 1].x, pts[s + 1].y, pts[s + 1].z,
             );
           }
         }

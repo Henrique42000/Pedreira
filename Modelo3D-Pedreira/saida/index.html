@@ -613,7 +613,7 @@
     .cat-badge { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.03em; }
     .cat-conf-badge { display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin: 3px 0 0 0; letter-spacing: 0.02em; }
     .cat-conf-dot { font-weight: 600; margin-left: 4px; }
-    .cat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; flex-shrink: 0; }
+    .cat-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; flex-shrink: 0; }
     .cat-tab { border: none; border-radius: 6px; padding: 5px 6px; background: transparent; color: #94a3b8; font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cat-tab:hover { color: #e2e8f0; }
     .cat-tab.active { background: rgba(56, 189, 248, 0.16); color: #f8fafc; }
@@ -869,6 +869,11 @@ import { createAtmosphereSystem } from './js/atmosphere.js';
 import { createRouteVisuals } from './js/traffic.js';
 import { resizeImageToDataUrl } from './js/editor.js';
 import { createHouseCatalogUI } from './js/house_catalog_ui.js';
+import {
+  PERIQUITO_PARDAL_QUADRANTS,
+  tilesCoveringBox,
+  tileLocalRect,
+} from '/lib/quadrant_audit.js';
 import { PRACA_JB_TELEPORT } from '/lib/praca_joao_de_barro.js';
 import {
   PRACA_LUIZ_LOTT_TELEPORT,
@@ -3253,6 +3258,85 @@ window.__pedreiraDebug = {
       ny: h.face?.normal ? Math.round(h.face.normal.y * 100) / 100 : null,
       nz: h.face?.normal ? Math.round(h.face.normal.z * 100) / 100 : null,
     }));
+  },
+  getQuadrants: () => PERIQUITO_PARDAL_QUADRANTS,
+  captureOrthoTopDown: (cx, cy, spanM = 64, resPx = 1024) => {
+    const prevFog = scene.fog;
+    const prevW = renderer.domElement.width;
+    const prevH = renderer.domElement.height;
+    const prevPR = renderer.getPixelRatio();
+    const prevBg = scene.background;
+    const wx = cx;
+    const wz = -cy;
+    const wyGround = sampleWorldY(wx, wz);
+    const half = spanM * 0.5;
+    const oCam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 900);
+    oCam.up.set(0, 0, -1); // Norte para cima (+ly / -wz), Leste para direita (+lx / +wx)
+    oCam.position.set(wx, wyGround + 260, wz);
+    oCam.lookAt(wx, wyGround, wz);
+    oCam.updateProjectionMatrix();
+    oCam.updateMatrixWorld();
+
+    scene.fog = null;
+    updateSunShadowFocus(wx, wz, true);
+    renderer.setPixelRatio(1);
+    renderer.setSize(resPx, resPx, false);
+    renderer.render(scene, oCam);
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+
+    scene.fog = prevFog;
+    scene.background = prevBg;
+    renderer.setPixelRatio(prevPR);
+    renderer.setSize(prevW / prevPR, prevH / prevPR, false);
+    renderFrame();
+    return dataUrl;
+  },
+  cropLocalOrtho: async (cx, cy, spanM = 64, resPx = 1024) => {
+    const c = document.createElement('canvas');
+    c.width = resPx;
+    c.height = resPx;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e242b';
+    ctx.fillRect(0, 0, resPx, resPx);
+
+    // Fundo de segurança com recorte do mosaico já carregado no terreno
+    if (terrain?.orthoCanvas) {
+      const oRes = terrain.orthoCanvas.width || ORTHO_RES;
+      const half = spanM * 0.5;
+      const sx = ((cx - half - MIN_C) / SPAN_C) * oRes;
+      const sy = ((MIN_C + SPAN_C - (cy + half)) / SPAN_C) * oRes;
+      const sw = (spanM / SPAN_C) * oRes;
+      ctx.drawImage(terrain.orthoCanvas, sx, sy, sw, sw, 0, 0, resPx, resPx);
+    }
+
+    const manifestResp = await fetch('/api/ortho-manifest').catch(() => null);
+    const manifest = manifestResp && manifestResp.ok ? await manifestResp.json() : { z20: [], z21: [] };
+    const z20Set = new Set((manifest.z20 || []).map(([x, y]) => `${x}_${y}`));
+    const z21Set = new Set((manifest.z21 || []).map(([x, y]) => `${x}_${y}`));
+
+    const loadImg = (url) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+
+    const box = { cx, cy, spanM, resPx };
+    const drawLayer = async (z, allowedSet) => {
+      const needed = tilesCoveringBox(cx, cy, spanM, z).filter(([x, y]) => allowedSet.has(`${x}_${y}`));
+      const imgs = await Promise.all(needed.map(([x, y]) => loadImg(`/api/ortho-tile/${z}/${x}/${y}`)));
+      needed.forEach(([x, y], i) => {
+        const img = imgs[i];
+        if (!img) return;
+        const r = tileLocalRect(x, y, z, box);
+        ctx.drawImage(img, r.sx, r.sy, r.sw + 0.5, r.sh + 0.5);
+      });
+    };
+
+    await drawLayer(20, z20Set);
+    await drawLayer(21, z21Set);
+    return c.toDataURL('image/png');
   },
 };
 

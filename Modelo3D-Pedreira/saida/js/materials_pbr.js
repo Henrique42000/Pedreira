@@ -65,37 +65,62 @@ export function makeAsphaltPbrMaps(renderer) {
   let s = 9871;
   const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-  // Micro-variação de trilhos de rolamento, brita mineral fina e remendos sutis
+  // Trilhos longitudinais de pneu mais escuros e polidos + brita mineral fina
   for (let y = 0; y < sz; y++) {
-    const laneWear = Math.sin((y / sz) * Math.PI * 4) * 0.08 + Math.sin((y / sz) * Math.PI * 2) * 0.05;
+    const laneU = y / sz;
+    const rutL = Math.exp(-Math.pow((laneU - 0.30) / 0.085, 2));
+    const rutR = Math.exp(-Math.pow((laneU - 0.70) / 0.085, 2));
+    const laneWear = (rutL + rutR) * 0.65;
     for (let x = 0; x < sz; x++) {
       const grain = (rnd() - 0.5) * 0.42;
-      hData[y * sz + x] = 0.5 + grain * 0.5;
+      hData[y * sz + x] = 0.5 + grain * 0.5 - laneWear * 0.06;
       const rRoll = rnd();
-      if (rRoll < 0.24) {
-        const g = Math.floor(30 + rnd() * 38 + laneWear * 18);
-        ctx.fillStyle = `rgb(${g},${g + 2},${g + 5})`;
+      if (rRoll < 0.28) {
+        const g = Math.floor(34 + rnd() * 34 - laneWear * 11);
+        ctx.fillStyle = `rgb(${Math.max(18, g)},${Math.max(20, g + 2)},${Math.max(23, g + 5)})`;
         ctx.fillRect(x, y, 2, 2);
-        const rg = Math.floor(194 + rnd() * 48 - Math.max(0, laneWear) * 42);
-        rCtx.fillStyle = `rgb(${rg},${rg},${rg})`;
+        const rg = Math.floor(204 + rnd() * 44 - laneWear * 56);
+        rCtx.fillStyle = `rgb(${Math.max(118, rg)},${Math.max(118, rg)},${Math.max(118, rg)})`;
         rCtx.fillRect(x, y, 2, 2);
-      } else if (rRoll > 0.992) {
-        ctx.fillStyle = 'rgba(130,136,146,0.22)';
+      } else if (rRoll > 0.991) {
+        ctx.fillStyle = 'rgba(136,142,152,0.24)';
         ctx.fillRect(x, y, 1, 1);
       }
     }
   }
+  // Variações tonais suaves de desgaste/recapeamento (sem bordas quadradas marcadas)
+  for (let p = 0; p < 4; p++) {
+    const cx = rnd() * sz;
+    const cy = rnd() * sz;
+    const rad = 42 + rnd() * 56;
+    const grad = ctx.createRadialGradient(cx, cy, rad * 0.15, cx, cy, rad);
+    grad.addColorStop(0, 'rgba(24, 27, 32, 0.22)');
+    grad.addColorStop(0.6, 'rgba(24, 27, 32, 0.10)');
+    grad.addColorStop(1, 'rgba(24, 27, 32, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rGrad = rCtx.createRadialGradient(cx, cy, rad * 0.15, cx, cy, rad);
+    rGrad.addColorStop(0, 'rgba(155, 155, 155, 0.28)');
+    rGrad.addColorStop(1, 'rgba(155, 155, 155, 0)');
+    rCtx.fillStyle = rGrad;
+    rCtx.beginPath();
+    rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+    rCtx.fill();
+  }
   // Micro-trincas orgânicas discretas de asfalto envelhecido
-  ctx.strokeStyle = 'rgba(18,20,24,0.34)';
-  ctx.lineWidth = 1;
-  for (let k = 0; k < 6; k++) {
+  ctx.strokeStyle = 'rgba(16,18,22,0.40)';
+  ctx.lineWidth = 1.1;
+  for (let k = 0; k < 8; k++) {
     let cx = rnd() * sz;
     let cy = rnd() * sz;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let step = 0; step < 12; step++) {
-      cx += (rnd() - 0.5) * 28;
-      cy += (rnd() - 0.5) * 28;
+    for (let step = 0; step < 14; step++) {
+      cx += (rnd() - 0.5) * 30;
+      cy += (rnd() - 0.5) * 30;
       ctx.lineTo(cx, cy);
     }
     ctx.stroke();
@@ -468,14 +493,19 @@ export function makeFacadePbrMaps(renderer) {
       rCtx.fillStyle = '#929292';
       rCtx.fillRect(x0 * 0.5, floorH * 0.5, colW * 0.5, floorH * 0.5);
     } else {
-      for (let i = 0; i < 2000; i++) {
-        const px = x0 + ((i * 73) % colW);
-        const py = (i * 137) % h;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(50,40,30,0.06)';
-        ctx.fillRect(px, py, 4, 3);
+      let plasterSeed = ((col + 1) * 92821 + 1337) >>> 0;
+      const plasterRnd = () => ((plasterSeed = (Math.imul(plasterSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < 2400; i++) {
+        const px = x0 + Math.floor(plasterRnd() * colW);
+        const py = Math.floor(plasterRnd() * h);
+        const pw = 2 + Math.floor(plasterRnd() * 4);
+        const ph = 2 + Math.floor(plasterRnd() * 3);
+        const isLight = plasterRnd() > 0.48;
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,0.045)' : 'rgba(48,40,32,0.042)';
+        ctx.fillRect(px, py, pw, ph);
         const hx = Math.floor(px * 0.5);
         const hy = Math.floor(py * 0.5);
-        if (hx < nw && hy < nh) hData[hy * nw + hx] = i % 2 === 0 ? 0.60 : 0.49;
+        if (hx < nw && hy < nh) hData[hy * nw + hx] = isLight ? 0.58 : 0.51;
       }
       const wg = ctx.createLinearGradient(0, h - 120, 0, h);
       wg.addColorStop(0, 'rgba(30,25,20,0)');
@@ -769,9 +799,12 @@ export function makeWallFencePbrMaps(renderer) {
         ctx.fillRect(x0, by, bayW, 2);
       }
     } else {
-      for (let i = 0; i < 420; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(40,35,30,0.07)';
-        ctx.fillRect(x0 + ((i * 53) % bayW), (i * 97) % h, 3, 2);
+      let wallSeed = ((b + 1) * 48271 + 7919) >>> 0;
+      const wallRnd = () => ((wallSeed = (Math.imul(wallSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < 650; i++) {
+        const isLight = wallRnd() > 0.48;
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,0.045)' : 'rgba(42,36,30,0.045)';
+        ctx.fillRect(x0 + Math.floor(wallRnd() * bayW), Math.floor(wallRnd() * h), 2 + Math.floor(wallRnd() * 3), 2);
       }
     }
 
