@@ -21,6 +21,31 @@ function addLocalYUp(parent, obj, lx, ly, lz, rotLocalZ = 0) {
   parent.add(obj);
 }
 
+const _schoolSvLoader = new THREE.TextureLoader();
+function loadSchoolSvTex(url, offsetX = 0, offsetY = 0, repeatX = 1, repeatY = 1) {
+  const tex = _schoolSvLoader.load(url);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.offset.set(offsetX, offsetY);
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makePhotoOverlay(w, h, url, crop = [0, 0, 1, 1], roughness = 0.88) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: loadSchoolSvTex(url, crop[0], crop[1], crop[2], crop[3]),
+    roughness,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+}
+
 function makeIeqSignTex() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -384,6 +409,13 @@ function buildCeiIrmaMariaClara(sampleElev) {
   bin.position.set(-6.5, 0.85, 10.1);
   g.add(bin);
 
+  // Revestimento fotográfico real Street View (2025-08) na fachada azul & muro frontal do CEI
+  const ceiBluePhoto = makePhotoOverlay(12.2, 3.15, '/sv_textures/schools/cei_front.jpg', [0.06, 0.25, 0.72, 0.44], 0.86);
+  ceiBluePhoto.position.set(-1.8, 1.72, 7.13);
+  const ceiWallPhoto = makePhotoOverlay(14.5, 2.02, '/sv_textures/schools/cei_front.jpg', [0.22, 0.04, 0.68, 0.28], 0.90);
+  ceiWallPhoto.position.set(0.6, 1.0, 9.75);
+  g.add(ceiBluePhoto, ceiWallPhoto);
+
   const holder = new THREE.Group();
   holder.name = 'landmark_cei';
   addLocalYUp(holder, g, cx, cy, baseZ, compassToLocalRotZ(63));
@@ -667,6 +699,25 @@ function buildEmPedreira(sampleElev) {
   topRail.position.set(4.8, 6.32, frontZ - 1.4);
   g.add(topRail);
 
+  // Revestimento fotográfico real multi-ângulo Google Street View (2025-08) da E.M. Pedreira do Instituto
+  // Asa esquerda (100% concreto cinza real sem faixa de céu)
+  const emWallLPhoto = makePhotoOverlay(6.72, 3.52, '/sv_textures/schools/em_wide.jpg', [0.06, 0.08, 0.56, 0.36], 0.90);
+  emWallLPhoto.position.set(-7.6, 1.9, frontZ + 0.20);
+  // Painel azul-claro real (em_portal_close)
+  const emBluePhoto = makePhotoOverlay(3.76, 3.58, '/sv_textures/schools/em_portal_close.jpg', [0.28, 0.08, 0.25, 0.42], 0.86);
+  emBluePhoto.position.set(-2.5, 1.92, frontZ + 0.26);
+  // Pórtico vermelho + letreiro real "E.M. PEDREIRA DO INSTITUTO"
+  const emPortalPhoto = makePhotoOverlay(6.05, 1.06, '/sv_textures/schools/em_portal_close.jpg', [0.54, 0.44, 0.42, 0.14], 0.62);
+  emPortalPhoto.position.set(1.2, 3.38, frontZ + 0.43);
+  // Asa direita voltada à Rua Juriti (100% muro cinza real capturado da Rua Juriti!)
+  const emWallRPhoto = makePhotoOverlay(7.12, 3.10, '/sv_textures/schools/em_juriti.jpg', [0.46, 0.06, 0.48, 0.38], 0.90);
+  emWallRPhoto.position.set(7.1, 1.65, frontZ + 0.20);
+  // Face lateral leste visível por quem desce a Rua Juriti (para maior reconhecimento de longe)
+  const emSideBadge = makePhotoOverlay(5.4, 2.2, '/sv_textures/schools/em_portal_close.jpg', [0.53, 0.41, 0.43, 0.20], 0.72);
+  emSideBadge.rotation.y = Math.PI * 0.5;
+  emSideBadge.position.set(10.72, 2.35, frontZ - 2.6);
+  g.add(emWallLPhoto, emBluePhoto, emPortalPhoto, emWallRPhoto, emSideBadge);
+
   const holder = new THREE.Group();
   holder.name = 'landmark_em_pedreira';
   addLocalYUp(holder, g, cx, cy, baseZ, compassToLocalRotZ(152));
@@ -787,6 +838,28 @@ function buildEeBethania(sampleElev) {
   sign.position.set(7.8, 5.45, frontZ + 0.18);
   sign.castShadow = true;
   g.add(sign);
+
+  // Revestimento fotográfico real multi-ângulo Google Street View (2025-08) da E.E. Fazenda da Bethânia
+  // Portão verde duplo real + bandeira gradeada branca (ee_north.jpg)
+  const eeGatePhoto = makePhotoOverlay(3.42, 3.92, '/sv_textures/schools/ee_north.jpg', [0.71, 0.17, 0.17, 0.36], 0.72);
+  eeGatePhoto.position.set(-9.6, 2.05, frontZ + 0.14);
+  // Muro esquerdo chapiscado com pilastras e tijolo aparente (100% concreto sem céu)
+  const eeLeftWallPhoto = makePhotoOverlay(5.55, 4.02, '/sv_textures/schools/ee_north.jpg', [0.06, 0.24, 0.62, 0.34], 0.92);
+  eeLeftWallPhoto.position.set(-14.2, 2.05, frontZ + 0.25);
+  // Trecho central do muro chapiscado real (100% concreto sem céu)
+  const eeCenterPhoto = makePhotoOverlay(12.2, 4.02, '/sv_textures/schools/ee_front.jpg', [0.09, 0.26, 0.88, 0.35], 0.92);
+  eeCenterPhoto.position.set(-1.6, 2.05, frontZ + 0.25);
+  // Trecho direito do muro chapiscado real + reboco + tijolos (100% concreto sem céu)
+  const eeRightPhoto = makePhotoOverlay(12.4, 4.02, '/sv_textures/schools/ee_east_end.jpg', [0.04, 0.28, 0.92, 0.32], 0.92);
+  eeRightPhoto.position.set(10.7, 2.05, frontZ + 0.25);
+  // Placa real fotografada sobreposta na placa branca alta
+  const eeSignPhoto = makePhotoOverlay(8.16, 1.96, '/sv_textures/schools/ee_front.jpg', [0.65, 0.79, 0.34, 0.17], 0.50);
+  eeSignPhoto.position.set(7.8, 5.45, frontZ + 0.27);
+  // Talude real de terra vermelha na base do muro
+  const eeBankPhoto = makePhotoOverlay(29.8, 3.0, '/sv_textures/schools/ee_east_end.jpg', [0.05, 0.04, 0.90, 0.22], 0.96);
+  eeBankPhoto.rotation.x = -0.35;
+  eeBankPhoto.position.set(3.2, -0.15, frontZ + 2.05);
+  g.add(eeGatePhoto, eeLeftWallPhoto, eeCenterPhoto, eeRightPhoto, eeSignPhoto, eeBankPhoto);
 
   const holder = new THREE.Group();
   holder.name = 'landmark_ee_bethania';

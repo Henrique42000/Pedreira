@@ -1,0 +1,780 @@
+{
+  "gerado_em": "2026-12-23T21:02:23.870Z",
+  "fonte": "arquivos GeoJSON municipais já presentes no projeto",
+  "crs_geral": "EPSG:31983 (SIRGAS 2000 / UTM 23S)",
+  "extent_utm23s": [
+    686629.89,
+    7827771.31,
+    693154.5,
+    7833448.82
+  ],
+  "quantidade_camadas": 18,
+  "total_feicoes": 12496,
+  "layers": [
+    {
+      "arquivo": "geoportal_edgv_1000_arvore_isolada_ponto_pedreira.geojson",
+      "feicoes": 1959,
+      "tipo_geometria": {
+        "Point": 1959
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.669Z",
+      "atributos": [
+        "layer",
+        "objectid"
+      ],
+      "atributos_com_valor": {
+        "objectid": 1959,
+        "layer": 1959
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "AV_ARVORE_ISOLADA",
+          "quantidade": 1959
+        }
+      ],
+      "vertices": 1959,
+      "bbox_utm23s": [
+        688305.22,
+        7831500.38,
+        689725.48,
+        7833299.62
+      ],
+      "bytes": 535741,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Árvores isoladas: comparar com detecção aérea e evitar duplicatas; coordenadas pontuais são boas para localização, não copa/altura."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_aterro_poligono_pedreira.geojson",
+      "feicoes": 8,
+      "tipo_geometria": {
+        "MultiPolygon": 8
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.952Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 8,
+        "LAYER": 8,
+        "Shape_Length": 8,
+        "Shape_Area": 8
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "RE_ATERRO",
+          "quantidade": 8
+        }
+      ],
+      "vertices": 294,
+      "bbox_utm23s": [
+        688536.92,
+        7831822.58,
+        689578.96,
+        7833428.5
+      ],
+      "bytes": 10588,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Aterros: incorporar como indício de forma do terreno; cotas/altura não estão garantidas pelos polígonos."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_campo_quadra_poligono_pedreira.geojson",
+      "feicoes": 6,
+      "tipo_geometria": {
+        "MultiPolygon": 6
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-10-27T05:24:30.916Z",
+      "atributos": [
+        "LAYER",
+        "NOME",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 6,
+        "LAYER": 6,
+        "NOME": 6,
+        "Shape_Length": 6,
+        "Shape_Area": 6
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "CL_QUADRA_DE_ESPORTE",
+          "quantidade": 5
+        },
+        {
+          "valor": "CL_CAMPO_DE_FUTEBOL",
+          "quantidade": 1
+        }
+      ],
+      "vertices": 30,
+      "bbox_utm23s": [
+        688904.02,
+        7831957.03,
+        689571.95,
+        7833078.71
+      ],
+      "bytes": 3162,
+      "uso_atual": "usada em parte do pipeline",
+      "avaliacao": "Campos e quadras: já usados para nivelar seis superfícies."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_canteiro_central_poligono_pedreira.geojson",
+      "feicoes": 6,
+      "tipo_geometria": {
+        "MultiPolygon": 6
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:50.359Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 6,
+        "LAYER": 6,
+        "Shape_Length": 6,
+        "Shape_Area": 6
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_CANTEIRO_CENTRAL",
+          "quantidade": 6
+        }
+      ],
+      "vertices": 114,
+      "bbox_utm23s": [
+        688647.77,
+        7831847.59,
+        689500.26,
+        7833318.2
+      ],
+      "bytes": 5269,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Canteiros: separar ilhas e divisores do pavimento nas vias largas."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_corte_poligono_pedreira.geojson",
+      "feicoes": 33,
+      "tipo_geometria": {
+        "MultiPolygon": 33
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.836Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 33,
+        "LAYER": 33,
+        "Shape_Length": 33,
+        "Shape_Area": 33
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "RE_CORTE",
+          "quantidade": 33
+        }
+      ],
+      "vertices": 2152,
+      "bbox_utm23s": [
+        688184.95,
+        7831481.67,
+        689476.93,
+        7833353.8
+      ],
+      "bytes": 67988,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Cortes: candidato para modelar taludes e escarpas junto às vias."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_delimitacao_fisica_linha_pedreira.geojson",
+      "feicoes": 1914,
+      "tipo_geometria": {
+        "MultiLineString": 1914
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.082Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 1914,
+        "LAYER": 1914,
+        "Shape_Length": 1914
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_MURO",
+          "quantidade": 1180
+        },
+        {
+          "valor": "GE_CERCA",
+          "quantidade": 383
+        },
+        {
+          "valor": "GE_ALINHAMENTO_PREDIAL",
+          "quantidade": 189
+        },
+        {
+          "valor": "GE_ALINHAMENTO_PREDIAL_POR_PROLONGAMENTO",
+          "quantidade": 120
+        },
+        {
+          "valor": "GE_MURO_DE_ARRIMO",
+          "quantidade": 42
+        }
+      ],
+      "vertices": 9368,
+      "bbox_utm23s": [
+        687943.01,
+        7831444.44,
+        689719.3,
+        7833448.82
+      ],
+      "bytes": 809427,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Delimitações: conferir muros/limites físicos; só elevar onde houver altura observável."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_edificacao_poligono_pedreira.geojson",
+      "feicoes": 2949,
+      "tipo_geometria": {
+        "MultiPolygon": 2949
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-10-27T05:07:05.401Z",
+      "atributos": [
+        "LAYER",
+        "LAY_REST",
+        "NOME",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 2949,
+        "LAYER": 2949,
+        "NOME": 2949,
+        "LAY_REST": 2949,
+        "Shape_Length": 2949,
+        "Shape_Area": 2949
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "ED_EDIFICACAO",
+          "quantidade": 2828
+        },
+        {
+          "valor": "ED_CONSTRUCAO_FUNDACAO_RUINA",
+          "quantidade": 121
+        }
+      ],
+      "vertices": 25710,
+      "bbox_utm23s": [
+        688844.58,
+        7831924.95,
+        689716.79,
+        7832970.21
+      ],
+      "bytes": 1741235,
+      "uso_atual": "usada em parte do pipeline",
+      "avaliacao": "Edificações: comparar com Overture e ortofoto; não substituir automaticamente, pois pode haver anexos e divisões."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_escadaria_poligono_pedreira.geojson",
+      "feicoes": 3,
+      "tipo_geometria": {
+        "MultiPolygon": 3
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:50.169Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 3,
+        "LAYER": 3,
+        "Shape_Length": 3,
+        "Shape_Area": 3
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "MU_ESCADARIA",
+          "quantidade": 3
+        }
+      ],
+      "vertices": 23,
+      "bbox_utm23s": [
+        689136.63,
+        7832376.66,
+        689384.95,
+        7832540.46
+      ],
+      "bytes": 1819,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Escadarias: usar footprint e posição; levantar cotas para modelar degraus sem invadir passeio/pista."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_passeio_poligono_pedreira.geojson",
+      "feicoes": 274,
+      "tipo_geometria": {
+        "MultiPolygon": 274
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.273Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 274,
+        "LAYER": 274,
+        "Shape_Length": 274,
+        "Shape_Area": 274
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_PASSEIO",
+          "quantidade": 274
+        }
+      ],
+      "vertices": 10661,
+      "bbox_utm23s": [
+        687948.6,
+        7831696.13,
+        689693.69,
+        7833441.25
+      ],
+      "bytes": 371745,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Passeios: candidato prioritário para calçadas, encontros e conflito com asfalto."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_poste_ponto_pedreira.geojson",
+      "feicoes": 466,
+      "tipo_geometria": {
+        "Point": 466
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:49.443Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 466,
+        "LAYER": 466
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_POSTE",
+          "quantidade": 466
+        }
+      ],
+      "vertices": 466,
+      "bbox_utm23s": [
+        688323.47,
+        7831559.41,
+        689716.37,
+        7833291.19
+      ],
+      "bytes": 118323,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Postes: validar posição frente a CEMIG/satélite; verificar risco de duplicatas."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_praca_poligono_pedreira.geojson",
+      "feicoes": 3,
+      "tipo_geometria": {
+        "MultiPolygon": 3
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:50.255Z",
+      "atributos": [
+        "LAYER",
+        "Nome",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 3,
+        "LAYER": 3,
+        "Nome": 3,
+        "Shape_Length": 3,
+        "Shape_Area": 3
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_PRACA",
+          "quantidade": 3
+        }
+      ],
+      "vertices": 76,
+      "bbox_utm23s": [
+        688984.21,
+        7832110.63,
+        689542.79,
+        7832513.28
+      ],
+      "bytes": 3282,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Praças: demarcar áreas públicas e apoiar materiais/vegetação."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_rocha_poligono_pedreira.geojson",
+      "feicoes": 4,
+      "tipo_geometria": {
+        "MultiPolygon": 4
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:50.060Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 4,
+        "LAYER": 4,
+        "Shape_Length": 4,
+        "Shape_Area": 4
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "RE_ROCHA",
+          "quantidade": 4
+        }
+      ],
+      "vertices": 793,
+      "bbox_utm23s": [
+        689150.66,
+        7832174.66,
+        689514.58,
+        7832293.72
+      ],
+      "bytes": 22709,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Rocha: classificar afloramentos e cruzar com relevo/satélite."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_sistema_viario_poligono_pedreira.geojson",
+      "feicoes": 256,
+      "tipo_geometria": {
+        "MultiPolygon": 256
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-10-27T05:07:08.625Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Area",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 256,
+        "LAYER": 256,
+        "Shape_Length": 256,
+        "Shape_Area": 256
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "ST_SISTEMA_VIARIO",
+          "quantidade": 163
+        },
+        {
+          "valor": "GE_CRUZAMENTO",
+          "quantidade": 93
+        }
+      ],
+      "vertices": 6263,
+      "bbox_utm23s": [
+        688654.85,
+        7831854.78,
+        689717.96,
+        7833262.14
+      ],
+      "bytes": 251648,
+      "uso_atual": "usada em parte do pipeline",
+      "avaliacao": "Sistema viário e cruzamentos: já usados para apoio de ruas e junções."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_trecho_arruamento_linha_pedreira.geojson",
+      "feicoes": 140,
+      "tipo_geometria": {
+        "MultiLineString": 140
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-10-27T05:07:08.338Z",
+      "atributos": [
+        "LAYER",
+        "OBJECTID",
+        "Shape_Length"
+      ],
+      "atributos_com_valor": {
+        "OBJECTID": 140,
+        "LAYER": 140,
+        "Shape_Length": 140
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "GE_VIA_PAVIMENTADA_COM_MEIO_FIO",
+          "quantidade": 60
+        },
+        {
+          "valor": "GE_VIA_PAVIMENTADA_SEM_MEIO_FIO",
+          "quantidade": 32
+        },
+        {
+          "valor": "GE_BECO",
+          "quantidade": 30
+        },
+        {
+          "valor": "GE_VIA_NAO_PAVIMENTADA_SEM_MEIO_FIO",
+          "quantidade": 17
+        },
+        {
+          "valor": "GE_VIA_NAO_PAVIMENTADA_COM_MEIO_FIO",
+          "quantidade": 1
+        }
+      ],
+      "vertices": 4750,
+      "bbox_utm23s": [
+        688821.29,
+        7831854.78,
+        689722.36,
+        7833222.7
+      ],
+      "bytes": 169958,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Arruamento: conferir alinhamento/nome de rua; não define sozinho borda ou cota da pista."
+    },
+    {
+      "arquivo": "geoportal_edgv_1000_trecho_drenagem_linha_pedreira.geojson",
+      "feicoes": 74,
+      "tipo_geometria": {
+        "MultiLineString": 74
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:50.477Z",
+      "atributos": [
+        "layer",
+        "nome",
+        "objectid",
+        "shape_length"
+      ],
+      "atributos_com_valor": {
+        "objectid": 74,
+        "layer": 74,
+        "shape_length": 74
+      },
+      "distribuicao_tema": [
+        {
+          "valor": "HD_CURSO_DAGUA_INTERMITENTE",
+          "quantidade": 58
+        },
+        {
+          "valor": "HD_CURSO_DAGUA_PERENE_MARGEM_SIMPLES",
+          "quantidade": 8
+        },
+        {
+          "valor": "HD_TRECHO_DE_DRENAGEM",
+          "quantidade": 5
+        },
+        {
+          "valor": "HD_SEGMENTO_DE_HIDROGRAFIA",
+          "quantidade": 3
+        }
+      ],
+      "vertices": 2762,
+      "bbox_utm23s": [
+        688141.93,
+        7831342.99,
+        689722.15,
+        7833348.98
+      ],
+      "bytes": 97384,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Drenagem: localizar linhas/canais; validar resolução e significado antes de criar geometria 3D."
+    },
+    {
+      "arquivo": "geoportal_leg_lim_bairros_2016_pedreira.geojson",
+      "feicoes": 1,
+      "tipo_geometria": {
+        "MultiPolygon": 1
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:51.194Z",
+      "atributos": [
+        "NomeA",
+        "NomeM",
+        "area",
+        "descricao",
+        "distrito",
+        "doc_legal",
+        "escala",
+        "id_0",
+        "nome_bairr",
+        "populac",
+        "titulo_descricao"
+      ],
+      "atributos_com_valor": {
+        "id_0": 1,
+        "descricao": 1,
+        "area": 1,
+        "distrito": 1,
+        "populac": 1,
+        "NomeM": 1,
+        "NomeA": 1,
+        "titulo_descricao": 1
+      },
+      "distribuicao_tema": [],
+      "vertices": 422,
+      "bbox_utm23s": [
+        688659.54,
+        7831934.27,
+        689742.38,
+        7833256.22
+      ],
+      "bytes": 12854,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Limite de bairro: útil para recorte e rótulos, sem efeito geométrico no bairro."
+    },
+    {
+      "arquivo": "geoportal_leg_rel_curva_nivel_curva_nivel_pedreira.geojson",
+      "feicoes": 3516,
+      "tipo_geometria": {
+        "MultiLineString": 3516
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-10-27T05:07:09.819Z",
+      "atributos": [
+        "cvr_cota",
+        "cvr_tipo",
+        "escala",
+        "id",
+        "objectid",
+        "shape_leng",
+        "titulo_descricao"
+      ],
+      "atributos_com_valor": {
+        "id": 3516,
+        "objectid": 3516,
+        "cvr_tipo": 3516,
+        "cvr_cota": 3516,
+        "shape_leng": 3516,
+        "titulo_descricao": 3516
+      },
+      "distribuicao_tema": [],
+      "vertices": 108006,
+      "bbox_utm23s": [
+        688462.78,
+        7831641.89,
+        689790.37,
+        7833431.37
+      ],
+      "bytes": 4101526,
+      "uso_atual": "usada em parte do pipeline",
+      "avaliacao": "Curvas: já usadas para terreno; referência de altura vertical ainda precisa confirmação."
+    },
+    {
+      "arquivo": "geoportal_lotes_completo_pedreira.geojson",
+      "feicoes": 884,
+      "tipo_geometria": {
+        "MultiPolygon": 884
+      },
+      "crs": "urn:ogc:def:crs:EPSG::31983",
+      "data_consulta": "2026-12-15T13:11:51.011Z",
+      "atributos": [
+        "alinhapre",
+        "areacarto",
+        "areapmi",
+        "descricao",
+        "dif_testad",
+        "difearea",
+        "entrega",
+        "geom_area",
+        "geom_lengt",
+        "id_seq",
+        "inscricao",
+        "lote",
+        "objectid",
+        "obs_eg",
+        "obs_eg2",
+        "obs_eg_1",
+        "obs_eg_3",
+        "obs_pmi",
+        "obs_pmi_1",
+        "obs_pmi_2",
+        "obs_pmi_3",
+        "quadra_cuz",
+        "replic_eg2",
+        "rev_obs_pm",
+        "status",
+        "tec_eg",
+        "tec_pmi",
+        "testada_eg",
+        "testada_pm"
+      ],
+      "atributos_com_valor": {
+        "objectid": 884,
+        "inscricao": 884,
+        "descricao": 884,
+        "quadra_cuz": 884,
+        "status": 884,
+        "entrega": 884,
+        "areacarto": 884,
+        "areapmi": 884,
+        "difearea": 884,
+        "obs_pmi_1": 753,
+        "obs_eg_1": 714,
+        "tec_pmi": 753,
+        "tec_eg": 772,
+        "obs_pmi_2": 739,
+        "obs_eg2": 739,
+        "rev_obs_pm": 884,
+        "replic_eg2": 884,
+        "geom_lengt": 884,
+        "geom_area": 884,
+        "testada_eg": 884,
+        "testada_pm": 884,
+        "dif_testad": 884,
+        "id_seq": 884,
+        "lote": 884,
+        "obs_eg": 388,
+        "alinhapre": 113
+      },
+      "distribuicao_tema": [],
+      "vertices": 15277,
+      "bbox_utm23s": [
+        686629.89,
+        7827771.31,
+        693154.5,
+        7832830.84
+      ],
+      "bytes": 1111313,
+      "uso_atual": "não localizada como entrada do gerador",
+      "avaliacao": "Lotes: apoiar associação casa-lote e detecção de pegadas fora de parcela; cuidado com dados cadastrais restritos."
+    }
+  ]
+}

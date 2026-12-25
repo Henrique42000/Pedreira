@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "name": "sidewalk_audit_marks",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "audit_cbfe384821124398a522705469a1837a",
+      "properties": {
+        "category": "edificacao_desviada",
+        "note": "A ortofoto 2020 mostra um telhado grande sob o volume 3D. A forma/área do volume parece exceder o telhado visível; suspeita de footprint superdimensionado, não de casa ausente. Conferir a pegada municipal e a data da imagem antes de editar.",
+        "createdAt": "2026-12-23T21:52:01.991Z",
+        "sectorId": "setor_r2_c2",
+        "status": "pendente"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-43.19450121150421, -19.59600531600893]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "audit_periquito_calcada_gap_20261223",
+      "properties": {
+        "category": "calcada_rasgada",
+        "note": "Captura enviada: abertura/degrau com terreno roxo exposto entre a calçada junto ao muro e a pista na Rua Periquito. Coordenada aproximada pelo HUD (-19.59260, -43.19589). Conferir a malha contínua calcada_esquina_periquito_tv_pardal e a junção com a pista antes de ajustar cotas.",
+        "createdAt": "2026-12-23T22:00:00.000Z",
+        "sectorId": "setor_r2_c2",
+        "status": "pendente"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-43.19589, -19.59260]
+      }
+    }
+  ],
+  "updatedAt": "2026-12-23T22:00:00.000Z"
+}

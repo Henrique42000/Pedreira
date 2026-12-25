@@ -55,6 +55,23 @@ import {
   CUSTOM_RUA_HAITI_BIDS,
   buildRuaHaitiShowcase,
 } from './rua_haiti_detail.js';
+import {
+  CUSTOM_RUA_PERIQUITO_BIDS,
+  buildRuaPeriquitoShowcase,
+} from './rua_periquito_detail.js';
+import {
+  CUSTOM_PRACA_TUCANO_BIDS,
+  buildPracaTucanoShowcase,
+} from './praca_tucano_detail.js';
+import {
+  sampleCatenarySpan,
+  isCableSpanClearOfBuildings,
+  computeStormDrainPlacements,
+  computeManholePlacements,
+  computeCornerRampPlacements,
+  computeStreetSignPlacements,
+  computeTrashBinPlacements,
+} from '/lib/street_realism.js';
 import { deriveBuildingStyleProfile } from '/lib/cadastral_enrichment.js';
 import {
   alignRoadToViario,
@@ -647,6 +664,22 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
     houseGroup.add(m);
     return m;
   };
+  const addSlopedLocalBox = (u0, u1, v0, v1, z0, z1, tiltX, mat, cast = true) => {
+    const cu = 0.5 * (u0 + u1);
+    const cv = 0.5 * (v0 + v1);
+    const [wx, wy] = uvToXY(cu, cv);
+    const pivot = new THREE.Group();
+    pivot.position.set(wx, wy, 0.5 * (z0 + z1));
+    pivot.rotation.z = yawAngle;
+    const geo = new THREE.BoxGeometry(Math.abs(u1 - u0), Math.abs(v1 - v0), Math.abs(z1 - z0));
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = tiltX;
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    pivot.add(m);
+    houseGroup.add(pivot);
+    return m;
+  };
 
   // 1. Volume Principal (2 pavimentos na esquina: varanda azul c/ pilares brancos + sobrado bege panorâmico)
   addLocalBox(0.3, 8.7, 0.3, 6.1, zBaseMin, zGround + 0.08, matFoundation); // Base aterrada no declive
@@ -667,13 +700,13 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
   porchBulb.position.set(bulbX, bulbY, zUpperSlab - 0.44);
   houseGroup.add(porchBulb);
 
-  // 2º pavimento bege texturizado + platibanda + laje superior
+  // 2º pavimento bege texturizado + platibanda + laje superior (recuada dentro da platibanda para evitar z-fighting)
   addLocalBox(0.25, 8.75, 0.25, 6.15, zUpperSlab, zMainRoof, matStuccoBeige);
-  addLocalBox(0.25, 8.75, 0.25, 6.15, zMainRoof - 0.06, zMainRoof + 0.04, matSlabDark);
-  addLocalBox(0.25, 8.75, 0.25, 0.48, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Norte
-  addLocalBox(0.25, 8.75, 5.92, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Sul
-  addLocalBox(0.25, 0.48, 0.25, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Oeste
-  addLocalBox(8.52, 8.75, 0.25, 6.15, zMainRoof, zMainRoof + 0.42, matStuccoBeige); // Platibanda Leste
+  addLocalBox(0.49, 8.51, 0.49, 5.91, zMainRoof + 0.02, zMainRoof + 0.14, matSlabDark);
+  addLocalBox(0.25, 8.75, 0.25, 0.48, zMainRoof, zMainRoof + 0.44, matStuccoBeige); // Platibanda Norte
+  addLocalBox(0.25, 8.75, 5.92, 6.15, zMainRoof, zMainRoof + 0.44, matStuccoBeige); // Platibanda Sul
+  addLocalBox(0.25, 0.48, 0.25, 6.15, zMainRoof, zMainRoof + 0.44, matStuccoBeige); // Platibanda Oeste
+  addLocalBox(8.52, 8.75, 0.25, 6.15, zMainRoof, zMainRoof + 0.44, matStuccoBeige); // Platibanda Leste
 
   // 2 grandes janelões panorâmicos na face da Travessa Pardal + janela de esquina oeste
   addLocalBox(0.85, 4.15, 0.21, 0.30, zUpperSlab + 0.95, zUpperSlab + 2.38, matWindow);
@@ -702,35 +735,33 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
 
   // (Padrão CEMIG com eletroduto e caixa do medidor posicionado no muro externo da Rua Periquito, conforme Street View)
 
-  // 2. Ala Leste: Garagem com Portão Bege Basculante + Telhado Fibrocimento + Tijolo Cerâmico Aparente
-  addLocalBox(8.72, 14.5, 0.35, 5.95, zBaseMin, zGarFloor + 0.04, matFoundation);
-  addLocalBox(8.72, 14.5, 0.35, 5.95, zGarFloor, zGarFloor + 2.75, matStuccoBeige);
+  // 2. Ala Leste: Garagem estreita encostada no sobrado principal sem colidir com gp1k_79417 (evita sobreposição/viga flutuando)
+  addLocalBox(8.68, 11.15, 0.35, 5.95, zBaseMin, zGarFloor + 0.04, matFoundation);
+  addLocalBox(8.68, 11.15, 0.35, 5.95, zGarFloor, zGarFloor + 2.82, matStuccoBeige);
   // Portão bege da garagem voltado para a Travessa Pardal
-  addLocalBox(9.10, 13.65, 0.27, 0.40, zGarFloor, zGarFloor + 2.48, matGarageGate);
-  // Telhado inclinado da garagem em fibrocimento cinza
-  const garRoofMesh = addLocalBox(8.70, 14.4, 0.15, 5.85, zGarFloor + 2.78, zGarFloor + 2.90, matCorrugated);
-  garRoofMesh.rotation.x = -0.09;
-  // Pavimento superior em tijolo cerâmico alaranjado + pilares e cinta de concreto (Vista 3)
-  addLocalBox(9.20, 14.5, 1.35, 5.90, zGarFloor + 2.95, zGarFloor + 5.65, matBrick);
-  addLocalBox(9.15, 14.55, 1.30, 5.95, zGarFloor + 5.55, zGarFloor + 5.78, matConcrete);
-  addLocalBox(9.15, 9.42, 1.30, 1.58, zGarFloor + 2.95, zGarFloor + 5.75, matConcrete);
-  addLocalBox(14.22, 14.52, 1.30, 1.58, zGarFloor + 2.95, zGarFloor + 5.75, matConcrete);
+  addLocalBox(8.92, 10.90, 0.27, 0.40, zGarFloor, zGarFloor + 2.48, matGarageGate);
+  // Telhado inclinado da garagem no eixo local da casa (zero fresta abaixo do tijolo)
+  addSlopedLocalBox(8.66, 11.20, 0.16, 6.02, zGarFloor + 2.84, zGarFloor + 2.98, -0.06, matCorrugated);
+  // Pavimento superior em tijolo cerâmico alaranjado apoiado direto sobre a laje da garagem + pilares e cinta
+  addLocalBox(8.72, 11.15, 1.35, 5.90, zGarFloor + 2.74, zGarFloor + 5.65, matBrick);
+  addLocalBox(8.70, 11.20, 1.30, 5.95, zGarFloor + 5.55, zGarFloor + 5.78, matConcrete);
+  addLocalBox(8.70, 8.98, 1.30, 1.58, zGarFloor + 2.74, zGarFloor + 5.75, matConcrete);
+  addLocalBox(10.88, 11.18, 1.30, 1.58, zGarFloor + 2.74, zGarFloor + 5.75, matConcrete);
 
   // 3. Ala Sul Superior (1 pavimento branco para a Rua Periquito + parede sul bege c/ portão azul + calha)
   addLocalBox(-2.25, 0.35, 2.55, 7.15, zBaseMin, zWingBase - 0.01, matFoundation);
-  addLocalBox(-2.25, 0.35, 2.55, 7.15, zWingBase, zWingBase + 3.05, matWhiteWall);
-  addLocalBox(-2.28, -2.18, 2.55, 4.95, zWingBase + 3.05, zWingBase + 3.42, matWhiteWall); // Platibanda degrau
+  addLocalBox(-2.25, 0.35, 2.55, 7.15, zWingBase, zWingBase + 3.00, matWhiteWall);
+  addLocalBox(-2.28, -2.18, 2.55, 4.95, zWingBase + 3.00, zWingBase + 3.42, matWhiteWall); // Platibanda degrau
   addLocalBox(-2.30, -2.20, 3.25, 5.10, zWingBase + 1.05, zWingBase + 2.15, matWindow); // Janela 4 folhas Rua Periquito
-  // Corpo sul anexo com reboco bege, porta azul c/ grade diagonal e telhado inclinado c/ viga e calha (Vista 2)
+  // Corpo sul anexo com reboco bege, porta azul c/ grade diagonal e telhado inclinado no eixo local sem z-fighting
   addLocalBox(0.30, 6.20, 5.95, 7.15, zBaseMin, zWingBase + 0.05, matFoundation);
-  addLocalBox(0.30, 6.20, 5.95, 7.15, zWingBase, zWingBase + 3.05, matStuccoBeige);
+  addLocalBox(0.30, 6.20, 5.95, 7.15, zWingBase, zWingBase + 3.00, matStuccoBeige);
   addLocalBox(3.85, 4.90, 7.10, 7.20, zWingBase + 0.05, zWingBase + 2.15, matBlueDoor); // Porta azul dos fundos
-  const wingRoof = addLocalBox(-2.45, 6.35, 2.45, 7.45, zWingBase + 3.10, zWingBase + 3.22, matCorrugated);
-  wingRoof.rotation.x = 0.07;
+  addSlopedLocalBox(-2.38, 6.32, 2.56, 7.42, zWingBase + 3.22, zWingBase + 3.36, 0.045, matCorrugated);
   // Duas vigas de concreto salientes do beiral sul + calha horizontal galvanizada
-  addLocalBox(-2.42, -2.18, 6.85, 7.52, zWingBase + 2.75, zWingBase + 3.12, matConcrete);
-  addLocalBox(6.05, 6.30, 6.85, 7.52, zWingBase + 2.75, zWingBase + 3.12, matConcrete);
-  addLocalBox(-2.38, 6.25, 7.36, 7.52, zWingBase + 2.86, zWingBase + 3.00, matMetalGrey);
+  addLocalBox(-2.38, -2.14, 6.85, 7.50, zWingBase + 2.75, zWingBase + 3.14, matConcrete);
+  addLocalBox(6.05, 6.30, 6.85, 7.50, zWingBase + 2.75, zWingBase + 3.14, matConcrete);
+  addLocalBox(-2.34, 6.25, 7.36, 7.50, zWingBase + 2.86, zWingBase + 3.00, matMetalGrey);
 
   // 4. Muro Contínuo em Declive (bege c/ portão social na Travessa Pardal -> bloco cinza "NÃO JOGUE LIXO" na Rua Periquito)
   const buildWallRun = (ax, ay, bx, by, thick, zTopOffA, zTopOffB, mat, zBaseDrop = 0.85) => {
@@ -810,16 +841,20 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
       [[-213.48, 184.50], [-211.55, 184.30]],
     ];
     const swTex = makeCanvasTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = '#b2afa8';
+      ctx.fillStyle = '#bcb9b2';
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2400; i++) {
-        const rx = (i * 73) % w;
-        const ry = (i * 151) % h;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(48,45,40,0.08)';
-        ctx.fillRect(rx, ry, 2, 2);
+      // Granulação orgânica sem padrão diagonal regular
+      for (let i = 0; i < 3200; i++) {
+        const s1 = Math.sin(i * 12.9898 + 4.13) * 43758.5453;
+        const s2 = Math.sin(i * 78.233 + 1.91) * 43758.5453;
+        const rx = Math.floor((s1 - Math.floor(s1)) * w);
+        const ry = Math.floor((s2 - Math.floor(s2)) * h);
+        const sz = (i % 7 === 0) ? 2 : 1;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(56,52,46,0.055)';
+        ctx.fillRect(rx, ry, sz, sz);
       }
-      ctx.strokeStyle = 'rgba(65,62,58,0.36)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(72,68,62,0.22)';
+      ctx.lineWidth = 2;
       ctx.strokeRect(1, 1, w - 2, h - 2);
       ctx.beginPath();
       ctx.moveTo(0, h * 0.5);
@@ -830,28 +865,37 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
     }, 1, 1);
     const swMat = new THREE.MeshStandardMaterial({
       map: swTex,
-      roughness: 0.92,
+      roughness: 0.93,
       metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
       side: THREE.DoubleSide,
     });
+    const curbMat = new THREE.MeshStandardMaterial({
+      color: 0x9b9890,
+      roughness: 0.95,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
     const swPos = [];
     const swUv = [];
     const swIdx = [];
-    const pushQuad = (a, b, c, d, u0 = 0, v0 = 0, u1 = 1, v1 = 1) => {
-      const base = swPos.length / 3;
-      swPos.push(...a, ...b, ...c, ...d);
-      swUv.push(u0, v0, u1, v0, u1, v1, u0, v1);
-      swIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    const cbPos = [];
+    const cbUv = [];
+    const cbIdx = [];
+    const pushQuadTo = (posArr, uvArr, idxArr, a, b, c, d, u0 = 0, v0 = 0, u1 = 1, v1 = 1) => {
+      const base = posArr.length / 3;
+      posArr.push(...a, ...b, ...c, ...d);
+      uvArr.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      idxArr.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
     let sDist = 0;
     const prevR = cornerWalkPairs.map(([r, w], idx) => {
       if (idx > 0) sDist += Math.hypot(r[0] - cornerWalkPairs[idx - 1][0][0], r[1] - cornerWalkPairs[idx - 1][0][1]);
       const zRoadTop = sampleRoadElev(r[0], r[1]) + 0.355;
       const zWallTop = Math.max(zRoadTop + 0.04, sampleElev(w[0], w[1]) + 0.28);
-      return { r, w, zRoadTop, zRoadBot: zRoadTop - 1.35, zWallTop, zWallBot: zWallTop - 1.35, d: sDist };
+      return { r, w, zRoadTop, zRoadBot: zRoadTop - 3.2, zWallTop, zWallBot: zWallTop - 3.2, d: sDist };
     });
     for (let i = 0; i < prevR.length - 1; i++) {
       const p0 = prevR[i];
@@ -859,15 +903,17 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
       const u0 = p0.d * 0.65;
       const u1 = p1.d * 0.65;
       // Topo do passeio contínuo (da guia até o muro)
-      pushQuad(
+      pushQuadTo(
+        swPos, swUv, swIdx,
         [p0.r[0], p0.r[1], p0.zRoadTop],
         [p1.r[0], p1.r[1], p1.zRoadTop],
         [p1.w[0], p1.w[1], p1.zWallTop],
         [p0.w[0], p0.w[1], p0.zWallTop],
         u0, 0, u1, 1
       );
-      // Espelho frontal da guia descendo até sob o asfalto (elimina qualquer fresta/buraco)
-      pushQuad(
+      // Espelho frontal do meio-fio em concreto fosco limpo (elimina listras/pontinhos verticais)
+      pushQuadTo(
+        cbPos, cbUv, cbIdx,
         [p0.r[0], p0.r[1], p0.zRoadBot],
         [p1.r[0], p1.r[1], p1.zRoadBot],
         [p1.r[0], p1.r[1], p1.zRoadTop],
@@ -875,16 +921,18 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
         u0, 0, u1, 0.45
       );
     }
-    // Tampas das extremidades (norte e sul) para fechar o sólido
+    // Tampas das extremidades (norte e sul) em concreto fosco para fechar o sólido
     const first = prevR[0];
-    pushQuad(
+    pushQuadTo(
+      cbPos, cbUv, cbIdx,
       [first.r[0], first.r[1], first.zRoadBot],
       [first.w[0], first.w[1], first.zWallBot],
       [first.w[0], first.w[1], first.zWallTop],
       [first.r[0], first.r[1], first.zRoadTop]
     );
     const last = prevR[prevR.length - 1];
-    pushQuad(
+    pushQuadTo(
+      cbPos, cbUv, cbIdx,
       [last.r[0], last.r[1], last.zRoadBot],
       [last.w[0], last.w[1], last.zWallBot],
       [last.w[0], last.w[1], last.zWallTop],
@@ -895,6 +943,12 @@ function buildReferenceHouse({ group, furnitureGroup, sampleElev, sampleRoadElev
     cornerWalkMesh.receiveShadow = true;
     cornerWalkMesh.castShadow = true;
     houseGroup.add(cornerWalkMesh);
+
+    const cornerCurbMesh = new THREE.Mesh(buildGeometryFromBuffers(cbPos, cbUv, null, cbIdx), curbMat);
+    cornerCurbMesh.name = 'meiofio_esquina_periquito_tv_pardal';
+    cornerCurbMesh.receiveShadow = true;
+    cornerCurbMesh.castShadow = true;
+    houseGroup.add(cornerCurbMesh);
   }
 
   // Padrão de entrada CEMIG real (Rua Periquito, face externa do muro entre portão social e antena parabólica)
@@ -2612,8 +2666,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const yellowMesh = new THREE.Mesh(
       buildGeometryFromBuffers(yellowPos, null, null, yellowIdx),
       new THREE.MeshStandardMaterial({
-        color: 0xf4d638,
-        roughness: 0.55,
+        color: 0xdcb336,
+        roughness: 0.72,
         polygonOffset: true,
         polygonOffsetFactor: -5,
         polygonOffsetUnits: -5,
@@ -2626,8 +2680,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     const whiteMesh = new THREE.Mesh(
       buildGeometryFromBuffers(whitePos, null, null, whiteIdx),
       new THREE.MeshStandardMaterial({
-        color: 0xf8fafc,
-        roughness: 0.55,
+        color: 0xdce1e5,
+        roughness: 0.72,
         polygonOffset: true,
         polygonOffsetFactor: -5,
         polygonOffsetUnits: -5,
@@ -2885,7 +2939,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const zRoad = sampleRoadElev(curr.x, curr.y) + 0.258;
         const zApronIn = zRoad + curbHeightAt(curr.x, curr.y) + 0.004;
         const zApronOut = Math.max(zApronIn - 0.015, Math.min(zApronIn + 0.05, sampleRoadElev(ax, ay) + 0.285));
-        if (zApronOut - sampleElev(ax, ay) > 1.85) continue;
+        if (zApronOut - sampleElev(ax, ay) > 2.85) continue;
         const zSkirt = Math.max(zApronOut - 0.22, Math.min(zApronOut - 0.14, sampleRoadElev(ax, ay) - 0.10));
         const sBase = sidewalkPos.length / 3;
         sidewalkPos.push(
@@ -2937,9 +2991,9 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
           sidewalkIdx.push(sa, sb, sb + 1, sa, sb + 1, sa + 1);
           sidewalkIdx.push(sa + 1, sb + 1, sb + 2, sa + 1, sb + 2, sa + 2);
           // Contenção de concreto sob borda de calçada elevada em encosta
-          const tA = sampleElev(apA.ax, apA.ay);
-          const tB = sampleElev(apB.ax, apB.ay);
-          if (apA.zSkirt - tA > 0.22 || apB.zSkirt - tB > 0.22) {
+          const tA = sampleElev(apA.ax, apA.ay) - 0.55;
+          const tB = sampleElev(apB.ax, apB.ay) - 0.55;
+          if (apA.zSkirt - tA > 0.18 || apB.zSkirt - tB > 0.18) {
             const nearRoad = findNearestRoadForPoint(apA.ax, apA.ay);
             appendRetainingSkirtQuad(apA.ax, apA.ay, apA.zSkirt, apB.ax, apB.ay, apB.zSkirt, tA, tB, apA.d, apB.d, 7.5, nearRoad?.streetName || '');
           }
@@ -2958,8 +3012,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       shouldEmitAt: (mx, my) => {
         if (isOnAnyRoadAsphalt(mx, my, 0.02)) return false;
         if (isInsideCrossing(mx, my)) return false;
-        // Boca da Travessa Pardal × Rua Periquito (evita blocos brancos inclinados em V sobre a pista)
-        if (Math.hypot(mx + 215.2, my - 196.4) < 5.0) return false;
+        // Boca da Travessa Pardal × Rua Periquito (coberta pela calçada sólida da esquina, evita blocos soltos na pista)
+        if (Math.hypot(mx + 215.2, my - 196.4) < 6.8) return false;
         return true;
       },
     });
@@ -3860,6 +3914,8 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   const customTvPardalEntries = new Map();
   const customExpansaoEntries = new Map();
   const customRuaHaitiEntries = new Map();
+  const customRuaPeriquitoEntries = new Map();
+  const customPracaTucanoEntries = new Map();
   let bIdxCounter = 0;
   for (const bEntry of parsedBuildings) {
     const {
@@ -3899,6 +3955,16 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     }
     if (CUSTOM_RUA_HAITI_BIDS.has(bId)) {
       customRuaHaitiEntries.set(bId, bEntry);
+      bIdxCounter++;
+      continue;
+    }
+    if (CUSTOM_RUA_PERIQUITO_BIDS.has(bId)) {
+      customRuaPeriquitoEntries.set(bId, bEntry);
+      bIdxCounter++;
+      continue;
+    }
+    if (CUSTOM_PRACA_TUCANO_BIDS.has(bId)) {
+      customPracaTucanoEntries.set(bId, bEntry);
       bIdxCounter++;
       continue;
     }
@@ -4573,6 +4639,25 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     buildingRegistry,
     pickEntries,
     entryByBid: customRuaHaitiEntries,
+  });
+
+  onProgress?.('Detalhando Rua Periquito, Praça João de Barro e Rua Tucano...', 84);
+  await yieldUi();
+  buildRuaPeriquitoShowcase({
+    group,
+    sampleElev: sampleRoadElev,
+    allFrontWalls,
+    buildingRegistry,
+    pickEntries,
+    entryByBid: customRuaPeriquitoEntries,
+  });
+  buildPracaTucanoShowcase({
+    group,
+    sampleElev: sampleRoadElev,
+    allFrontWalls,
+    buildingRegistry,
+    pickEntries,
+    entryByBid: customPracaTucanoEntries,
   });
 
   const wallMat = new THREE.MeshStandardMaterial({
@@ -5873,10 +5958,17 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
   storeSignsGroup.name = 'letreiros_estabelecimentos';
   const signPlaces = [];
   const usedStoreWall = new Set();
+  const customSignedStoreKeys = new Set([
+    'acougue pedreira',
+    'comercial moraes',
+    'espaco fashion',
+    'panificadora bom gosto',
+  ]);
   for (const up of unifiedPlaces) {
     if (signPlaces.length >= 64) break;
     if (!up.wall || usedStoreWall.has(up.wall.id)) continue;
     if (up.source === 'street_view' || up.wall?.isCustom3D) continue;
+    if (customSignedStoreKeys.has(normalizeNameKey(up.name))) continue;
     usedStoreWall.add(up.wall.id);
     signPlaces.push(up);
   }
@@ -6442,7 +6534,7 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     furnitureGroup.add(poleInst, crossarmInst, bulbInst, haloInst);
     if (xfmrInst) furnitureGroup.add(xfmrInst);
 
-    // Fiação Aérea Dupla CEMIG entre postes consecutivos
+    // Fiação Aérea em catenária suave (4 segmentos) sem atravessar edificações
     const cableVerts = [];
     const wireTiers = [
       { zOff: 5.82, side: 0.44, sag: 0.42 },
@@ -6455,17 +6547,17 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
         const b = wayPoles[i + 1];
         const dist = Math.hypot(b.x - a.x, b.y - a.y);
         if (dist < 4 || dist > 62) continue;
+        if (!isCableSpanClearOfBuildings(a, b, isInsideBuilding, { pad: 0.25 })) continue;
         for (const wt of wireTiers) {
-          const ax = a.x + a.nx * wt.side;
-          const ay = a.y + a.ny * wt.side;
-          const az = a.z + wt.zOff;
-          const bx = b.x + b.nx * wt.side;
-          const by = b.y + b.ny * wt.side;
-          const bz = b.z + wt.zOff;
-          const mx = (ax + bx) * 0.5;
-          const my = (ay + by) * 0.5;
-          const mz = (az + bz) * 0.5 - wt.sag;
-          cableVerts.push(ax, ay, az, mx, my, mz, mx, my, mz, bx, by, bz);
+          const pts = sampleCatenarySpan(
+            { x: a.x + a.nx * wt.side, y: a.y + a.ny * wt.side, z: a.z + wt.zOff },
+            { x: b.x + b.nx * wt.side, y: b.y + b.ny * wt.side, z: b.z + wt.zOff },
+            wt.sag,
+            4
+          );
+          for (let s = 0; s < pts.length - 1; s++) {
+            cableVerts.push(pts[s].x, pts[s].y, pts[s].z, pts[s + 1].x, pts[s + 1].y, pts[s + 1].z);
+          }
         }
       }
     }
@@ -6474,10 +6566,233 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
       cableGeo.setAttribute('position', new THREE.Float32BufferAttribute(cableVerts, 3));
       const cableLines = new THREE.LineSegments(
         cableGeo,
-        new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.65 })
+        new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.55 })
       );
       cableLines.name = 'fios_energia';
       furnitureGroup.add(cableLines);
+    }
+  }
+
+  // ── 6B-2. Realismo Viário Instanciado: Bocas de Lobo, Bueiros, Rampas, Placas & Lixeiras ──
+  {
+    const dummy = new THREE.Object3D();
+
+    // 1. Bocas de lobo / grelhas de drenagem pluvial junto às sarjetas
+    const drainSpecs = computeStormDrainPlacements(allCurbBlocks, crosswalkCenters, {
+      minSpacingM: 28,
+      crossingClearM: 4.5,
+      maxDrains: 140,
+    });
+    if (drainSpecs.length) {
+      const grateCanvas = document.createElement('canvas');
+      grateCanvas.width = 128;
+      grateCanvas.height = 64;
+      const gCtx = grateCanvas.getContext('2d');
+      gCtx.fillStyle = '#1b1f24';
+      gCtx.fillRect(0, 0, 128, 64);
+      gCtx.fillStyle = '#4e555e';
+      gCtx.fillRect(0, 0, 128, 6);
+      gCtx.fillRect(0, 58, 128, 6);
+      for (let x = 0; x < 128; x += 14) {
+        gCtx.fillStyle = '#5a626c';
+        gCtx.fillRect(x, 4, 6, 56);
+      }
+      const grateTex = new THREE.CanvasTexture(grateCanvas);
+      grateTex.colorSpace = THREE.SRGBColorSpace;
+      const grateMat = new THREE.MeshStandardMaterial({
+        map: grateTex,
+        roughness: 0.58,
+        metalness: 0.52,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      const grateInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.44, 0.04), grateMat, drainSpecs.length);
+      grateInst.name = 'bocas_de_lobo';
+      grateInst.receiveShadow = true;
+      drainSpecs.forEach((ds, i) => {
+        const zG = sampleRoadElev(ds.x, ds.y) + 0.275;
+        dummy.position.set(ds.x, ds.y, zG);
+        dummy.rotation.set(0, -ds.slopeTilt, ds.yaw);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        grateInst.setMatrixAt(i, dummy.matrix);
+      });
+      grateInst.instanceMatrix.needsUpdate = true;
+      grateInst.computeBoundingSphere();
+      furnitureGroup.add(grateInst);
+    }
+
+    // 2. Tampas circulares de bueiro / poço de visita no asfalto
+    const mhSpecs = computeManholePlacements(urbanWayRoads, { minSpacingM: 42, maxCount: 110 });
+    if (mhSpecs.length) {
+      const mhCanvas = document.createElement('canvas');
+      mhCanvas.width = 128;
+      mhCanvas.height = 128;
+      const mCtx = mhCanvas.getContext('2d');
+      mCtx.fillStyle = '#3b4148';
+      mCtx.beginPath();
+      mCtx.arc(64, 64, 62, 0, Math.PI * 2);
+      mCtx.fill();
+      mCtx.strokeStyle = '#1f242a';
+      mCtx.lineWidth = 6;
+      mCtx.stroke();
+      mCtx.strokeStyle = '#5c646e';
+      mCtx.lineWidth = 2;
+      mCtx.beginPath();
+      mCtx.arc(64, 64, 44, 0, Math.PI * 2);
+      mCtx.stroke();
+      const mhTex = new THREE.CanvasTexture(mhCanvas);
+      mhTex.colorSpace = THREE.SRGBColorSpace;
+      const mhGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.03, 14);
+      mhGeo.rotateX(Math.PI * 0.5);
+      const mhMat = new THREE.MeshStandardMaterial({
+        map: mhTex,
+        roughness: 0.62,
+        metalness: 0.48,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+      });
+      const mhInst = new THREE.InstancedMesh(mhGeo, mhMat, mhSpecs.length);
+      mhInst.name = 'tampas_bueiro';
+      mhInst.receiveShadow = true;
+      mhSpecs.forEach((ms, i) => {
+        dummy.position.set(ms.x, ms.y, sampleRoadElev(ms.x, ms.y) + 0.312);
+        dummy.rotation.set(0, 0, ms.yaw);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mhInst.setMatrixAt(i, dummy.matrix);
+      });
+      mhInst.instanceMatrix.needsUpdate = true;
+      mhInst.computeBoundingSphere();
+      furnitureGroup.add(mhInst);
+    }
+
+    // 3. Rampas acessíveis de esquina junto às faixas de pedestres
+    const rampSpecs = computeCornerRampPlacements(crosswalkCenters, allCurbBlocks, {
+      maxDistM: 6.5,
+      minSepM: 3.2,
+    });
+    if (rampSpecs.length) {
+      const rampGeo = new THREE.BoxGeometry(1.18, 0.85, 0.14);
+      const rampMat = new THREE.MeshStandardMaterial({ color: 0xc2bdb2, roughness: 0.88 });
+      const rampInst = new THREE.InstancedMesh(rampGeo, rampMat, rampSpecs.length);
+      rampInst.name = 'rampas_acessibilidade';
+      rampInst.receiveShadow = true;
+      rampSpecs.forEach((rs, i) => {
+        const zR = sampleRoadElev(rs.x, rs.y) + 0.295;
+        dummy.position.set(rs.x + rs.ox * 0.25, rs.y + rs.oy * 0.25, zR);
+        dummy.rotation.set(0.14, 0, rs.yaw);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        rampInst.setMatrixAt(i, dummy.matrix);
+      });
+      rampInst.instanceMatrix.needsUpdate = true;
+      rampInst.computeBoundingSphere();
+      furnitureGroup.add(rampInst);
+    }
+
+    // 4. Placas azuis municipais de identificação de rua nas esquinas principais
+    const signSpecs = computeStreetSignPlacements(urbanWayRoads, {
+      minSpacingM: 42,
+      maxSigns: 44,
+      hitDistM: 6.0,
+    });
+    if (signSpecs.length) {
+      const signGroup = new THREE.Group();
+      signGroup.name = 'placas_ruas_esquina';
+      const postGeo = new THREE.CylinderGeometry(0.032, 0.038, 4.55, 8);
+      postGeo.rotateX(Math.PI * 0.5);
+      const collarGeo = new THREE.CylinderGeometry(0.095, 0.125, 0.65, 8);
+      collarGeo.rotateX(Math.PI * 0.5);
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x8b95a1, roughness: 0.48, metalness: 0.55 });
+      const collarMat = new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.90 });
+      const postInst = new THREE.InstancedMesh(postGeo, postMat, signSpecs.length);
+      const collarInst = new THREE.InstancedMesh(collarGeo, collarMat, signSpecs.length);
+      signSpecs.forEach((ss, i) => {
+        const zRoadS = sampleRoadElev(ss.x, ss.y) + 0.28;
+        const zTerrS = sampleElev(ss.x, ss.y);
+        const zTopS = zRoadS + 2.65;
+        const zBotS = Math.min(zRoadS, zTerrS) - 1.90;
+        const midZ = (zTopS + zBotS) * 0.5;
+        const hScale = Math.max(1.0, (zTopS - zBotS) / 4.55);
+        dummy.position.set(ss.x, ss.y, midZ);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, hScale);
+        dummy.updateMatrix();
+        postInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(ss.x, ss.y, Math.min(zRoadS, zTerrS) + 0.05);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        collarInst.setMatrixAt(i, dummy.matrix);
+
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const sCtx = c.getContext('2d');
+        sCtx.fillStyle = '#14448e';
+        sCtx.fillRect(0, 0, 256, 64);
+        sCtx.strokeStyle = '#ffffff';
+        sCtx.lineWidth = 4;
+        sCtx.strokeRect(4, 4, 248, 56);
+        sCtx.fillStyle = '#ffffff';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.font = '700 20px sans-serif';
+        const line1 = ss.primaryName.length > 22 ? ss.primaryName.slice(0, 22) : ss.primaryName;
+        sCtx.fillText(line1, 128, 32);
+        const sTex = new THREE.CanvasTexture(c);
+        sTex.colorSpace = THREE.SRGBColorSpace;
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.76, 0.035, 0.20),
+          new THREE.MeshStandardMaterial({ map: sTex, roughness: 0.36, metalness: 0.16 })
+        );
+        plate.position.set(ss.x, ss.y, zRoadS + 2.55);
+        plate.rotation.z = ss.yaw;
+        signGroup.add(plate);
+      });
+      postInst.instanceMatrix.needsUpdate = true;
+      postInst.computeBoundingSphere();
+      collarInst.instanceMatrix.needsUpdate = true;
+      collarInst.computeBoundingSphere();
+      signGroup.add(postInst, collarInst);
+      furnitureGroup.add(signGroup);
+    }
+
+    // 5. Lixeiras comunitárias metálicas junto a comércios e postes espaçados
+    const binSpecs = computeTrashBinPlacements(lampPositions, commercialPts, isInsideBuilding, {
+      minSpacingM: 32,
+      maxBins: 90,
+    });
+    if (binSpecs.length) {
+      const binPostGeo = new THREE.CylinderGeometry(0.025, 0.028, 1.05, 6);
+      binPostGeo.rotateX(Math.PI * 0.5);
+      const binBasketGeo = new THREE.BoxGeometry(0.46, 0.34, 0.42);
+      const binPostMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.52, metalness: 0.55 });
+      const binBasketMat = new THREE.MeshStandardMaterial({ color: 0x1e4e8c, roughness: 0.55, metalness: 0.24 });
+      const binPostInst = new THREE.InstancedMesh(binPostGeo, binPostMat, binSpecs.length);
+      const binBasketInst = new THREE.InstancedMesh(binBasketGeo, binBasketMat, binSpecs.length);
+      binPostInst.name = 'lixeiras_comunitarias_hastes';
+      binBasketInst.name = 'lixeiras_comunitarias';
+      binSpecs.forEach((bs, i) => {
+        const zB = sampleRoadElev(bs.x, bs.y) + 0.28;
+        dummy.position.set(bs.x, bs.y, zB + 0.52);
+        dummy.rotation.set(0, 0, bs.yaw);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        binPostInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(bs.x, bs.y, zB + 0.96);
+        dummy.updateMatrix();
+        binBasketInst.setMatrixAt(i, dummy.matrix);
+      });
+      binPostInst.instanceMatrix.needsUpdate = true;
+      binBasketInst.instanceMatrix.needsUpdate = true;
+      binPostInst.computeBoundingSphere();
+      binBasketInst.computeBoundingSphere();
+      furnitureGroup.add(binPostInst, binBasketInst);
     }
   }
 
@@ -7050,8 +7365,6 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     return false;
   };
   let geoportalLive = null;
-  let usingOfficialTrees = false;
-  let usingOfficialPoles = false;
   try {
     geoportalLive = await createGeoportalLiveLayers({
       renderer,
@@ -7064,13 +7377,11 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     });
     group.add(geoportalLive.root);
     // Quando os 1.888 pontos oficiais de árvore 1:1000 carregarem, ocultar fallback genérico para evitar sobreposição
-    usingOfficialTrees = (geoportalLive.counts?.arvores1k || 0) > 200;
-    if (usingOfficialTrees) {
+    if (geoportalLive.counts?.arvores1k > 200) {
       treesGroup.visible = false;
     }
     // Quando os postes oficiais 1:1000 classificados carregarem, ocultar postes procedurais duplicados
-    usingOfficialPoles = (geoportalLive.counts?.postes1k || 0) > 50;
-    if (usingOfficialPoles) {
+    if ((geoportalLive.counts?.postes1k || 0) > 50) {
       const dupNames = new Set([
         'postes_concreto',
         'postes_cruzetas',
@@ -7120,8 +7431,6 @@ export async function buildUrbanWorld({ renderer, terrain, onProgress }) {
     buildingPickMesh,
     gisData,
     geoportalLive,
-    usingOfficialTrees,
-    usingOfficialPoles,
     houseCatalog,
     urbanAudit: buildUrbanAuditReport({
       retainingHits: auditRetainingHits,

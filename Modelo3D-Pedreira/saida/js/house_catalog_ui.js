@@ -1,5 +1,6 @@
 // Painel do Catálogo Oficial Numerado de Casas por Rua (Geoportal Itabira 230310 + CBGE + 1:1000)
 import { buildRealityInventory } from '/lib/reality_tracker.js';
+import { PERIQUITO_PARDAL_QUADRANTS } from '/lib/quadrant_audit.js';
 
 const STORAGE_KEY = 'pedreira_house_catalog_review_v1';
 
@@ -57,7 +58,11 @@ export function createHouseCatalogUI({
   const store = loadReviewStore();
   let syncState = 'local'; // 'local' | 'synced' | 'saving'
   let syncTimer = null;
-  let activeTab = 'casas'; // 'casas' | 'auditoria' | 'genericos'
+  let activeTab = 'casas'; // 'casas' | 'auditoria' | 'genericos' | 'aereo'
+  let aerialQuadId = 'Q3';
+  let aerialMode = 'sobreposto'; // 'lado' | 'sobreposto'
+  let aerialVersion = 'depois'; // 'antes' | 'depois'
+  let aerialOpacity = 55;
   let query = '';
   let statusFilter = 'todos';
   let onlyWithPhotos = false;
@@ -233,6 +238,9 @@ export function createHouseCatalogUI({
       <button type="button" role="tab" aria-selected="${activeTab === 'auditoria'}" class="cat-tab ${activeTab === 'auditoria' ? 'active' : ''}" data-cat-tab="auditoria">
         Auditoria (${auditIssues.length})
       </button>
+      <button type="button" role="tab" aria-selected="${activeTab === 'aereo'}" class="cat-tab ${activeTab === 'aereo' ? 'active' : ''}" data-cat-tab="aereo">
+        Aéreo (${PERIQUITO_PARDAL_QUADRANTS.length})
+      </button>
     </div>
   `;
   };
@@ -241,7 +249,7 @@ export function createHouseCatalogUI({
     bodyEl.querySelectorAll('[data-cat-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tab = btn.getAttribute('data-cat-tab');
-        if (tab === 'casas' || tab === 'auditoria' || tab === 'genericos') {
+        if (tab === 'casas' || tab === 'auditoria' || tab === 'genericos' || tab === 'aereo') {
           activeTab = tab;
           render();
         }
@@ -532,6 +540,131 @@ export function createHouseCatalogUI({
     });
   };
 
+  const QUADRANT_NOTES = {
+    Q1: [
+      { ok: true, text: 'Largura da Rua Periquito alinhada à ortofoto municipal (z20/z21).' },
+      { ok: true, text: 'Árvores de quintal adicionadas nas áreas verdes reais (oeste e leste).' },
+      { ok: false, text: 'Faixa leste do voo municipal z20 termina perto de x=-211 (fundo Esri z18).' },
+    ],
+    Q2: [
+      { ok: true, text: 'Declive e casas oficiais casando sobre as coberturas da ortofoto.' },
+      { ok: true, text: 'Asfalto suavizado sem bordas quadradas de remendo.' },
+    ],
+    Q3: [
+      { ok: true, text: 'Vão esquerdo da Travessa Pardal fechado com calçada contínua e contenção.' },
+      { ok: true, text: 'Haste da placa Rua Periquito ancorada com base de concreto (-1,9 m).' },
+      { ok: true, text: 'Remendos quadrados do asfalto substituídos por desgaste suave.' },
+      { ok: true, text: 'Palmeiras de quintal inseridas na mancha verde oeste confirmada na ortofoto.' },
+    ],
+    Q4: [
+      { ok: true, text: 'Acesso leste da Travessa Pardal alinhado com a BR-120.' },
+      { ok: false, text: 'Ortofoto municipal local encerra no limite oeste deste quadrante.' },
+    ],
+    Q5: [
+      { ok: true, text: 'Casas em reboco e tijolo aparente alinhadas com o eixo da Rua Periquito.' },
+      { ok: true, text: 'Vegetação de quintal adicionada no lado oeste conforme ortofoto.' },
+    ],
+    Q6: [
+      { ok: true, text: 'Entroncamento Rua Periquito × Rua Tucano alinhado sobre a foto aérea.' },
+      { ok: true, text: 'Calçadas e bueiros conferidos na curva sul.' },
+    ],
+  };
+
+  const renderAerialTab = () => {
+    if (countEl) {
+      countEl.textContent = `${PERIQUITO_PARDAL_QUADRANTS.length} quadrantes · 64×64 m`;
+    }
+    const q = PERIQUITO_PARDAL_QUADRANTS.find((it) => it.id === aerialQuadId) || PERIQUITO_PARDAL_QUADRANTS[2];
+    const base = `/diagnosticos/quadrantes_verticais/${aerialVersion}`;
+    const notes = QUADRANT_NOTES[q.id] || [];
+    const viewerHtml =
+      aerialMode === 'lado'
+        ? `<img src="${base}/${q.id}_lado_a_lado.png" alt="${esc(q.label)}" style="width:100%;border-radius:8px;border:1px solid rgba(255,255,255,0.12);display:block;" />`
+        : `
+          <div style="position:relative;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#0f172a;">
+            <img src="${base}/${q.id}_ortofoto.png" alt="Ortofoto ${esc(q.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" />
+            <img id="cat-aerial-3d-layer" src="${base}/${q.id}_3d_vertical.png" alt="3D ${esc(q.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:${aerialOpacity / 100};" />
+            <span id="cat-aerial-badge" style="position:absolute;top:6px;left:6px;background:rgba(15,23,42,0.82);color:#f8fafc;font-size:10px;padding:2px 6px;border-radius:4px;">Ortofoto ↔ 3D (${aerialOpacity}%)</span>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;color:#cbd5e1;margin-top:6px;">
+            <span>Ortofoto</span>
+            <input id="cat-aerial-opacity" type="range" min="0" max="100" value="${aerialOpacity}" style="flex:1;accent-color:#38bdf8;" />
+            <span>3D</span>
+          </label>
+        `;
+
+    let html = renderTabsHtml();
+    html += `
+      <div class="cat-toolbar" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+        <select id="cat-aerial-quad" class="ed-select" style="flex:1;min-width:150px;">
+          ${PERIQUITO_PARDAL_QUADRANTS.map((it) => `<option value="${it.id}" ${it.id === q.id ? 'selected' : ''}>${esc(it.label)}</option>`).join('')}
+        </select>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="cat-aerial-mode" class="sv-mini-btn" style="flex:1;">${aerialMode === 'lado' ? 'Ver sobreposto' : 'Ver lado a lado'}</button>
+          <button type="button" id="cat-aerial-ver" class="sv-mini-btn">${aerialVersion === 'depois' ? 'Depois' : 'Antes'}</button>
+        </div>
+      </div>
+      <div class="cat-audit-card selected" style="margin-bottom:8px;">
+        <div class="cat-audit-head">
+          <div class="cat-audit-title">${esc(q.label)}</div>
+          <span class="cat-audit-status audit-status-ok">${q.spanM}×${q.spanM} m</span>
+        </div>
+        <div class="cat-audit-meta">${esc(q.subtitle)} · Norte ↑</div>
+        <div style="margin-top:6px;">${viewerHtml}</div>
+        <div class="cat-audit-action-row" style="margin-top:8px;">
+          <span class="cat-audit-fix">${aerialVersion === 'depois' ? 'Versão após correções' : 'Versão antes das correções'}</span>
+          <button type="button" id="cat-aerial-go" class="sv-mini-btn cat-audit-go">Ir para local</button>
+        </div>
+      </div>
+      <div class="cat-audit-list">
+        ${notes
+          .map(
+            (n) => `
+          <div class="cat-audit-card">
+            <div class="cat-audit-head">
+              <div class="cat-audit-text">${esc(n.text)}</div>
+              <span class="cat-audit-status ${n.ok ? 'audit-status-ok' : 'audit-status-review'}">${n.ok ? 'OK' : 'Nota'}</span>
+            </div>
+          </div>`
+          )
+          .join('')}
+      </div>
+    `;
+
+    bodyEl.innerHTML = html;
+    bindTabClicks();
+    bodyEl.querySelector('#cat-aerial-quad')?.addEventListener('change', (e) => {
+      aerialQuadId = e.target.value;
+      render();
+    });
+    bodyEl.querySelector('#cat-aerial-mode')?.addEventListener('click', () => {
+      aerialMode = aerialMode === 'lado' ? 'sobreposto' : 'lado';
+      render();
+    });
+    bodyEl.querySelector('#cat-aerial-ver')?.addEventListener('click', () => {
+      aerialVersion = aerialVersion === 'depois' ? 'antes' : 'depois';
+      render();
+    });
+    bodyEl.querySelector('#cat-aerial-opacity')?.addEventListener('input', (e) => {
+      aerialOpacity = Number(e.target.value);
+      const layer = bodyEl.querySelector('#cat-aerial-3d-layer');
+      if (layer) layer.style.opacity = String(aerialOpacity / 100);
+      const badge = bodyEl.querySelector('#cat-aerial-badge');
+      if (badge) badge.textContent = `Ortofoto ↔ 3D (${aerialOpacity}%)`;
+    });
+    bodyEl.querySelector('#cat-aerial-go')?.addEventListener('click', () => {
+      const dbg = window.__pedreiraDebug;
+      const sc = q.streetCam;
+      if (dbg && sc) {
+        const cwx = sc.camLx, cwz = -sc.camLy;
+        const cwy = (dbg.getGroundY ? dbg.getGroundY(cwx, cwz) : 0) + sc.camDy;
+        const lwx = sc.lookLx, lwz = -sc.lookLy;
+        const lwy = (dbg.getGroundY ? dbg.getGroundY(lwx, lwz) : 0) + sc.lookDy;
+        dbg.setCamera(cwx, cwy, cwz, lwx, lwy, lwz);
+      }
+    });
+  };
+
   const render = () => {
     if (activeTab === 'auditoria') {
       renderAuditTab();
@@ -539,6 +672,10 @@ export function createHouseCatalogUI({
     }
     if (activeTab === 'genericos') {
       renderGenericsTab();
+      return;
+    }
+    if (activeTab === 'aereo') {
+      renderAerialTab();
       return;
     }
     const q = query.trim().toLowerCase();
@@ -796,7 +933,7 @@ export function createHouseCatalogUI({
       render();
     },
     openTab: (tab) => {
-      activeTab = tab === 'auditoria' ? 'auditoria' : tab === 'genericos' ? 'genericos' : 'casas';
+      activeTab = tab === 'auditoria' ? 'auditoria' : tab === 'genericos' ? 'genericos' : tab === 'aereo' ? 'aereo' : 'casas';
       drawerEl.classList.add('open');
       render();
     },

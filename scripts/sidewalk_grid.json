@@ -1,0 +1,162 @@
+{
+  "generatedAt": "2026-12-23T19:58:35.158Z",
+  "grid": {
+    "rows": 4,
+    "cols": 5,
+    "overlap": 0.15
+  },
+  "totalPolygons": 271,
+  "coveredPolygons": 271,
+  "worldBounds": {
+    "minX": -865.2,
+    "maxX": 255,
+    "minZ": -855.5,
+    "maxZ": 711.4
+  },
+  "sectors": [
+    {
+      "id": "setor_r0_c2",
+      "row": 0,
+      "col": 2,
+      "cx": -305.1,
+      "cz": -659.6,
+      "height": 450,
+      "sidewalkCount": 1
+    },
+    {
+      "id": "setor_r0_c3",
+      "row": 0,
+      "col": 3,
+      "cx": -81.1,
+      "cz": -659.6,
+      "height": 450,
+      "sidewalkCount": 8
+    },
+    {
+      "id": "setor_r0_c4",
+      "row": 0,
+      "col": 4,
+      "cx": 143,
+      "cz": -659.6,
+      "height": 450,
+      "sidewalkCount": 8
+    },
+    {
+      "id": "setor_r1_c1",
+      "row": 1,
+      "col": 1,
+      "cx": -529.1,
+      "cz": -267.9,
+      "height": 450,
+      "sidewalkCount": 17
+    },
+    {
+      "id": "setor_r1_c2",
+      "row": 1,
+      "col": 2,
+      "cx": -305.1,
+      "cz": -267.9,
+      "height": 450,
+      "sidewalkCount": 71
+    },
+    {
+      "id": "setor_r1_c3",
+      "row": 1,
+      "col": 3,
+      "cx": -81.1,
+      "cz": -267.9,
+      "height": 450,
+      "sidewalkCount": 64
+    },
+    {
+      "id": "setor_r1_c4",
+      "row": 1,
+      "col": 4,
+      "cx": 143,
+      "cz": -267.9,
+      "height": 450,
+      "sidewalkCount": 34
+    },
+    {
+      "id": "setor_r2_c1",
+      "row": 2,
+      "col": 1,
+      "cx": -529.1,
+      "cz": 123.8,
+      "height": 450,
+      "sidewalkCount": 44
+    },
+    {
+      "id": "setor_r2_c2",
+      "row": 2,
+      "col": 2,
+      "cx": -305.1,
+      "cz": 123.8,
+      "height": 450,
+      "sidewalkCount": 105
+    },
+    {
+      "id": "setor_r2_c3",
+      "row": 2,
+      "col": 3,
+      "cx": -81.1,
+      "cz": 123.8,
+      "height": 450,
+      "sidewalkCount": 76
+    },
+    {
+      "id": "setor_r2_c4",
+      "row": 2,
+      "col": 4,
+      "cx": 143,
+      "cz": 123.8,
+      "height": 450,
+      "sidewalkCount": 67
+    },
+    {
+      "id": "setor_r3_c0",
+      "row": 3,
+      "col": 0,
+      "cx": -753.1,
+      "cz": 515.5,
+      "height": 450,
+      "sidewalkCount": 5
+    },
+    {
+      "id": "setor_r3_c1",
+      "row": 3,
+      "col": 1,
+      "cx": -529.1,
+      "cz": 515.5,
+      "height": 450,
+      "sidewalkCount": 10
+    },
+    {
+      "id": "setor_r3_c2",
+      "row": 3,
+      "col": 2,
+      "cx": -305.1,
+      "cz": 515.5,
+      "height": 450,
+      "sidewalkCount": 25
+    },
+    {
+      "id": "setor_r3_c3",
+      "row": 3,
+      "col": 3,
+      "cx": -81.1,
+      "cz": 515.5,
+      "height": 450,
+      "sidewalkCount": 20
+    },
+    {
+      "id": "setor_r3_c4",
+      "row": 3,
+      "col": 4,
+      "cx": 143,
+      "cz": 515.5,
+      "height": 450,
+      "sidewalkCount": 23
+    }
+  ]
+}

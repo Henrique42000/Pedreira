@@ -10,8 +10,8 @@ export const MIN_C = -735;
 export const MAX_C = 735;
 export const SPAN_C = MAX_C - MIN_C;
 
-export const SPAWN_LAT = -19.592591;
-export const SPAWN_LON = -43.195779;
+export const SPAWN_LAT = -19.59260;
+export const SPAWN_LON = -43.19589;
 export const SPAWN_X = (SPAWN_LON - LON0) * KX;
 export const SPAWN_Z = -(SPAWN_LAT - LAT0) * KY;
 

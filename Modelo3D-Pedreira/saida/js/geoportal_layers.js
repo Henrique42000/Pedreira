@@ -302,7 +302,14 @@ export async function createGeoportalLiveLayers({
   const isOnRoadClear = (x, y) => Boolean(isOnRoad && isOnRoad(x, y));
   // A calçada da esquina Travessa Pardal × Rua Periquito é modelada continuamente em urban.js (evita triângulos sobrepostos)
   const isCornerReplacedWalk = (x, y) => x >= -216.2 && x <= -208.0 && y >= 184.0 && y <= 199.4;
-  const isBlockedSidewalk = (x, y) => isOnRoadClear(x, y) || isProtected(x, y) || isCornerReplacedWalk(x, y);
+  // Os polígonos municipais de passeio encostam às fachadas e às vezes entram
+  // alguns centímetros nas pegadas. Recortar pela footprint evita piso de
+  // passeio atravessando paredes/garagens no modelo 3D.
+  const isBlockedSidewalk = (x, y) =>
+    isOnRoadClear(x, y) ||
+    isProtected(x, y) ||
+    isCornerReplacedWalk(x, y) ||
+    Boolean(isInsideBuilding && isInsideBuilding(x, y, 0.12));
 
   const postes1kGroup = new THREE.Group();
   postes1kGroup.name = 'gp_postes_1k';
@@ -754,7 +761,7 @@ export async function createGeoportalLiveLayers({
   let swCount = 0;
   let triCalcadasRemovidos = 0;
   const swOpts = {
-    relaxedBlock: true,
+    relaxedBlock: false,
     skirtDepth: 0.65,
     subdivideStep: 4.0,
     filterBadTris: true,

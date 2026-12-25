@@ -613,7 +613,7 @@
     .cat-badge { font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.03em; }
     .cat-conf-badge { display: inline-block; font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin: 3px 0 0 0; letter-spacing: 0.02em; }
     .cat-conf-dot { font-weight: 600; margin-left: 4px; }
-    .cat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; flex-shrink: 0; }
+    .cat-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; flex-shrink: 0; }
     .cat-tab { border: none; border-radius: 6px; padding: 5px 6px; background: transparent; color: #94a3b8; font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cat-tab:hover { color: #e2e8f0; }
     .cat-tab.active { background: rgba(56, 189, 248, 0.16); color: #f8fafc; }
@@ -650,6 +650,135 @@
       #catalog-drawer { top: 14px; bottom: 14px; }
       #route-search-wrap { right: 14px; top: 88px; }
     }
+
+    /* ── Circuito Pedreira GP · HUD de Corrida (zero backdrop-filter) ── */
+    .start-btn-race {
+      width: 100%; height: 42px; margin-top: 8px;
+      border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.55);
+      background: #dc2626; color: #fff; font-family: inherit;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .start-btn-race:hover { background: #b91c1c; }
+
+    #race-hud {
+      position: fixed; top: 14px; left: 14px; z-index: 22;
+      display: none; flex-direction: column; gap: 6px;
+      pointer-events: none;
+      background: rgba(11, 15, 24, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 10px 14px;
+      min-width: 196px;
+    }
+    #race-hud.visible { display: flex; }
+    .rh-top { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+    .rh-pos {
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 28px; font-weight: 700; color: #f59e0b; line-height: 1;
+    }
+    .rh-pos small { font-size: 14px; color: #94a3b8; font-weight: 600; }
+    .rh-lap {
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 16px; font-weight: 700; color: #f8fafc;
+    }
+    .rh-lap small { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; display: block; text-align: right; }
+    .rh-meta {
+      display: flex; justify-content: space-between; gap: 12px;
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 12px; color: #cbd5e1; border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 6px;
+    }
+    .rh-kicker { color: #94a3b8; font-size: 10px; margin-right: 4px; }
+
+    #race-banner {
+      position: fixed; left: 50%; top: 28%; transform: translateX(-50%);
+      z-index: 26; pointer-events: none;
+      font-family: 'JetBrains Mono', monospace; font-weight: 700;
+      font-size: clamp(38px, 6vw, 68px); letter-spacing: 0.04em; line-height: 1;
+      color: #f8fafc; background: rgba(9, 13, 22, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px; padding: 10px 26px;
+      text-shadow: 0 3px 16px rgba(0,0,0,0.8);
+      opacity: 0; transition: opacity 0.16s ease;
+      text-align: center;
+    }
+    #race-banner.visible { opacity: 1; }
+    #race-banner.accent-go { color: #22c55e; border-color: rgba(34, 197, 94, 0.45); }
+    #race-banner.accent-warn { color: #ef4444; font-size: clamp(18px, 2.8vw, 24px); border-color: rgba(239, 68, 68, 0.45); }
+    #race-banner.accent-gold { color: #f59e0b; border-color: rgba(245, 158, 11, 0.45); }
+
+    #race-gauge {
+      position: fixed; right: 14px; bottom: 16px; z-index: 22;
+      display: none; flex-direction: column; align-items: flex-end; gap: 6px;
+      pointer-events: none;
+      background: rgba(11, 15, 24, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 10px 14px; min-width: 186px;
+    }
+    #race-gauge.visible { display: flex; }
+    .rg-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; width: 100%; }
+    .rg-speed {
+      font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums;
+      font-size: 36px; font-weight: 700; color: #f8fafc; line-height: 1;
+    }
+    .rg-unit { font-size: 11px; color: #94a3b8; font-weight: 600; text-transform: uppercase; }
+    .rg-gear {
+      font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;
+      color: #f59e0b; margin-right: auto;
+    }
+    .rg-bar-wrap { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .rg-bar-fill { height: 100%; width: 45%; background: #38bdf8; transition: width 0.06s linear; }
+    .rg-bar-fill.drift { background: #f59e0b; }
+    .rg-bar-fill.boost { background: #22c55e; }
+    .rg-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      width: 100%; white-space: nowrap;
+      font-size: 10px; color: #94a3b8; font-weight: 600;
+    }
+
+    #race-modal {
+      position: fixed; inset: 0; z-index: 45;
+      display: none; align-items: center; justify-content: center; padding: 20px;
+      background: rgba(6, 10, 18, 0.72);
+    }
+    #race-modal.open { display: flex; }
+    .rm-card {
+      width: min(440px, 94vw);
+      background: rgba(14, 19, 30, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px; padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .rm-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #f59e0b; }
+    .rm-title { font-size: 24px; font-weight: 700; margin: 4px 0 12px; color: #f8fafc; }
+    .rm-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; }
+    .rm-table td { padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); color: #e2e8f0; }
+    .rm-table tr.is-player td { color: #38bdf8; font-weight: 700; }
+    .rm-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .rm-stat { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 8px 10px; }
+    .rm-stat-lbl { font-size: 10px; text-transform: uppercase; color: #94a3b8; }
+    .rm-stat-val { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+    .rm-actions { display: flex; gap: 10px; }
+    .rm-actions button {
+      flex: 1; height: 40px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16);
+      font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .rm-btn-primary { background: #dc2626; color: #fff; border-color: #dc2626 !important; }
+    .rm-btn-primary:hover { background: #b91c1c; }
+    .rm-btn-sec { background: rgba(255,255,255,0.08); color: #f8fafc; }
+    .rm-btn-sec:hover { background: rgba(255,255,255,0.14); }
+    .rm-record-note { font-size: 12px; color: #f59e0b; font-weight: 700; margin-bottom: 10px; }
+
+    body.racing-mode #route-search-wrap,
+    body.racing-mode #street-label { display: none !important; }
+    body.racing-mode #hud-wrap { opacity: 0.92; }
+    @media (max-width: 680px) {
+      #race-hud { min-width: 158px; padding: 8px 10px; }
+      .rh-pos { font-size: 22px; }
+      #race-gauge { min-width: 148px; padding: 8px 10px; }
+      .rg-speed { font-size: 28px; }
+      body.racing-mode #hud-wrap { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -678,11 +807,14 @@
     </div>
     <div id="mode-help">A pé: W/X anda, A/D desvia, Shift corre e arraste o mouse para olhar ao redor.</div>
     <button class="start-btn" id="enter-btn" type="button">Entrar a pé</button>
+    <button class="start-btn-race" id="btn-start-race" type="button" hidden>Correr no Circuito das Escolas (877 m · 3 voltas)</button>
     <div class="controls-grid">
       <div class="ctrl-row"><kbd>W</kbd><kbd>↑</kbd> Frente / Acelerar</div>
       <div class="ctrl-row"><kbd>X</kbd><kbd>↓</kbd> Ré / Frear</div>
       <div class="ctrl-row"><kbd>A</kbd><kbd>D</kbd> Lateral / Volante</div>
+      <div class="ctrl-row"><kbd>Espaço</kbd> Drift (carrega turbo)</div>
       <div class="ctrl-row"><kbd>Shift</kbd> Correr / Turbo</div>
+      <div class="ctrl-row"><kbd>C</kbd> Câmera do kart (4 vistas)</div>
       <div class="ctrl-row"><kbd>V</kbd> Trocar modo de visão</div>
       <div class="ctrl-row"><kbd>T</kbd> Tarde / Pôr do sol / Noite</div>
       <div class="ctrl-row"><kbd>M</kbd> Ligar / Silenciar som</div>
@@ -696,6 +828,50 @@
 </div>
 
 <div id="crosshair"><span class="h"></span><span class="v"></span></div>
+
+<div id="race-hud" aria-live="polite">
+  <div class="rh-top">
+    <div class="rh-pos" id="rh-pos">1º<small>/4</small></div>
+    <div class="rh-lap"><small>Volta</small><span id="rh-lap">1/3</span></div>
+  </div>
+  <div class="rh-meta">
+    <span><span class="rh-kicker">TEMPO</span><span id="rh-time">00:00.00</span></span>
+    <span><span class="rh-kicker">REC</span><span id="rh-rec">--:--.--</span></span>
+  </div>
+</div>
+
+<div id="race-banner" aria-live="assertive"></div>
+
+<div id="race-gauge">
+  <div class="rg-row">
+    <span class="rg-gear" id="rg-gear">1ª</span>
+    <span class="rg-speed" id="rg-speed">0</span>
+    <span class="rg-unit">km/h</span>
+  </div>
+  <div class="rg-bar-wrap"><div class="rg-bar-fill" id="rg-turbo-fill"></div></div>
+  <div class="rg-foot">
+    <span id="rg-turbo-lbl">TURBO · SHIFT</span>
+    <span id="rg-cam-lbl">Chase Próxima · C</span>
+  </div>
+</div>
+
+<div id="race-modal" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+  <div class="rm-card">
+    <div class="rm-kicker" id="rm-kicker">Circuito das Escolas · 877 m</div>
+    <div class="rm-title" id="rm-title">Corrida Pausada</div>
+    <div class="rm-record-note" id="rm-record-note" hidden>Novo recorde salvo!</div>
+    <table class="rm-table" id="rm-table" hidden></table>
+    <div class="rm-stats" id="rm-stats">
+      <div class="rm-stat"><div class="rm-stat-lbl">Tempo</div><div class="rm-stat-val" id="rm-time">00:00.00</div></div>
+      <div class="rm-stat"><div class="rm-stat-lbl">Melhor Volta</div><div class="rm-stat-val" id="rm-best">--:--.--</div></div>
+    </div>
+    <div class="rm-actions">
+      <button class="rm-btn-primary" id="rm-btn-primary" type="button" data-start="true">Retomar</button>
+      <button class="rm-btn-sec" id="rm-btn-restart" type="button">Reiniciar</button>
+      <button class="rm-btn-sec" id="rm-btn-free" type="button">Modo livre</button>
+    </div>
+  </div>
+</div>
 
 <div id="street-label">
   <div class="sl-label">Localização atual</div>
@@ -833,6 +1009,8 @@
       <option value="">Ir para local...</option>
     </select>
     <button class="hud-btn" id="btn-mode" type="button">Modo: A pé (V)</button>
+    <button class="hud-btn" id="btn-race" type="button">Circuito GP (G)</button>
+    <button class="hud-btn" id="btn-cam" type="button" hidden>Câmera (C)</button>
     <button class="hud-btn" id="btn-edit-mode" type="button">Editar Casas (B)</button>
     <button class="hud-btn" id="btn-catalog" type="button">Catálogo de Casas</button>
     <button class="hud-btn" id="btn-places" type="button">Comércios &amp; Fotos</button>
@@ -864,11 +1042,45 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MIN_C, SPAN_C, SPAWN_X, SPAWN_Z, threeToGPS, fixStreetName } from './js/geo.js';
 import { loadTerrainSystem, detectVegetationFromOrtho, ORTHO_RES } from './js/terrain.js';
 import { buildUrbanWorld } from './js/urban.js';
-import { createKartRig, createEngineAudio } from './js/kart.js';
+import {
+  createKartRig,
+  syncKartRigVisuals,
+  createKartParticles,
+  createRacingAudio,
+  KART_LIVERIES,
+} from './js/kart.js';
+import { buildCircuitScenery } from './js/circuit_props.js';
+import { applyCircuitRealFacades } from './js/circuit_real_facades.js';
+import {
+  buildPedreiraCircuit,
+  findClosestOnCircuit,
+  sampleCircuitAtS,
+  getGridSlots,
+  CIRCUIT_TOTAL_LAPS,
+} from '/lib/circuit_pedreira_gp.js';
+import {
+  createKartPhysicsState,
+  stepKartPhysics,
+  computeAiInput,
+  createRaceEngine,
+  startRace,
+  updateRacerProgress,
+  getRaceStandings,
+  formatRaceTime,
+  loadRaceRecords,
+  saveRaceRecord,
+  resolveKartVsKart,
+  resolveTrackCorridorSlide,
+} from '/lib/kart_race_physics.js';
 import { createAtmosphereSystem } from './js/atmosphere.js';
 import { createRouteVisuals } from './js/traffic.js';
 import { resizeImageToDataUrl } from './js/editor.js';
 import { createHouseCatalogUI } from './js/house_catalog_ui.js';
+import {
+  PERIQUITO_PARDAL_QUADRANTS,
+  tilesCoveringBox,
+  tileLocalRect,
+} from '/lib/quadrant_audit.js';
 import { PRACA_JB_TELEPORT } from '/lib/praca_joao_de_barro.js';
 import {
   PRACA_LUIZ_LOTT_TELEPORT,
@@ -940,6 +1152,31 @@ const mmLon        = document.getElementById('mm-lon');
 const mmAlt        = document.getElementById('mm-alt');
 const hudSpeedVal  = document.getElementById('hud-speed-val');
 const hudSpeedUnit = document.getElementById('hud-speed-unit');
+const btnStartRace = document.getElementById('btn-start-race');
+const btnRace      = document.getElementById('btn-race');
+const btnCam       = document.getElementById('btn-cam');
+const raceHud      = document.getElementById('race-hud');
+const rhPos        = document.getElementById('rh-pos');
+const rhLap        = document.getElementById('rh-lap');
+const rhTime       = document.getElementById('rh-time');
+const rhRec        = document.getElementById('rh-rec');
+const raceBanner   = document.getElementById('race-banner');
+const raceGauge    = document.getElementById('race-gauge');
+const rgGear       = document.getElementById('rg-gear');
+const rgSpeed      = document.getElementById('rg-speed');
+const rgTurboFill  = document.getElementById('rg-turbo-fill');
+const rgTurboLbl   = document.getElementById('rg-turbo-lbl');
+const rgCamLbl     = document.getElementById('rg-cam-lbl');
+const raceModal    = document.getElementById('race-modal');
+const rmKicker     = document.getElementById('rm-kicker');
+const rmTitle      = document.getElementById('rm-title');
+const rmRecordNote = document.getElementById('rm-record-note');
+const rmTable      = document.getElementById('rm-table');
+const rmTime       = document.getElementById('rm-time');
+const rmBest       = document.getElementById('rm-best');
+const rmBtnPrimary = document.getElementById('rm-btn-primary');
+const rmBtnRestart = document.getElementById('rm-btn-restart');
+const rmBtnFree    = document.getElementById('rm-btn-free');
 
 const chkSky           = document.getElementById('chk-sky');
 const chkOrtho         = document.getElementById('chk-ortho');
@@ -1145,8 +1382,28 @@ let urban = null;
 let terrain = null;
 let modelRoot = null;
 
-const car = createKartRig(scene, renderer);
-const engineAudio = createEngineAudio();
+const car = createKartRig(scene, renderer, KART_LIVERIES[0]);
+const engineAudio = createRacingAudio();
+const kartParticles = createKartParticles(scene);
+const pedreiraCircuit = buildPedreiraCircuit(2.0);
+let circuitScenery = null;
+
+// 3 Karts adversários (IA) com pinturas, capacetes e habilidades distintas
+const aiRacers = [
+  { id: 'ai_1', name: KART_LIVERIES[1].name, color: KART_LIVERIES[1].bodyHex, skill: 0.94, laneOffset: -0.78, circuitS: 0, rig: createKartRig(scene, renderer, KART_LIVERIES[1]), state: createKartPhysicsState() },
+  { id: 'ai_2', name: KART_LIVERIES[2].name, color: KART_LIVERIES[2].bodyHex, skill: 0.89, laneOffset: 0.74, circuitS: 0, rig: createKartRig(scene, renderer, KART_LIVERIES[2]), state: createKartPhysicsState() },
+  { id: 'ai_3', name: KART_LIVERIES[3].name, color: KART_LIVERIES[3].bodyHex, skill: 0.84, laneOffset: 0.0, circuitS: 0, rig: createKartRig(scene, renderer, KART_LIVERIES[3]), state: createKartPhysicsState() },
+];
+const raceEngine = createRaceEngine(pedreiraCircuit, ['player', ...aiRacers.map((a) => a.id)], CIRCUIT_TOTAL_LAPS);
+const playerPhys = createKartPhysicsState(SPAWN_X, SPAWN_Z, 0);
+let raceRecords = loadRaceRecords();
+let playerCircuitS = 0;
+let camMode = 0; // 0: Chase Próxima, 1: Cockpit, 2: Para-choque, 3: Chase Ampla
+const CAM_MODE_LABELS = ['Chase Próxima · C', 'Cockpit · C', 'Para-choque · C', 'Chase Ampla · C'];
+let camTrauma = 0;
+let bannerTimer = 0;
+let lastBannerText = '';
+let raceOrbitAngle = 0;
 
 function applyTimeOfDay(idx) {
   timeIndex = idx % TIMES_OF_DAY.length;
@@ -1220,13 +1477,181 @@ function findNearestRoadPoint(px, pz) {
 function placeCarOnRoad(preferredX = SPAWN_X, preferredZ = SPAWN_Z) {
   const best = findNearestRoadPoint(preferredX, preferredZ);
   if (best) {
-    car.position.set(best.x, sampleWorldY(best.x, best.z) + 0.32, best.z);
-    carState.heading = best.heading;
+    playerPhys.x = best.x;
+    playerPhys.z = best.z;
+    playerPhys.heading = best.heading;
   } else {
-    const onAsph = urban?.isOnAsphaltWorld(preferredX, preferredZ);
-    car.position.set(preferredX, sampleWorldY(preferredX, preferredZ) + (onAsph ? 0.32 : 0.06), preferredZ);
+    playerPhys.x = preferredX;
+    playerPhys.z = preferredZ;
   }
-  car.rotation.y = carState.heading;
+  playerPhys.speed = 0;
+  playerPhys.steering = 0;
+  playerPhys.slipAngle = 0;
+  playerPhys.driftActive = false;
+  carState.speed = 0;
+  carState.heading = playerPhys.heading;
+  syncKartRigVisuals(car, playerPhys, sampleWorldY(playerPhys.x, playerPhys.z) + (urban?.isOnAsphaltWorld(playerPhys.x, playerPhys.z) ? 0.28 : 0.04), elapsedTimeSec);
+}
+
+function showRaceBanner(text, duration = 1.6, accent = '') {
+  raceBanner.textContent = text;
+  raceBanner.className = 'visible' + (accent ? ` accent-${accent}` : '');
+  lastBannerText = text;
+  bannerTimer = duration;
+}
+
+function setCamMode(next) {
+  camMode = ((next % CAM_MODE_LABELS.length) + CAM_MODE_LABELS.length) % CAM_MODE_LABELS.length;
+  rgCamLbl.textContent = CAM_MODE_LABELS[camMode];
+  // Esconde capacete/tronco na vista Cockpit para evitar qualquer recorte na câmera
+  if (car.userData?.driver) {
+    car.userData.driver.visible = camMode !== 1;
+  }
+}
+
+function setRaceBodyState() {
+  if (!isExploring) document.body.dataset.state = 'title';
+  else if (raceEngine.phase === 'paused') document.body.dataset.state = 'paused';
+  else if (raceEngine.phase === 'finished') document.body.dataset.state = 'gameover';
+  else document.body.dataset.state = 'playing';
+}
+
+function positionGridKarts() {
+  const slots = getGridSlots(pedreiraCircuit, 4);
+  // Jogador larga em P4 (mais emocionante) ou P3? Slot 3 -> P4 para ultrapassagens!
+  const playerSlot = slots[3];
+  playerPhys.x = playerSlot.x;
+  playerPhys.z = playerSlot.z;
+  playerPhys.heading = playerSlot.heading;
+  playerPhys.speed = 0;
+  playerPhys.steering = 0;
+  playerPhys.slipAngle = 0;
+  playerPhys.driftActive = false;
+  playerPhys.driftTime = 0;
+  playerPhys.turboEnergy = 55;
+  playerPhys.turboActive = false;
+  playerPhys.miniBoostTimer = 0;
+  playerPhys.pitch = 0;
+  playerPhys.roll = 0;
+  playerPhys.suspBounce = 0;
+  playerPhys.suspVel = 0;
+  playerCircuitS = playerSlot.s;
+  carState.speed = 0;
+  carState.heading = playerSlot.heading;
+  const py = sampleWorldY(playerPhys.x, playerPhys.z) + (urban?.isOnAsphaltWorld(playerPhys.x, playerPhys.z) ? 0.28 : 0.04);
+  syncKartRigVisuals(car, playerPhys, py, elapsedTimeSec);
+  car.visible = true;
+
+  aiRacers.forEach((ai, idx) => {
+    const slot = slots[idx];
+    ai.state = createKartPhysicsState(slot.x, slot.z, slot.heading);
+    ai.state.turboEnergy = 40;
+    ai.circuitS = slot.s;
+    const ay = sampleWorldY(slot.x, slot.z) + (urban?.isOnAsphaltWorld(slot.x, slot.z) ? 0.28 : 0.04);
+    syncKartRigVisuals(ai.rig, ai.state, ay, elapsedTimeSec);
+    ai.rig.visible = true;
+  });
+
+  // Posiciona câmera imediatamente atrás do grid sem voo longo
+  const fx = -Math.sin(playerSlot.heading);
+  const fz = -Math.cos(playerSlot.heading);
+  camera.position.set(playerSlot.x - fx * 3.8, py + 1.85, playerSlot.z - fz * 3.8);
+  camera.lookAt(playerSlot.x + fx * 12, py + 1.0, playerSlot.z + fz * 12);
+}
+
+function enterCircuitRace() {
+  if (document.pointerLockElement) {
+    fallbackExploreActive = true;
+    document.exitPointerLock();
+  }
+  raceModal.classList.remove('open');
+  if (travelMode !== 'drive') {
+    travelMode = 'drive';
+  }
+  fallbackExploreActive = true;
+  syncExploreUI(true);
+  kartParticles.clearSkids();
+  positionGridKarts();
+  startRace(raceEngine);
+  setCamMode(0);
+  hudWrap.classList.add('collapsed');
+  btnCollapse.textContent = '▴ Mostrar painel (H)';
+  document.body.classList.add('racing-mode');
+  raceHud.classList.add('visible');
+  raceGauge.classList.add('visible');
+  rhRec.textContent = formatRaceTime(raceRecords.bestLap);
+  btnRace.textContent = 'Reiniciar GP (G)';
+  btnCam.hidden = false;
+  updateModeUI();
+  setRaceBodyState();
+  // Liga som automaticamente ao iniciar corrida (botão M continua alternando)
+  engineAudio.setEnabled(true);
+  btnSound.textContent = 'Som: On (M)';
+  btnSound.classList.add('active');
+  showRaceBanner('3', 1.0, 'gold');
+}
+
+function exitRaceToFreeDrive() {
+  raceModal.classList.remove('open');
+  raceEngine.phase = 'free';
+  document.body.classList.remove('racing-mode');
+  raceHud.classList.remove('visible');
+  hudWrap.classList.remove('collapsed');
+  btnCollapse.textContent = '▾ Ocultar painel (H)';
+  for (const ai of aiRacers) ai.rig.visible = false;
+  btnRace.textContent = 'Circuito GP (G)';
+  raceBanner.className = '';
+  setRaceBodyState();
+}
+
+function openPauseModal() {
+  if (raceEngine.phase !== 'racing' && raceEngine.phase !== 'countdown') return;
+  raceEngine.phase = 'paused';
+  if (document.pointerLockElement) {
+    fallbackExploreActive = true;
+    document.exitPointerLock();
+  }
+  rmKicker.textContent = 'Circuito das Escolas · 877 m';
+  rmTitle.textContent = 'Corrida Pausada';
+  rmRecordNote.hidden = true;
+  rmTable.hidden = true;
+  rmTime.textContent = formatRaceTime(raceEngine.raceTime);
+  rmBest.textContent = formatRaceTime(raceEngine.racers.get('player')?.bestLapTime);
+  rmBtnPrimary.textContent = 'Retomar';
+  raceModal.classList.add('open');
+  setRaceBodyState();
+}
+
+function openFinishModal() {
+  raceEngine.phase = 'finished';
+  raceOrbitAngle = 0;
+  const pRec = raceEngine.racers.get('player');
+  const standings = getRaceStandings(raceEngine);
+  const posIdx = standings.findIndex((s) => s.id === 'player') + 1;
+  const saved = saveRaceRecord({ bestLap: pRec?.bestLapTime, bestTotal: pRec?.finishTime });
+  raceRecords = saved.records;
+
+  rmKicker.textContent = 'Fim de Corrida · Circuito das Escolas';
+  rmTitle.textContent = posIdx === 1 ? 'Vitória! 1º Lugar!' : `Chegada: ${posIdx}º Lugar`;
+  rmRecordNote.hidden = !(saved.newBestLap || saved.newBestTotal);
+  rmRecordNote.textContent = saved.newBestTotal
+    ? 'Novo recorde de tempo total salvo!'
+    : 'Novo recorde de melhor volta salvo!';
+
+  rmTable.hidden = false;
+  rmTable.innerHTML = standings
+    .map((r, i) => {
+      const nm = r.id === 'player' ? KART_LIVERIES[0].name : (aiRacers.find((a) => a.id === r.id)?.name || r.id);
+      const tStr = r.finished ? formatRaceTime(r.finishTime) : `Volta ${r.lap}/${CIRCUIT_TOTAL_LAPS}`;
+      return `<tr class="${r.id === 'player' ? 'is-player' : ''}"><td>${i + 1}º</td><td>${nm}</td><td style="text-align:right">${tStr}</td></tr>`;
+    })
+    .join('');
+  rmTime.textContent = formatRaceTime(pRec?.finishTime);
+  rmBest.textContent = formatRaceTime(pRec?.bestLapTime);
+  rmBtnPrimary.textContent = 'Correr novamente';
+  raceModal.classList.add('open');
+  setRaceBodyState();
+  engineAudio.playFinishFanfare();
 }
 
 // ── População do Seletor Categorizado ("Ir para local...") ───────────────────
@@ -1890,25 +2315,77 @@ async function initScene() {
     applyTimeOfDay(timeIndex);
     triggerStreetViewStream(SPAWN_X, SPAWN_Z, true);
 
+    setProg('Montando Circuito das Escolas (877 m)...', 90);
+    circuitScenery = buildCircuitScenery({
+      scene,
+      renderer,
+      circuit: pedreiraCircuit,
+      sampleWorldY,
+      isOnAsphaltWorld: (x, z) => urban?.isOnAsphaltWorld?.(x, z),
+    });
+
+    setProg('Aplicando fachadas reais do Street View no circuito...', 92);
+    applyCircuitRealFacades({
+      scene,
+      renderer,
+      sampleWorldY,
+      circuit: pedreiraCircuit,
+      isOnAsphaltWorld: (x, z) => urban?.isOnAsphaltWorld?.(x, z),
+    }).then((res) => {
+      window.__circuitFacadesResult = res;
+    }).catch(() => {});
+
     setProg('Compondo ortofoto real 4K de Itabira...', 94);
     terrain.composeOrthophoto((orthoCanvas) => {
       const samplePixels = terrain.getOrthoSamplePixels?.() || null;
       urban.applyOrthoRoofRealism?.(orthoCanvas);
-      if (!urban.usingOfficialTrees) {
-        const spots = detectVegetationFromOrtho(
-          orthoCanvas,
-          terrain.sampleElev,
-          urban.isSpotBlocked,
-          1100,
-          samplePixels
-        );
-        urban.plantTreesFromSpots(spots);
-      }
+      const spots = detectVegetationFromOrtho(
+        orthoCanvas,
+        terrain.sampleElev,
+        urban.isSpotBlocked,
+        1100,
+        samplePixels
+      );
+      urban.plantTreesFromSpots(spots);
     });
 
     progEl.style.width = '100%';
     loadEl.classList.add('hidden');
     startEl.classList.remove('hidden');
+    setRaceBodyState();
+
+    // Suporte a ?autostart=race ou ?autostart=kart (e ?raceS=<metros> / ?cam=<0..3> para inspeção da rota)
+    const qs = new URLSearchParams(window.location.search);
+    const auto = qs.get('autostart');
+    if (auto === 'race') {
+      enterCircuitRace();
+      const raceSParam = Number(qs.get('raceS'));
+      if (Number.isFinite(raceSParam) && raceSParam > 0) {
+        const pt = sampleCircuitAtS(pedreiraCircuit, raceSParam);
+        playerPhys.x = pt.x;
+        playerPhys.z = pt.z;
+        playerPhys.heading = pt.heading;
+        playerCircuitS = pt.s;
+        raceEngine.phase = 'racing';
+        const py = sampleWorldY(pt.x, pt.z) + (urban?.isOnAsphaltWorld(pt.x, pt.z) ? 0.28 : 0.04);
+        syncKartRigVisuals(car, playerPhys, py, elapsedTimeSec);
+        const fx = -Math.sin(pt.heading);
+        const fz = -Math.cos(pt.heading);
+        camera.position.set(pt.x - fx * 3.8, py + 1.65, pt.z - fz * 3.8);
+        camera.lookAt(pt.x + fx * 12, py + 0.9, pt.z + fz * 12);
+      }
+      const camParam = qs.get('cam');
+      if (camParam !== null && Number.isFinite(Number(camParam))) {
+        setCamMode(Number(camParam));
+      }
+    } else if (auto === 'kart') {
+      setTravelMode('drive');
+      fallbackExploreActive = true;
+      syncExploreUI(true);
+    } else if (auto === '1') {
+      fallbackExploreActive = true;
+      syncExploreUI(true);
+    }
   } catch (err) {
     console.error('Erro ao montar o bairro:', err);
     loadStatus.textContent = 'Não foi possível carregar os dados do bairro.';
@@ -1951,37 +2428,19 @@ chkSigns.addEventListener('change', () => {
   if (urban?.layers?.signsGroup) urban.layers.signsGroup.visible = chkSigns.checked;
 });
 chkTrees.addEventListener('change', () => {
-  const show = chkTrees.checked;
-  if (urban?.layers?.arvores1kGroup) {
-    urban.layers.arvores1kGroup.visible = show;
-    if (urban?.layers?.treesGroup) urban.layers.treesGroup.visible = show && !urban.usingOfficialTrees;
-  } else if (urban?.layers?.treesGroup) {
-    urban.layers.treesGroup.visible = show;
-  }
+  if (urban?.layers?.treesGroup) urban.layers.treesGroup.visible = chkTrees.checked;
 });
 chkCurbs.addEventListener('change', () => {
-  const show = chkCurbs.checked;
-  if (urban?.layers?.curbMesh) urban.layers.curbMesh.visible = show;
-  if (urban?.layers?.passeios1kGroup) urban.layers.passeios1kGroup.visible = show;
+  if (urban?.layers?.curbMesh) urban.layers.curbMesh.visible = chkCurbs.checked;
 });
 chkFurniture.addEventListener('change', () => {
-  const show = chkFurniture.checked;
-  if (urban?.layers?.furnitureGroup) urban.layers.furnitureGroup.visible = show;
-  if (urban?.layers?.postes1kGroup) urban.layers.postes1kGroup.visible = show;
-  if (urban?.layers?.muros1kGroup) urban.layers.muros1kGroup.visible = show;
-  if (urban?.layers?.equipamentos1kGroup) urban.layers.equipamentos1kGroup.visible = show;
+  if (urban?.layers?.furnitureGroup) urban.layers.furnitureGroup.visible = chkFurniture.checked;
 });
 chkHydro.addEventListener('change', () => {
-  const show = chkHydro.checked;
-  if (urban?.layers?.hidrografiaGroup) urban.layers.hidrografiaGroup.visible = show;
-  if (urban?.layers?.saaeGroup) urban.layers.saaeGroup.visible = show;
-  if (urban?.layers?.drenagem1kGroup) urban.layers.drenagem1kGroup.visible = show;
+  if (urban?.layers?.hidrografiaGroup) urban.layers.hidrografiaGroup.visible = chkHydro.checked;
 });
 chkEnergiaGis.addEventListener('change', () => {
-  const show = chkEnergiaGis.checked;
-  if (urban?.layers?.energiaInfraGroup) urban.layers.energiaInfraGroup.visible = show;
-  if (urban?.layers?.energia10kGroup) urban.layers.energia10kGroup.visible = show;
-  if (urban?.layers?.postes1kGroup) urban.layers.postes1kGroup.visible = show;
+  if (urban?.layers?.energiaInfraGroup) urban.layers.energiaInfraGroup.visible = chkEnergiaGis.checked;
 });
 
 btnHousePhoto.addEventListener('click', () => {
@@ -2028,7 +2487,15 @@ function syncExploreUI(active) {
     streetLbl.classList.add('visible');
     miniMap.classList.add('visible');
     routeSearchWrap.classList.add('visible');
+    raceGauge.classList.toggle('visible', travelMode === 'drive');
+    btnCam.hidden = travelMode !== 'drive';
+    setRaceBodyState();
   } else {
+    raceGauge.classList.remove('visible');
+    raceHud.classList.remove('visible');
+    document.body.classList.remove('racing-mode');
+    raceModal.classList.remove('open');
+    setRaceBodyState();
     startEl.classList.remove('hidden');
     crosshair.classList.remove('visible');
     hudWrap.classList.remove('visible');
@@ -2255,21 +2722,26 @@ function updateModeUI() {
     startSub.textContent = 'Caminhe pelas ladeiras reais de Pedreira seguindo o relevo de 1 metro e as fachadas do Street View.';
     modeHelp.textContent = 'A pé: W/X anda, A/D desvia, Shift corre e arraste o mouse para olhar.';
     enterBtn.textContent = 'Entrar a pé';
+    btnStartRace.hidden = true;
     btnMode.textContent = 'Modo: A pé (V)';
   } else if (travelMode === 'drive') {
-    startTitle.textContent = 'Pilotar o Kart pelo Bairro';
-    startSub.textContent = 'Dirija pelas ruas oficiais do Geoportal respeitando o meio-fio alinhado ao asfalto.';
-    modeHelp.textContent = 'Kart: W acelera, X freia/ré, A/D esterça e Shift ativa turbo.';
-    enterBtn.textContent = 'Entrar no kart';
+    startTitle.textContent = 'Kart · Circuito das Escolas';
+    startSub.textContent = 'Corra no circuito real de 877 m passando pelas ruas das escolas (E.M. Pedreira, E.E. Bethânia e CEI) com fachadas reais, drift, turbo e 3 adversários.';
+    modeHelp.textContent = 'Kart: W acelera, X freia/ré, A/D esterça, Espaço drift, Shift turbo, C câmera e M som.';
+    enterBtn.textContent = 'Entrar em volta livre';
+    btnStartRace.hidden = false;
     btnMode.textContent = 'Modo: Kart (V)';
   } else {
     startTitle.textContent = 'Sobrevoar Pedreira (Vista Aérea)';
     startSub.textContent = 'Observe a ortofoto real de Itabira, os telhados 3D, o Campo do Pedreira e o relevo completo.';
     modeHelp.textContent = 'Vista Aérea: arraste o mouse para orbitar, WASD move e roda aproxima/afasta.';
     enterBtn.textContent = 'Entrar na vista aérea';
+    btnStartRace.hidden = true;
     btnMode.textContent = 'Modo: Aérea (V)';
   }
   crosshair.classList.toggle('visible', isExploring && travelMode === 'walk');
+  btnCam.hidden = !(isExploring && travelMode === 'drive');
+  raceGauge.classList.toggle('visible', isExploring && travelMode === 'drive');
 }
 
 function setTravelMode(nextMode) {
@@ -2278,6 +2750,7 @@ function setTravelMode(nextMode) {
   if (travelMode === 'drive' && nextMode !== 'drive') {
     carState.speed = 0;
     car.visible = false;
+    exitRaceToFreeDrive();
   }
 
   if (nextMode === 'drive') {
@@ -2288,7 +2761,8 @@ function setTravelMode(nextMode) {
     carState.heading = yaw;
     placeCarOnRoad(refX, refZ);
     car.visible = true;
-    camera.fov = 66;
+    setCamMode(0);
+    camera.fov = 64;
   } else if (nextMode === 'aerial') {
     if (document.pointerLockElement) document.exitPointerLock();
     fallbackExploreActive = isExploring;
@@ -2320,6 +2794,23 @@ btnMode.addEventListener('click', () => {
   const next = order[(order.indexOf(travelMode) + 1) % order.length];
   setTravelMode(next);
 });
+btnStartRace.addEventListener('click', enterCircuitRace);
+btnRace.addEventListener('click', enterCircuitRace);
+btnCam.addEventListener('click', () => {
+  setCamMode(camMode + 1);
+  btnCam.blur();
+});
+rmBtnPrimary.addEventListener('click', () => {
+  if (raceEngine.phase === 'paused') {
+    raceModal.classList.remove('open');
+    raceEngine.phase = 'racing';
+    setRaceBodyState();
+  } else {
+    enterCircuitRace();
+  }
+});
+rmBtnRestart.addEventListener('click', enterCircuitRace);
+rmBtnFree.addEventListener('click', exitRaceToFreeDrive);
 updateModeUI();
 
 btnTime.addEventListener('click', () => applyTimeOfDay(timeIndex + 1));
@@ -2328,6 +2819,8 @@ btnSound.addEventListener('click', () => {
   btnSound.textContent = on ? 'Som: On (M)' : 'Som: Off (M)';
   btnSound.classList.toggle('active', on);
 });
+window.addEventListener('pointerdown', () => engineAudio.unlock(), { passive: true });
+window.addEventListener('keydown', () => engineAudio.unlock(), { passive: true });
 btnCollapse.addEventListener('click', () => {
   const collapsed = hudWrap.classList.toggle('collapsed');
   btnCollapse.textContent = collapsed ? '▴ Mostrar painel (H)' : '▾ Ocultar painel (H)';
@@ -3274,6 +3767,85 @@ window.__pedreiraDebug = {
       nz: h.face?.normal ? Math.round(h.face.normal.z * 100) / 100 : null,
     }));
   },
+  getQuadrants: () => PERIQUITO_PARDAL_QUADRANTS,
+  captureOrthoTopDown: (cx, cy, spanM = 64, resPx = 1024) => {
+    const prevFog = scene.fog;
+    const prevW = renderer.domElement.width;
+    const prevH = renderer.domElement.height;
+    const prevPR = renderer.getPixelRatio();
+    const prevBg = scene.background;
+    const wx = cx;
+    const wz = -cy;
+    const wyGround = sampleWorldY(wx, wz);
+    const half = spanM * 0.5;
+    const oCam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 900);
+    oCam.up.set(0, 0, -1); // Norte para cima (+ly / -wz), Leste para direita (+lx / +wx)
+    oCam.position.set(wx, wyGround + 260, wz);
+    oCam.lookAt(wx, wyGround, wz);
+    oCam.updateProjectionMatrix();
+    oCam.updateMatrixWorld();
+
+    scene.fog = null;
+    updateSunShadowFocus(wx, wz, true);
+    renderer.setPixelRatio(1);
+    renderer.setSize(resPx, resPx, false);
+    renderer.render(scene, oCam);
+    const dataUrl = renderer.domElement.toDataURL('image/png');
+
+    scene.fog = prevFog;
+    scene.background = prevBg;
+    renderer.setPixelRatio(prevPR);
+    renderer.setSize(prevW / prevPR, prevH / prevPR, false);
+    renderFrame();
+    return dataUrl;
+  },
+  cropLocalOrtho: async (cx, cy, spanM = 64, resPx = 1024) => {
+    const c = document.createElement('canvas');
+    c.width = resPx;
+    c.height = resPx;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e242b';
+    ctx.fillRect(0, 0, resPx, resPx);
+
+    // Fundo de segurança com recorte do mosaico já carregado no terreno
+    if (terrain?.orthoCanvas) {
+      const oRes = terrain.orthoCanvas.width || ORTHO_RES;
+      const half = spanM * 0.5;
+      const sx = ((cx - half - MIN_C) / SPAN_C) * oRes;
+      const sy = ((MIN_C + SPAN_C - (cy + half)) / SPAN_C) * oRes;
+      const sw = (spanM / SPAN_C) * oRes;
+      ctx.drawImage(terrain.orthoCanvas, sx, sy, sw, sw, 0, 0, resPx, resPx);
+    }
+
+    const manifestResp = await fetch('/api/ortho-manifest').catch(() => null);
+    const manifest = manifestResp && manifestResp.ok ? await manifestResp.json() : { z20: [], z21: [] };
+    const z20Set = new Set((manifest.z20 || []).map(([x, y]) => `${x}_${y}`));
+    const z21Set = new Set((manifest.z21 || []).map(([x, y]) => `${x}_${y}`));
+
+    const loadImg = (url) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+
+    const box = { cx, cy, spanM, resPx };
+    const drawLayer = async (z, allowedSet) => {
+      const needed = tilesCoveringBox(cx, cy, spanM, z).filter(([x, y]) => allowedSet.has(`${x}_${y}`));
+      const imgs = await Promise.all(needed.map(([x, y]) => loadImg(`/api/ortho-tile/${z}/${x}/${y}`)));
+      needed.forEach(([x, y], i) => {
+        const img = imgs[i];
+        if (!img) return;
+        const r = tileLocalRect(x, y, z, box);
+        ctx.drawImage(img, r.sx, r.sy, r.sw + 0.5, r.sh + 0.5);
+      });
+    };
+
+    await drawLayer(20, z20Set);
+    await drawLayer(21, z21Set);
+    return c.toDataURL('image/png');
+  },
 };
 
 btnEditMode.addEventListener('click', () => setEditMode(!editMode));
@@ -3398,10 +3970,33 @@ const keys = {};
 document.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   keys[e.code] = true;
+  if (e.code === 'Space' && isExploring && travelMode === 'drive') {
+    e.preventDefault();
+  }
   if (e.code === 'KeyV') {
     const order = ['walk', 'drive', 'aerial'];
     setTravelMode(order[(order.indexOf(travelMode) + 1) % order.length]);
-  } else if (e.code === 'KeyB' && isExploring) {
+  } else if (e.code === 'KeyC' && isExploring && travelMode === 'drive') {
+    setCamMode(camMode + 1);
+  } else if (e.code === 'KeyG' && isExploring) {
+    enterCircuitRace();
+  } else if (e.code === 'KeyR' && isExploring && travelMode === 'drive') {
+    const near = findClosestOnCircuit(pedreiraCircuit, playerPhys.x, playerPhys.z, playerCircuitS);
+    playerPhys.x = near.sample.x;
+    playerPhys.z = near.sample.z;
+    playerPhys.heading = near.sample.heading;
+    playerPhys.speed = 0;
+    playerPhys.slipAngle = 0;
+    playerPhys.driftActive = false;
+  } else if (e.code === 'KeyP' && isExploring && travelMode === 'drive' && raceEngine.phase !== 'free') {
+    if (raceEngine.phase === 'paused') {
+      raceModal.classList.remove('open');
+      raceEngine.phase = 'racing';
+      setRaceBodyState();
+    } else {
+      openPauseModal();
+    }
+  } else if (e.code === 'KeyB' && isExploring && raceEngine.phase === 'free') {
     setEditMode(!editMode);
   } else if (e.code === 'KeyT') {
     applyTimeOfDay(timeIndex + 1);
@@ -3409,11 +4004,16 @@ document.addEventListener('keydown', (e) => {
     btnSound.click();
   } else if (e.code === 'KeyH') {
     btnCollapse.click();
+  } else if (e.code === 'Escape' && isExploring && travelMode === 'drive' && (raceEngine.phase === 'racing' || raceEngine.phase === 'countdown')) {
+    openPauseModal();
   } else if (e.code === 'Escape' && fallbackExploreActive) {
     fallbackExploreActive = false;
     isDraggingLook = false;
     syncExploreUI(false);
   }
+});
+window.addEventListener('blur', () => {
+  for (const k of Object.keys(keys)) keys[k] = false;
 });
 document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -3531,6 +4131,55 @@ function drawRadar(px, pz, headingRad, now) {
     radarCtx.fill();
   }
 
+  // Circuito das Escolas (877 m) no minimapa + marcadores das escolas
+  if (pedreiraCircuit?.samples?.length) {
+    radarCtx.strokeStyle = travelMode === 'drive' ? '#f59e0b' : 'rgba(245, 158, 11, 0.55)';
+    radarCtx.lineWidth = travelMode === 'drive' ? 3.2 : 1.8;
+    radarCtx.beginPath();
+    for (let i = 0; i < pedreiraCircuit.samples.length; i += 2) {
+      const sp = pedreiraCircuit.samples[i];
+      const sx = cx + (sp.x - mx) * scale;
+      const sy = cy - (-sp.z - my) * scale;
+      if (i === 0) radarCtx.moveTo(sx, sy);
+      else radarCtx.lineTo(sx, sy);
+    }
+    radarCtx.closePath();
+    radarCtx.stroke();
+    // Marcação das escolas próximas à rota
+    if (Array.isArray(pedreiraCircuit.schoolMarkers)) {
+      for (const sc of pedreiraCircuit.schoolMarkers) {
+        const sx = cx + (sc.x - mx) * scale;
+        const sy = cy - (-sc.z - my) * scale;
+        radarCtx.fillStyle = '#38bdf8';
+        radarCtx.strokeStyle = '#0f172a';
+        radarCtx.lineWidth = 1.2;
+        radarCtx.beginPath();
+        radarCtx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+        radarCtx.fill();
+        radarCtx.stroke();
+      }
+    }
+    // Marcação de largada/chegada
+    const st = pedreiraCircuit.samples[0];
+    radarCtx.fillStyle = '#f8fafc';
+    radarCtx.fillRect(cx + (st.x - mx) * scale - 2.5, cy - (-st.z - my) * scale - 2.5, 5, 5);
+  }
+
+  // Pontos dos 3 karts adversários no radar
+  if (raceEngine.phase !== 'free') {
+    for (const ai of aiRacers) {
+      const sx = cx + (ai.state.x - mx) * scale;
+      const sy = cy - (-ai.state.z - my) * scale;
+      radarCtx.fillStyle = ai.color;
+      radarCtx.strokeStyle = '#0f172a';
+      radarCtx.lineWidth = 1.2;
+      radarCtx.beginPath();
+      radarCtx.arc(sx, sy, 3.6, 0, Math.PI * 2);
+      radarCtx.fill();
+      radarCtx.stroke();
+    }
+  }
+
   // Seta do usuário
   radarCtx.save();
   radarCtx.translate(cx, cy);
@@ -3565,81 +4214,240 @@ const _desiredCam = new THREE.Vector3();
 const _lookAt     = new THREE.Vector3();
 
 function updateDrive(dt, now) {
-  const forward = keys['KeyW'] || keys['ArrowUp'];
-  const reverse = keys['KeyX'] || keys['ArrowDown'];
-  const fast    = keys['ShiftLeft'] || keys['ShiftRight'];
-  const maxFwd  = fast ? 28.0 : 18.0;
-  const maxRev  = 7.0;
+  const simDt = Math.min(dt, 0.05);
+  const inRace = raceEngine.phase === 'countdown' || raceEngine.phase === 'racing' || raceEngine.phase === 'paused' || raceEngine.phase === 'finished';
 
-  if (forward) carState.speed += (fast ? 14.0 : 8.5) * dt;
-  else if (reverse) carState.speed += carState.speed > 0 ? -18.0 * dt : -6.5 * dt;
-  else carState.speed *= Math.exp(-2.8 * dt);
-
-  carState.speed = THREE.MathUtils.clamp(carState.speed, -maxRev, maxFwd);
-
-  const steerInput = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
-  carState.steering = THREE.MathUtils.damp(carState.steering, steerInput * 0.55, 7, dt);
-
-  if (Math.abs(carState.speed) > 0.02) {
-    carState.heading += (Math.tan(carState.steering) * carState.speed) / 2.55 * dt;
+  if (bannerTimer > 0) {
+    bannerTimer -= simDt;
+    if (bannerTimer <= 0) raceBanner.className = '';
   }
 
-  frontVec.set(-Math.sin(carState.heading), 0, -Math.cos(carState.heading));
-  const stepX = frontVec.x * carState.speed * dt;
-  const stepZ = frontVec.z * carState.speed * dt;
-  let nextX = car.position.x + stepX;
-  let nextZ = car.position.z + stepZ;
-
-  // Contenção suave nos 278 segmentos reais de meio-fio (deslize ao longo da guia)
-  const curbHit = urban?.checkCurbCollisionWorld(nextX, nextZ, 0.88);
-  if (curbHit?.hit) {
-    const dot = stepX * curbHit.tx + stepZ * curbHit.tz;
-    nextX = car.position.x + curbHit.tx * dot;
-    nextZ = car.position.z + curbHit.tz * dot;
-    carState.speed *= 0.85;
+  // ── Contagem regressiva (3 · 2 · 1 · JÁ) ───────────────────────────────────
+  if (raceEngine.phase === 'countdown') {
+    raceEngine.countdownRemaining -= simDt;
+    const step = Math.ceil(raceEngine.countdownRemaining);
+    if (step !== raceEngine.lastCountdownBeep && step >= 1 && step <= 3) {
+      raceEngine.lastCountdownBeep = step;
+      engineAudio.playCountdownBeep(false);
+      showRaceBanner(String(step), 0.95, 'gold');
+    }
+    if (raceEngine.countdownRemaining <= 0) {
+      raceEngine.phase = 'racing';
+      engineAudio.playCountdownBeep(true);
+      showRaceBanner('JÁ!', 1.0, 'go');
+      setRaceBodyState();
+    }
   }
 
-  // Manter dentro dos limites do mapa com asfalto ou solo próximo
-  nextX = THREE.MathUtils.clamp(nextX, -690, 690);
-  nextZ = THREE.MathUtils.clamp(nextZ, -690, 690);
+  const canControl = raceEngine.phase === 'free' || raceEngine.phase === 'racing';
+  if (raceEngine.phase === 'racing') {
+    raceEngine.raceTime += simDt;
+  }
 
-  const onAsphalt = urban?.isOnAsphaltWorld(nextX, nextZ);
-  const groundY = sampleWorldY(nextX, nextZ);
-  car.position.x = nextX;
-  car.position.z = nextZ;
-  const yOff = onAsphalt ? 0.32 : 0.06;
-  car.position.y = THREE.MathUtils.damp(car.position.y, groundY + yOff, 14, dt);
-  if (!onAsphalt) carState.speed *= Math.exp(-1.2 * dt);
+  if (canControl) {
+    const forward = keys['KeyW'] || keys['ArrowUp'];
+    const reverse = keys['KeyX'] || keys['ArrowDown'];
+    const steerInput = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+    const drift = Boolean(keys['Space']);
+    const turbo = Boolean(keys['ShiftLeft'] || keys['ShiftRight']);
 
-  car.rotation.y = carState.heading;
-  car.rotation.z = THREE.MathUtils.damp(car.rotation.z, -carState.steering * (carState.speed / 28) * 0.08, 8, dt);
+    const prevX = playerPhys.x;
+    const prevZ = playerPhys.z;
+    const onAsphNow = urban?.isOnAsphaltWorld(playerPhys.x, playerPhys.z) !== false;
+    const onCurbNow = circuitScenery?.isOnCurb?.(playerPhys.x, playerPhys.z) || false;
+    stepKartPhysics(playerPhys, { forward, reverse, steer: steerInput, drift, turbo }, simDt, { onAsphalt: onAsphNow, onCurb: onCurbNow });
 
-  const { wheels, frontPivots, steeringPivot } = car.userData;
-  const wheelSpin = (carState.speed * dt) / 0.27;
-  for (const w of wheels) w.rotation.x -= wheelSpin;
-  for (const fp of frontPivots) fp.rotation.y = carState.steering * 0.65;
-  steeringPivot.rotation.y = -carState.steering * 1.4;
+    // Em modo corrida: barreira deslizante contínua suave (nunca trava ou garra nos meios-fios!).
+    // Em modo livre: mantém colisão urbana original de meio-fio.
+    if (raceEngine.phase === 'racing') {
+      const pSlideNear = findClosestOnCircuit(pedreiraCircuit, playerPhys.x, playerPhys.z, playerCircuitS);
+      const slide = resolveTrackCorridorSlide(playerPhys, pSlideNear, 0.58);
+      if (slide.hit) {
+        camTrauma = Math.min(1, camTrauma + 0.08 * slide.intensity);
+      }
+    } else {
+      const curbHit = urban?.checkCurbCollisionWorld(playerPhys.x, playerPhys.z, 0.88);
+      if (curbHit?.hit) {
+        const stepX = playerPhys.x - prevX;
+        const stepZ = playerPhys.z - prevZ;
+        const dot = stepX * curbHit.tx + stepZ * curbHit.tz;
+        playerPhys.x = prevX + curbHit.tx * dot;
+        playerPhys.z = prevZ + curbHit.tz * dot;
+        playerPhys.speed *= 0.84;
+        camTrauma = Math.min(1, camTrauma + 0.25);
+        engineAudio.playBump(0.45);
+      }
+    }
 
+    if (playerPhys.justReleasedMiniBoost) {
+      engineAudio.playMiniBoost();
+      camTrauma = Math.min(1, camTrauma + 0.22);
+    }
+    if (playerPhys.turboActive) {
+      camTrauma = Math.min(1, camTrauma + 0.08 * simDt * 12);
+    }
+    if (onCurbNow && Math.abs(playerPhys.speed) > 8) {
+      camTrauma = Math.min(1, camTrauma + 0.14 * simDt * 12);
+    }
+
+    playerPhys.x = THREE.MathUtils.clamp(playerPhys.x, -690, 690);
+    playerPhys.z = THREE.MathUtils.clamp(playerPhys.z, -690, 690);
+  }
+
+  // Sincroniza estado legado usado por outros sistemas (radar/GPS/StreetView)
+  carState.speed = playerPhys.speed;
+  carState.heading = playerPhys.heading;
+  carState.steering = playerPhys.steering;
+
+  const pGroundY = sampleWorldY(playerPhys.x, playerPhys.z) + (urban?.isOnAsphaltWorld(playerPhys.x, playerPhys.z) ? 0.28 : 0.04);
+  syncKartRigVisuals(car, playerPhys, pGroundY, elapsedTimeSec);
+  kartParticles.update(simDt, playerPhys, pGroundY);
+
+  // ── Atualização dos 3 Karts Adversários (IA) + Colisão Kart×Kart ───────────
+  if (raceEngine.phase === 'racing') {
+    const pNear = findClosestOnCircuit(pedreiraCircuit, playerPhys.x, playerPhys.z, playerCircuitS);
+    playerCircuitS = pNear.s;
+    const pProg = updateRacerProgress(raceEngine, 'player', pNear.s, playerPhys.heading, pNear.sample.heading);
+    const pRec = raceEngine.racers.get('player');
+
+    if (pProg.lapCompleted && !pProg.raceFinished) {
+      const isBest = pRec.bestLapTime === pProg.lapTime;
+      engineAudio.playLapChime(isBest);
+      showRaceBanner(`VOLTA ${pRec.lap}/${CIRCUIT_TOTAL_LAPS}${isBest ? ' · MELHOR!' : ''}`, 2.1, 'gold');
+    } else if (pProg.raceFinished) {
+      openFinishModal();
+    } else if (pRec?.wrongWay && bannerTimer <= 0) {
+      showRaceBanner('SENTIDO INVERSO', 0.4, 'warn');
+    }
+
+    for (const ai of aiRacers) {
+      const aiNear = findClosestOnCircuit(pedreiraCircuit, ai.state.x, ai.state.z, ai.circuitS);
+      ai.circuitS = aiNear.s;
+      const aiRec = raceEngine.racers.get(ai.id);
+      const aiInput = computeAiInput(ai, pedreiraCircuit, pRec?.progressS || 0, aiRec?.progressS || 0);
+      stepKartPhysics(ai.state, aiInput, simDt, { onAsphalt: true, onCurb: false });
+      const aiNearAfter = findClosestOnCircuit(pedreiraCircuit, ai.state.x, ai.state.z, ai.circuitS);
+      resolveTrackCorridorSlide(ai.state, aiNearAfter, 0.58);
+      ai.circuitS = aiNearAfter.s;
+
+      // Colisão suave entre jogador e rival (ajustada para karts 0.75x)
+      const hit = resolveKartVsKart(playerPhys, ai.state, 1.18);
+      if (hit.hit) {
+        camTrauma = Math.min(1, camTrauma + 0.32 * hit.strength);
+        engineAudio.playBump(hit.strength);
+      }
+
+      const aiY = sampleWorldY(ai.state.x, ai.state.z) + (urban?.isOnAsphaltWorld(ai.state.x, ai.state.z) ? 0.28 : 0.04);
+      syncKartRigVisuals(ai.rig, ai.state, aiY, elapsedTimeSec);
+      updateRacerProgress(raceEngine, ai.id, ai.circuitS, ai.state.heading, aiNearAfter.sample.heading);
+    }
+
+    // Colisão IA x IA (ajustada para karts 0.75x)
+    for (let i = 0; i < aiRacers.length; i++) {
+      for (let j = i + 1; j < aiRacers.length; j++) {
+        resolveKartVsKart(aiRacers[i].state, aiRacers[j].state, 1.12);
+      }
+    }
+  } else if (raceEngine.phase === 'free') {
+    const pNear = findClosestOnCircuit(pedreiraCircuit, playerPhys.x, playerPhys.z, playerCircuitS);
+    playerCircuitS = pNear.s;
+  }
+
+  // ── Câmera Dinâmica Próxima (4 modos na tecla C) ───────────────────────────
+  camTrauma = Math.max(0, camTrauma - 2.1 * simDt);
+  const shake = camTrauma * camTrauma;
+  const sx = (Math.random() - 0.5) * shake * 0.28;
+  const sy = (Math.random() - 0.5) * shake * 0.18;
+
+  frontVec.set(-Math.sin(playerPhys.heading), 0, -Math.cos(playerPhys.heading));
   rightVec.crossVectors(frontVec, upWorld).normalize();
-  _desiredCam.copy(car.position).addScaledVector(frontVec, -6.2).addScaledVector(rightVec, 0.25);
-  _desiredCam.y += 2.95;
-  camera.position.lerp(_desiredCam, 1 - Math.exp(-7 * dt));
-  _lookAt.copy(car.position).addScaledVector(frontVec, 7.0);
-  _lookAt.y += 1.05;
-  camera.lookAt(_lookAt);
+  const speedAbs = Math.abs(playerPhys.speed);
+  const boosting = playerPhys.turboActive || playerPhys.miniBoostTimer > 0;
 
-  const targetFov = 66 + Math.min(9, Math.abs(carState.speed) * 0.3);
+  if (raceEngine.phase === 'finished') {
+    // Órbita comemorativa suave no pódio
+    raceOrbitAngle += simDt * 0.65;
+    _desiredCam.set(
+      playerPhys.x + Math.sin(raceOrbitAngle) * 4.4,
+      pGroundY + 1.9,
+      playerPhys.z + Math.cos(raceOrbitAngle) * 4.4
+    );
+    camera.position.lerp(_desiredCam, 1 - Math.exp(-5 * simDt));
+    _lookAt.set(playerPhys.x, pGroundY + 0.75, playerPhys.z);
+    camera.lookAt(_lookAt);
+  } else if (camMode === 1) {
+    // Cockpit / Capacete: enquadra volante com LCD, bico frontal e pista à frente (escala 0.75x)
+    _desiredCam.copy(car.position).addScaledVector(frontVec, -0.02);
+    _desiredCam.y += 0.67 + playerPhys.suspBounce * 0.75;
+    camera.position.lerp(_desiredCam, 1 - Math.exp(-26 * simDt));
+    _lookAt.copy(car.position).addScaledVector(frontVec, 14.0).addScaledVector(rightVec, -playerPhys.steering * 3.4);
+    _lookAt.y += 0.42;
+    camera.lookAt(_lookAt);
+  } else if (camMode === 2) {
+    // Para-choque: imersão máxima perto do asfalto
+    _desiredCam.copy(car.position).addScaledVector(frontVec, 0.99);
+    _desiredCam.y += 0.44 + playerPhys.suspBounce * 0.5;
+    camera.position.lerp(_desiredCam, 1 - Math.exp(-24 * simDt));
+    _lookAt.copy(car.position).addScaledVector(frontVec, 24.0);
+    _lookAt.y += 0.46;
+    camera.lookAt(_lookAt);
+  } else {
+    // 0 = Chase Próxima (padrão visceral) | 3 = Chase Ampla (ajustada para karts 0.75x)
+    const dist = camMode === 3 ? 4.65 : 2.68 + Math.min(0.38, speedAbs * 0.014) + (boosting ? 0.30 : 0);
+    const height = camMode === 3 ? 2.15 : 1.24;
+    const latOffset = -playerPhys.slipAngle * 1.05 + playerPhys.steering * 0.28;
+    _desiredCam.copy(car.position).addScaledVector(frontVec, -dist).addScaledVector(rightVec, latOffset);
+    _desiredCam.y += height;
+    const camMinY = sampleWorldY(_desiredCam.x, _desiredCam.z) + 0.66;
+    if (_desiredCam.y < camMinY) _desiredCam.y = camMinY;
+    const dampK = camMode === 3 ? 8.5 : 11.5;
+    camera.position.lerp(_desiredCam, 1 - Math.exp(-dampK * simDt));
+    camera.position.x += sx;
+    camera.position.y += sy;
+    _lookAt.copy(car.position).addScaledVector(frontVec, 9.0);
+    _lookAt.y += 0.62;
+    camera.lookAt(_lookAt);
+  }
+
+  // Inclinação sutil de câmera nas curvas / drift + FOV dinâmico com velocidade/turbo
+  const baseFov = camMode === 1 ? 74 : camMode === 2 ? 78 : camMode === 3 ? 64 : 62;
+  const targetFov = baseFov + Math.min(18, speedAbs * 0.52) + (boosting ? 6.5 : 0);
   if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 5, dt);
+    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 7, simDt);
     camera.updateProjectionMatrix();
   }
+  const desiredBank = camMode === 1 || camMode === 2 ? -playerPhys.steering * 0.045 : -playerPhys.slipAngle * 0.045 - playerPhys.steering * 0.025;
+  camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, desiredBank, 8, simDt);
 
-  hudSpeedVal.textContent = String(Math.round(Math.abs(carState.speed) * 3.6));
+  // ── Atualização do HUD de Velocidade, Turbo & Classificação ────────────────
+  const kmh = Math.round(speedAbs * 3.6);
+  hudSpeedVal.textContent = String(kmh);
   hudSpeedUnit.textContent = 'km/h';
-  engineAudio.update(Math.abs(carState.speed), true);
-  updateStreetLabel(car.position.x, car.position.z, now);
-  drawRadar(car.position.x, car.position.z, carState.heading, now);
-  updateGpsDisplay(car.position.x, groundY, car.position.z);
+  rgSpeed.textContent = String(kmh);
+  rgGear.textContent = playerPhys.gear === 'R' ? 'R' : `${playerPhys.gear}ª`;
+  rgTurboFill.style.width = `${Math.round(playerPhys.turboEnergy)}%`;
+  rgTurboFill.classList.toggle('drift', playerPhys.driftActive);
+  rgTurboFill.classList.toggle('boost', boosting);
+  rgTurboLbl.textContent = boosting
+    ? 'TURBO ATIVO!'
+    : playerPhys.driftActive
+      ? 'CARREGANDO DRIFT...'
+      : `TURBO ${Math.round(playerPhys.turboEnergy)}% · SHIFT`;
+
+  if (inRace) {
+    const standings = getRaceStandings(raceEngine);
+    const pos = standings.findIndex((s) => s.id === 'player') + 1;
+    const pRec = raceEngine.racers.get('player');
+    rhPos.innerHTML = `${pos}º<small>/4</small>`;
+    rhLap.textContent = `${Math.min(CIRCUIT_TOTAL_LAPS, pRec?.lap || 1)}/${CIRCUIT_TOTAL_LAPS}`;
+    rhTime.textContent = formatRaceTime(raceEngine.raceTime);
+    rhRec.textContent = formatRaceTime(pRec?.bestLapTime ?? raceRecords.bestLap);
+  }
+
+  engineAudio.update(playerPhys, canControl);
+  updateStreetLabel(playerPhys.x, playerPhys.z, now);
+  drawRadar(playerPhys.x, playerPhys.z, playerPhys.heading, now);
+  updateGpsDisplay(playerPhys.x, pGroundY, playerPhys.z);
 }
 
 function updateAerial(dt, now) {
@@ -3767,6 +4575,10 @@ function animate() {
   updateSunShadowFocus(focusX, focusZ);
   atmosphere.update(elapsedTimeSec, focusX, focusZ, camera.position.y);
   routeVisuals.update(dt, elapsedTimeSec);
+  if (circuitScenery) {
+    const nightGlow = timeIndex === 2 ? 1.0 : timeIndex === 1 ? 0.55 : 0.0;
+    circuitScenery.update(elapsedTimeSec, raceEngine.phase, raceEngine.countdownRemaining, nightGlow);
+  }
 
   renderFrame();
   if (isSoftwareGl) afterDraw(animate);

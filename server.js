@@ -3153,6 +3153,71 @@ app.get('/api/house-catalog', (_req, res) => {
   }
 });
 
+const sidewalkAuditMarksPath = path.join(saidaDir, 'sidewalk_audit_marks.geojson');
+const sidewalkAuditGridPath = path.join(__dirname, 'scripts', 'sidewalk_grid.json');
+const SIDEWALK_AUDIT_CATEGORIES = new Set(['calcada_desviada', 'meio_fio_limite', 'edificacao_desviada', 'conflito_com_imovel', 'outro']);
+
+function emptySidewalkAuditMarks() {
+  return { type: 'FeatureCollection', name: 'sidewalk_audit_marks', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' } }, features: [] };
+}
+
+app.get('/api/sidewalk-audit-grid', (_req, res) => {
+  try {
+    if (!fs.existsSync(sidewalkAuditGridPath)) return res.json({ sectors: [] });
+    res.set('Cache-Control', 'no-store');
+    return res.sendFile(sidewalkAuditGridPath);
+  } catch {
+    return res.status(500).json({ error: 'SIDEWALK_AUDIT_GRID_ERROR' });
+  }
+});
+
+app.get('/api/sidewalk-audit-marks', (_req, res) => {
+  try {
+    if (!fs.existsSync(sidewalkAuditMarksPath)) return res.json(emptySidewalkAuditMarks());
+    const data = JSON.parse(fs.readFileSync(sidewalkAuditMarksPath, 'utf8'));
+    return res.json(data?.type === 'FeatureCollection' && Array.isArray(data.features) ? data : emptySidewalkAuditMarks());
+  } catch {
+    return res.json(emptySidewalkAuditMarks());
+  }
+});
+
+app.post('/api/sidewalk-audit-marks', express.json({ limit: '2mb' }), (req, res) => {
+  try {
+    const incoming = req.body?.features;
+    if (!Array.isArray(incoming) || incoming.length > 2000) return res.status(400).json({ error: 'INVALID_AUDIT_MARKS' });
+    const features = [];
+    for (const raw of incoming) {
+      const id = String(raw?.id || '').trim();
+      const props = raw?.properties && typeof raw.properties === 'object' ? raw.properties : {};
+      const coords = raw?.geometry?.type === 'Point' ? raw.geometry.coordinates : null;
+      const lon = Number(coords?.[0]);
+      const lat = Number(coords?.[1]);
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id) || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+      if (lon < -43.23 || lon > -43.16 || lat < -19.63 || lat > -19.56) continue;
+      const category = SIDEWALK_AUDIT_CATEGORIES.has(props.category) ? props.category : 'outro';
+      features.push({
+        type: 'Feature', id,
+        properties: {
+          category,
+          note: typeof props.note === 'string' ? props.note.slice(0, 600) : '',
+          createdAt: typeof props.createdAt === 'string' ? props.createdAt : new Date().toISOString(),
+          sectorId: typeof props.sectorId === 'string' ? props.sectorId.slice(0, 80) : '',
+          status: props.status === 'revisado' ? 'revisado' : 'pendente',
+        },
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+      });
+    }
+    const next = { ...emptySidewalkAuditMarks(), updatedAt: new Date().toISOString(), features };
+    const tmpPath = `${sidewalkAuditMarksPath}.tmp-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf8');
+    fs.renameSync(tmpPath, sidewalkAuditMarksPath);
+    return res.json({ ok: true, count: features.length, updatedAt: next.updatedAt });
+  } catch (err) {
+    console.error('Erro ao salvar marcas de auditoria de calçadas:', err);
+    return res.status(500).json({ error: 'SIDEWALK_AUDIT_SAVE_ERROR' });
+  }
+});
+
 const catalogReviewsPath = path.join(saidaDir, 'catalog_reviews.json');
 const ALLOWED_REVIEW_STATUSES = new Set(['pendente', 'revisao', 'fiel', 'restaurada']);
 

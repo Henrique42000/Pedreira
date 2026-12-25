@@ -16,3 +16,4 @@ Thumbs.db
 # Local dependencies & raw downloads
 node_modules/
 baixado/
+*.zip

@@ -985,9 +985,9 @@ export function buildTravessaPardalShowcase({
     addPolyExtrude(g79417, polyPts, zFound, zBase + 0.05, mats.matFoundation);
     addPolyExtrude(g79417, polyPts, zBase, zSlab2 - 0.65, mats.stuccoSmoothPlaster);
     addPolyExtrude(g79417, polyPts, zSlab2 - 0.65, zSlab2, mats.matBrick);
-    // Beiral saliente da laje sobre a fachada (-v = 0.28m projetado na frente)
-    addFrameBox(g79417, f, -0.08, f.len + 0.05, -0.28, 7.6, zSlab2 - 0.06, zSlab2 + 0.12, mats.matConcrete);
-    addFrameBox(g79417, fEast, -0.05, fEast.len + 0.05, -0.24, 2.2, zSlab2 - 0.06, zSlab2 + 0.12, mats.matConcrete);
+    // Beiral saliente da laje contido nos limites do próprio lote (sem avançar sobre o vizinho)
+    addFrameBox(g79417, f, 0.0, f.len, -0.22, 7.2, zSlab2 - 0.06, zSlab2 + 0.12, mats.matConcrete);
+    addFrameBox(g79417, fEast, 0.0, fEast.len, -0.20, 2.2, zSlab2 - 0.06, zSlab2 + 0.12, mats.matConcrete);
     // 2 grandes vãos horizontais gradeados + portão de correr branco/cinza rentes à parede principal + lixeira & degrau
     addFrameBox(g79417, f, 0.35, 2.55, -0.10, 0.08, zBase + 1.05, zBase + 2.38, mats.matBarredOpening);
     addFrameBox(g79417, f, 2.95, 5.15, -0.10, 0.08, zBase + 1.05, zBase + 2.38, mats.matBarredOpening);
